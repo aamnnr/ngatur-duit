@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Konfigurasi Supabase dibaca dari local.properties (tidak ikut dibagikan). Lihat ONLINE.md.
+// Alamat & token Worker AI dibaca dari local.properties (tidak ikut git). Lihat worker/README.md.
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }

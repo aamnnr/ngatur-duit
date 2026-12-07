@@ -8,7 +8,7 @@ build/
 *.hprof
 *.iml
 
-# Konfigurasi lokal & rahasia (SDK path, URL/kunci Supabase) — jangan di-commit
+# Konfigurasi lokal & rahasia (SDK path, alamat & token Worker AI) — jangan di-commit
 local.properties
 *.keystore
 *.jks
