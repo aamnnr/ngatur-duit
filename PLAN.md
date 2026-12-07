@@ -1,6 +1,6 @@
 # Duitku — Rencana Pembuatan Ulang
 
-> **Catatan (Desember 2026):** backend Supabase dan bot Telegram sudah dihapus. Data hanya di HP dengan backup otomatis, AI lewat Worker di Deno Deploy (lihat ONLINE.md). Bagian di bawah adalah rencana awal dan dipertahankan sebagai riwayat.
+> **Catatan (Desember 2026):** backend Supabase dan bot Telegram sudah dihapus. Data hanya di HP dengan backup otomatis, AI lewat Cloudflare Worker (lihat ONLINE.md). Bagian di bawah adalah rencana awal dan dipertahankan sebagai riwayat.
 
 Referensi: `Catat-in.apk` (package `com.umkm.app`). Dianalisa dari isi APK (manifest, string DEX, skema Room) tanpa menjalankan aplikasinya.
 

@@ -1,6 +1,6 @@
 // Variabel & secret Worker (diatur sebagai environment variables di platform hosting).
 
-/** Penyimpanan KV minimal yang dipakai Worker (diisi Deno KV oleh deploy.ts). */
+/** Penyimpanan KV minimal yang dipakai Worker (KV Cloudflare di produksi, Deno KV saat lokal). */
 export interface Kv {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;

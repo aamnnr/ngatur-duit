@@ -1,0 +1,23 @@
+# Konfigurasi Worker AI Duitku untuk Cloudflare Workers.
+# Deploy lewat dashboard Cloudflare yang tersambung ke GitHub (Workers Builds),
+# tidak perlu menjalankan wrangler di komputer. Panduan: worker/README.md.
+
+# Harus sama dengan nama Worker yang dibuat di dashboard.
+name = "duitku-ai"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[observability]
+enabled = true
+
+# Batas harian AI. Tanpa id: Cloudflare membuat KV-nya otomatis saat deploy pertama.
+[[kv_namespaces]]
+binding = "AI_USAGE"
+
+# Variabel biasa (bukan rahasia). Diubah di sini lalu push.
+# Rahasia GEMINI_API_KEY dan APP_TOKEN diisi di dashboard sebagai Secret, jangan di file ini.
+[vars]
+GEMINI_MODEL = "gemini-flash-latest"
+APP_TIMEZONE = "Asia/Jakarta"
+AI_DAILY_LIMIT = "50"

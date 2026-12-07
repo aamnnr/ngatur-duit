@@ -1,6 +1,6 @@
 # Worker AI Duitku
 
-Perantara antara aplikasi dan Gemini untuk **Asisten AI** dan **Scan Struk**, di-hosting di **Deno Deploy** (gratis). Tidak memakai database. Kunci Gemini hanya tersimpan sebagai *environment variable* di Deno Deploy, tidak pernah di APK.
+Perantara antara aplikasi dan Gemini untuk **Asisten AI** dan **Scan Struk**, berjalan di **Cloudflare Workers** (paket gratis). Tidak memakai database. Kunci Gemini hanya tersimpan sebagai *Secret* di Cloudflare, tidak pernah di repo atau APK.
 
 | Endpoint | Fungsi |
 |---|---|
@@ -12,53 +12,76 @@ Setiap permintaan wajib membawa `Authorization: Bearer <APP_TOKEN>`. Kalaupun to
 
 | File | Isi |
 |---|---|
-| `deploy.ts` | Titik masuk Deno Deploy: membaca env, membuka Deno KV, menjalankan `Deno.serve` |
+| `wrangler.toml` | Nama Worker, file utama, KV `AI_USAGE`, variabel biasa |
 | `src/` | Logika AI (rute, token, kuota, prompt Gemini, validasi draf) |
-| `deno.json` | Task `dev`, `check`, `test` |
+| `deploy.ts`, `deno.json` | Menjalankan dan menguji Worker di komputer dengan Deno (tidak dipakai saat deploy) |
 
 ## Variabel
 
-| Nama | Wajib | Isi |
+| Nama | Di mana | Isi |
 |---|---|---|
-| `GEMINI_API_KEY` | ya | Kunci dari Google AI Studio |
-| `APP_TOKEN` | ya | String acak buatanmu, mis. hasil `openssl rand -hex 24`. Sama persis dengan `AI_APP_TOKEN` di aplikasi |
-| `GEMINI_MODEL` | tidak | Bawaan `gemini-flash-latest` |
-| `AI_DAILY_LIMIT` | tidak | Batas permintaan AI per hari, bawaan `50` |
-| `APP_TIMEZONE` | tidak | Untuk menghitung "hari ini", bawaan `Asia/Jakarta` |
+| `GEMINI_API_KEY` | Dashboard, tipe **Secret** | Kunci dari Google AI Studio |
+| `APP_TOKEN` | Dashboard, tipe **Secret** | String acak buatanmu. Sama persis dengan `AI_APP_TOKEN` di aplikasi |
+| `GEMINI_MODEL` | `wrangler.toml` | Bawaan `gemini-flash-latest` |
+| `AI_DAILY_LIMIT` | `wrangler.toml` | Batas permintaan AI per hari, bawaan `50` |
+| `APP_TIMEZONE` | `wrangler.toml` | Untuk menghitung "hari ini", bawaan `Asia/Jakarta` |
 
-Batas harian disimpan di **Deno KV**. Bila KV belum aktif, Worker tetap jalan, hanya tanpa batas harian (muncul peringatan di log).
+Variabel di `wrangler.toml` menimpa isian dashboard setiap kali deploy, jadi ubah di file itu lalu push. Secret di dashboard tidak tersentuh oleh deploy.
 
-## Deploy ke Deno Deploy
+## Deploy lewat dashboard (tanpa Wrangler di komputer)
 
-Deno Deploy mengambil kode langsung dari repo GitHub, jadi push repo ini dulu.
+Cloudflare mengambil kode dari GitHub dan men-deploy sendiri setiap ada push ke `main`. Pastikan `worker/wrangler.toml` sudah ter-push sebelum mulai.
 
-1. Buka [console.deno.com](https://console.deno.com) dan masuk dengan akun GitHub.
-2. Buat app baru, lalu pilih repo Duitku dari GitHub (izinkan Deno mengakses repo itu bila diminta).
-3. Atur build:
-   - **App directory / root:** `worker`
-   - **Entrypoint:** `deploy.ts`
-   - Perintah install/build: kosongkan (tidak perlu).
-4. Di pengaturan app, bagian **Environment variables**, isi `GEMINI_API_KEY` dan `APP_TOKEN` (tandai sebagai secret bila ada pilihannya). Variabel opsional boleh dilewati.
-5. Di bagian **Databases / KV**, buat database Deno KV dan hubungkan ke app ini, supaya batas harian aktif.
-6. Deploy. Setelah selesai, kamu mendapat alamat seperti `https://duitku-ai.<nama-org>.deno.net`.
-7. Cek: buka `<alamat>/health` di browser. Hasil yang benar: `{"ok":true,"service":"duitku-ai"}`.
+### 1. Buat token aplikasi
 
-Setiap push ke branch utama akan men-deploy ulang otomatis. Nama menu di dashboard bisa sedikit berbeda dari panduan ini, tapi isiannya sama.
+Jalankan di PowerShell, lalu simpan hasilnya (dipakai di langkah 4 dan di `local.properties`):
 
-Mengganti kunci Gemini atau token cukup lewat Environment variables di dashboard, lalu deploy ulang. Bila `APP_TOKEN` diganti, isi juga `AI_APP_TOKEN` yang baru di aplikasi dan build ulang APK.
+```powershell
+$b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') })
+```
+
+### 2. Sambungkan repo
+
+1. Masuk ke [dash.cloudflare.com](https://dash.cloudflare.com).
+2. Buka **Workers & Pages** (di menu **Compute**), lalu **Create application**.
+3. Pilih **Import a repository** / **Continue with GitHub**. Izinkan Cloudflare mengakses repo `ngatur-duit` saja.
+4. Pilih repo `ngatur-duit`, lalu isi:
+   - **Project name:** `duitku-ai` (harus sama dengan `name` di `wrangler.toml`)
+   - **Build command:** kosongkan
+   - **Deploy command:** `npx wrangler deploy` (bawaan)
+   - Buka **Advanced settings** → **Root directory / Path:** `worker`
+5. Klik **Create and deploy**, lalu tunggu build selesai (sekitar 1 menit). KV `AI_USAGE` dibuat otomatis.
+
+### 3. Isi rahasia
+
+1. Buka Worker `duitku-ai` → **Settings** → **Variables and Secrets** → **Add**.
+2. Tambahkan dua entri dengan **Type: Secret**:
+   - `GEMINI_API_KEY` = kunci Gemini (sebaiknya kunci baru)
+   - `APP_TOKEN` = hasil langkah 1
+3. Klik **Deploy** / **Save** supaya versi baru dengan rahasia itu aktif.
+
+### 4. Cek
+
+Alamat Worker ada di halaman Worker, bentuknya `https://duitku-ai.<subdomain-mu>.workers.dev`. Buka `<alamat>/health` di browser. Hasil yang benar:
+
+```json
+{"ok":true,"service":"duitku-ai"}
+```
+
+Bila build gagal, buka tab **Deployments** / **Builds** di Worker, lalu salin log errornya.
 
 ## Hubungkan ke aplikasi
 
 Tambahkan ke `local.properties` di root project (tidak ikut git), lalu build ulang APK:
 
 ```
-AI_BASE_URL=https://duitku-ai.<nama-org>.deno.net
+AI_BASE_URL=https://duitku-ai.<subdomain-mu>.workers.dev
 AI_APP_TOKEN=<sama persis dengan APP_TOKEN>
 ```
 
-Tanpa garis miring di akhir alamat.
+Tanpa garis miring di akhir alamat. Bila `APP_TOKEN` diganti nanti, ganti juga di sini dan build ulang APK.
 
-## Jalankan & uji di komputer
+## Jalankan & uji di komputer (opsional)
 
 Butuh [Deno 2](https://deno.com). Dari folder `worker/`:
 
@@ -67,8 +90,4 @@ deno task check   # cek tipe
 deno task test    # 13 tes, tanpa memanggil Gemini
 ```
 
-Menjalankan Worker lokal: buat `worker/.env` (sudah diabaikan git) berisi `GEMINI_API_KEY=...` dan `APP_TOKEN=...`, lalu:
-
-```bash
-deno task dev     # http://localhost:8000
-```
+Menjalankan Worker lokal: buat `worker/.env` (diabaikan git) berisi `GEMINI_API_KEY=...` dan `APP_TOKEN=...`, lalu `deno task dev` (http://localhost:8000).

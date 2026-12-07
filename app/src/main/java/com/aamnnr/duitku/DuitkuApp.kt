@@ -29,7 +29,7 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val plans = com.aamnnr.duitku.data.repository.PlanRepository(db)
     val notificationDrafts = com.aamnnr.duitku.data.repository.NotificationDraftRepository(db)
     val database: AppDatabase get() = db
-    /** Asisten AI & scan struk lewat Worker AI di Deno Deploy (tanpa akun, tanpa database). */
+    /** Asisten AI & scan struk lewat Worker AI di Cloudflare Workers (tanpa akun, tanpa database). */
     val ai = com.aamnnr.duitku.data.remote.AiService()
     val drafts = DraftImporter(profiles, wallets, transactions, categories, settings)
 

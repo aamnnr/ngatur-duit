@@ -1,4 +1,4 @@
-// Pembungkus Worker AI untuk Deno Deploy (dan `deno task dev` di komputer).
+// Menjalankan Worker AI di komputer dengan Deno (`deno task dev`) dan untuk tes. Deploy produksi lewat Cloudflare (wrangler.toml).
 // Logika AI tetap di src/ (sama persis dengan yang dites); file ini hanya mengisi env dan KV.
 
 import worker from "./src/index.ts";
@@ -18,7 +18,7 @@ export function denoKvStore(kv: Deno.Kv): Kv {
   };
 }
 
-/** Env Worker dari environment variables (diatur di pengaturan project Deno Deploy). */
+/** Env Worker dari environment variables (dari worker/.env saat `deno task dev`). */
 export function envFromDeno(usage?: Kv): Env {
   const get = (name: string) => Deno.env.get(name) || undefined;
   return {

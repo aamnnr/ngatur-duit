@@ -2,7 +2,7 @@ import { assertEquals } from "jsr:@std/assert@1";
 import { createHandler, denoKvStore } from "./deploy.ts";
 
 const post = (path: string, token: string, body: unknown) =>
-  new Request(`https://duitku-ai.example.deno.net${path}`, {
+  new Request(`https://duitku-ai.example.workers.dev${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),

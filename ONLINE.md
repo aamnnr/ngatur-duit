@@ -1,30 +1,30 @@
 # Duitku — Fitur AI & Online
 
-Keputusan (opsi A): **tanpa database cloud**. Data hanya ada di HP, dengan backup otomatis harian ke folder pilihan. Satu-satunya layanan online adalah Worker AI di Deno Deploy (paket gratis, tidak di-pause saat jarang dipakai).
+Keputusan (opsi A): **tanpa database cloud**. Data hanya ada di HP, dengan backup otomatis harian ke folder pilihan. Satu-satunya layanan online adalah Worker AI di Cloudflare Workers (paket gratis, tidak di-pause saat jarang dipakai), di-deploy otomatis dari GitHub lewat dashboard.
 
 Sebelumnya Duitku memakai Supabase (login, sinkron, Edge Functions) dan bot Telegram. Keduanya dihapus karena project Supabase gratis di-pause saat jarang dipakai, sehingga AI dan bot ikut mati.
 
 | Layanan | Dipakai untuk | Paket |
 |---|---|---|
-| **Deno Deploy** | Perantara AI (asisten & scan struk), batas pemakaian harian di Deno KV | Free |
+| **Cloudflare Workers** | Perantara AI (asisten & scan struk), batas pemakaian harian di Workers KV | Free |
 | **Gemini API** (Google AI Studio) | Membaca pesan dan foto struk menjadi JSON | Free tier |
 
 ## Arsitektur
 
 ```
- HP (Duitku)                                   Deno Deploy (milikmu)         Google
+ HP (Duitku)                                   Cloudflare (milikmu)          Google
 ┌───────────────────────────┐   token aplikasi ┌──────────────────────┐   kunci  ┌────────┐
 │ Room: semua data, offline │                  │ Worker duitku-ai     │─────────►│ Gemini │
 │ Asisten / Scan Struk ─────┼─────────────────►│  /ai-assistant       │          └────────┘
 │                           │                  │  /scan-receipt       │
-│ AutoBackup harian ────────┼──► folder pilihan│  Deno KV: kuota AI   │
+│ AutoBackup harian ────────┼──► folder pilihan│  KV: batas harian    │
 │ (JSON, 14 file terakhir)  │   (HP / Drive)   └──────────────────────┘
 └───────────────────────────┘
 ```
 
 Prinsip:
 - **Offline penuh**: semua fitur kecuali Asisten AI dan Scan Struk berjalan tanpa internet, termasuk ketik cepat, suara, dan auto-import notifikasi bank.
-- **Rahasia tidak masuk APK**: `GEMINI_API_KEY` hanya ada sebagai environment variable di Deno Deploy. APK berisi alamat Worker dan token aplikasi, dan token itu hanya membuka kuota AI harian yang dibatasi.
+- **Rahasia tidak masuk APK**: `GEMINI_API_KEY` hanya ada sebagai Secret di Cloudflare. APK berisi alamat Worker dan token aplikasi, dan token itu hanya membuka kuota AI harian yang dibatasi.
 - **Data milikmu**: tidak ada server yang menyimpan transaksimu. Salinannya hanya ada di folder backup yang kamu pilih.
 
 ## Pengganti bot Telegram (di dalam aplikasi)

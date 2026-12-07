@@ -14,7 +14,7 @@ class MemoryKv implements Kv {
 }
 
 const post = (path: string, token?: string, body: unknown = {}) =>
-  new Request(`https://duitku-ai.example.deno.net${path}`, {
+  new Request(`https://duitku-ai.example.workers.dev${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),

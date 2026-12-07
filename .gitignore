@@ -25,6 +25,8 @@ app/debug/
 # --- Worker AI (worker/) -------------------------------------------------
 # File env lokal berisi secret; jangan di-commit.
 worker/.env
+worker/.wrangler/
+worker/.dev.vars
 deno.lock
 
 # --- Node ---------------------------------------------------------------

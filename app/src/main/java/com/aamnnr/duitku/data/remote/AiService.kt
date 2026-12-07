@@ -66,7 +66,7 @@ data class ScanResponse(
 )
 
 /**
- * Asisten AI & scan struk lewat Worker AI di Deno Deploy (worker/). Tanpa akun dan tanpa database:
+ * Asisten AI & scan struk lewat Worker AI di Cloudflare Workers (worker/). Tanpa akun dan tanpa database:
  * aplikasi mengirim token aplikasi, Worker menyimpan kunci Gemini sebagai secret.
  * Bila AI_BASE_URL/AI_APP_TOKEN belum diisi di local.properties, [isConfigured] = false.
  */

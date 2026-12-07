@@ -8,7 +8,7 @@ Semua fitur di [PRD.md](PRD.md) sudah dibuat dan terkompilasi; uji menyeluruh di
 - Pencatatan offline: transaksi, transfer, dompet (kartu dengan 4 digit akhir & institusi), kategori, multi-profil, riwayat, foto struk
 - Analisa: Beranda, Insight, proyeksi, ekspor CSV/PDF
 - Rencana (satu halaman): alokasi gaji bersih 50/30/20 dengan periode mengikuti tanggal gajian, batas bulanan, anggaran per kategori, target tabungan, tagihan rutin, kalkulator realita
-- Otomatisasi: auto-import notifikasi bank/e-wallet, scan struk & asisten AI (Gemini lewat Worker di Deno Deploy), ketik cepat, Bagikan ke Duitku, Inbox, input suara
+- Otomatisasi: auto-import notifikasi bank/e-wallet, scan struk & asisten AI (Gemini lewat Cloudflare Worker), ketik cepat, Bagikan ke Duitku, Inbox, input suara
 - Data & keamanan: semua data di HP (tanpa akun & database cloud), backup otomatis harian ke folder pilihan, PIN & sidik jari, backup/restore JSON
 - Kenyamanan: desain v3 liquid glass netral dengan maskot Koko ([DESIGN.md](DESIGN.md)), widget saldo & widget pengeluaran (hari/minggu/bulan), pengingat malam, ringkasan mingguan/bulanan & tagihan, streak, peringatan anggaran, sembunyikan saldo
 
@@ -18,7 +18,7 @@ Butuh JDK 17+ dan Android SDK (platform 36).
 1. Buat `local.properties` di root project (file ini diabaikan git, jangan di-commit):
    ```
    sdk.dir=C\:/Android/sdk
-   AI_BASE_URL=https://duitku-ai.akunmu.deno.net
+   AI_BASE_URL=https://duitku-ai.akunmu.workers.dev
    AI_APP_TOKEN=...
    ```
    Dua baris terakhir opsional: tanpa itu aplikasi tetap jalan penuh, hanya Asisten AI dan Scan Struk yang belum aktif.
@@ -28,7 +28,7 @@ Butuh JDK 17+ dan Android SDK (platform 36).
    ```
    APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Worker AI (Deno Deploy) dan cara deploy-nya ada di [worker/README.md](worker/README.md); arsitektur online di [ONLINE.md](ONLINE.md). Kunci Gemini hanya disimpan sebagai environment variable di Deno Deploy, tidak pernah di repo atau APK.
+Worker AI (Cloudflare, deploy lewat dashboard + GitHub) dan cara deploy-nya ada di [worker/README.md](worker/README.md); arsitektur online di [ONLINE.md](ONLINE.md). Kunci Gemini hanya disimpan sebagai Secret di Cloudflare, tidak pernah di repo atau APK.
 
 ## Struktur
 ```
@@ -39,7 +39,7 @@ app/src/main/java/com/aamnnr/duitku/
   data/repository/   logika saldo, transfer, penyesuaian, profil
   domain/            model
   ui/                tema, komponen, navigasi, layar
-worker/              Worker AI untuk Deno Deploy (TypeScript)
+worker/              Cloudflare Worker untuk AI (TypeScript)
 ```
 
 ## Catatan desain

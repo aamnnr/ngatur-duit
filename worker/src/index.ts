@@ -1,4 +1,4 @@
-// Worker AI Duitku (dijalankan Deno Deploy lewat deploy.ts). Menggantikan Supabase Edge Functions:
+// Worker AI Duitku (Cloudflare Workers, lihat wrangler.toml). Menggantikan Supabase Edge Functions:
 //   POST /ai-assistant  → asisten chat (draf transaksi atau jawaban)
 //   POST /scan-receipt  → baca foto struk menjadi draf pengeluaran
 // Tanpa database: kunci Gemini disimpan sebagai secret, pemakaian harian di KV (opsional).

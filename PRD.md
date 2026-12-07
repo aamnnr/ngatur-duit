@@ -14,7 +14,7 @@ Duitku adalah aplikasi Android pencatat keuangan pribadi dan usaha kecil yang be
 2. Saldo setiap dompet selalu benar, termasuk transfer dan penyesuaian.
 3. Data aman: tetap ada saat offline, tercadang ke cloud milik sendiri, dan bisa dipulihkan di HP baru.
 4. Insight yang bisa ditindaklanjuti: anggaran, tren, dan catatan otomatis.
-5. Biaya operasional Rp 0 per bulan (Deno Deploy free, Gemini free tier).
+5. Biaya operasional Rp 0 per bulan (Cloudflare Workers free, Gemini free tier).
 
 ## Latar belakang
 
@@ -62,15 +62,15 @@ Versi 1.0 mencakup semua fitur yang dipetakan dari Catat-in, minus monetisasi, d
 
 ## Arsitektur & teknologi
 
-Duitku adalah aplikasi offline-first tanpa database cloud: Room di HP menyimpan semua data, backup otomatis harian menyalinnya ke folder pilihan pengguna, dan satu Worker di Deno Deploy menjadi perantara ke Gemini untuk asisten dan scan struk.
+Duitku adalah aplikasi offline-first tanpa database cloud: Room di HP menyimpan semua data, backup otomatis harian menyalinnya ke folder pilihan pengguna, dan satu Cloudflare Worker menjadi perantara ke Gemini untuk asisten dan scan struk.
 
 ```mermaid
 flowchart LR
     subgraph HP["HP pengguna"]
         APP["Aplikasi Duitku<br/>Compose: 5 tab + tombol +<br/>Room: semua data, offline<br/>AutoBackup: JSON harian<br/>AiService: asisten & scan"]
     end
-    subgraph CF["Deno Deploy (free)"]
-        WK["duitku-ai<br/>/ai-assistant<br/>/scan-receipt<br/>Deno KV: batas harian"]
+    subgraph CF["Cloudflare Workers (free)"]
+        WK["duitku-ai<br/>/ai-assistant<br/>/scan-receipt<br/>KV: batas harian"]
     end
     subgraph EXT["Layanan luar"]
         GEM["Gemini API<br/>free tier, output JSON"]
@@ -81,14 +81,14 @@ flowchart LR
     APP -- "backup harian" --> DIR
 ```
 
-Tidak ada server yang bisa "dijeda": aplikasi jalan penuh tanpa internet, dan Worker di Deno Deploy tidak di-pause saat jarang dipakai. Kunci Gemini hanya ada sebagai secret di Worker, tidak pernah di HP.
+Tidak ada server yang bisa "dijeda": aplikasi jalan penuh tanpa internet, dan Cloudflare Worker tidak di-pause saat jarang dipakai. Kunci Gemini hanya ada sebagai secret di Worker, tidak pernah di HP.
 
 | Lapisan | Teknologi |
 | --- | --- |
 | Aplikasi | Kotlin 2.1, Jetpack Compose + Material 3, Navigation Compose, DI manual (AppContainer) |
 | Data lokal | Room 2.7 (auto-migration), soft delete |
 | Backup | JSON harian ke folder pilihan (Storage Access Framework), simpan 14 file terakhir; ekspor/impor manual |
-| AI | Worker TypeScript di Deno Deploy → Gemini API free tier, output JSON terstruktur; model lewat var `GEMINI_MODEL` |
+| AI | Cloudflare Worker (TypeScript, deploy otomatis dari GitHub) → Gemini API free tier, output JSON terstruktur; model lewat var `GEMINI_MODEL` |
 | Klien AI | Ktor 3.2.4 + OkHttp, kotlinx.serialization |
 | Pengingat | AlarmManager (tahan Doze), dipasang ulang saat HP menyala ulang; WorkManager untuk cek anggaran & backup |
 | Build | AGP 8.11, Gradle 8.13, minSdk 26, targetSdk 36, R8 untuk release |
@@ -160,7 +160,7 @@ Semua fitur otomatisasi sudah dibuat: asisten AI, scan struk, ketik cepat, Bagik
 | O-05 | Inbox draf | Daftar draf dengan teks asli, hasil bacaan, label Yakin/Perlu cek (keyakinan ≥ 0,6 dan berkategori); Simpan, Ubah, Buang (Urungkan); simpan semua yang yakin; lonceng berbadge di Beranda | Dibuat |
 | O-06 | Auto-import notifikasi | NotificationListenerService membaca notifikasi BCA, BRImo, Livin', wondr, BSI, GoPay, DANA, ShopeePay, OVO, LinkAja, Jenius, dll.; parser per sumber dengan unit test; dedupe fingerprint; draf ke Inbox; menyambung ulang otomatis, membaca notifikasi yang terlewat saat terputus, notifikasi bertumpuk dibaca per baris | Dibuat |
 | O-07 | Catat dengan suara | Pengenal suara Android → teks → parser yang sama dengan asisten | Dibuat |
-| O-08 | Batas pemakaian AI | Maks permintaan AI per hari (bawaan 50, var `AI_DAILY_LIMIT`, dihitung di Deno KV); pesan ramah saat kuota Gemini habis (429) | Dibuat |
+| O-08 | Batas pemakaian AI | Maks permintaan AI per hari (bawaan 50, var `AI_DAILY_LIMIT`, dihitung di Workers KV); pesan ramah saat kuota Gemini habis (429) | Dibuat |
 | O-09 | Bagikan ke Duitku | Foto struk/bukti transfer dibagikan dari galeri atau aplikasi chat → langsung dibaca di Scan Struk | Dibuat |
 
 ## Data & keamanan
@@ -177,7 +177,7 @@ Tidak ada akun dan tidak ada database cloud. Data aman lewat backup otomatis, ku
 
 **Aturan keamanan & privasi:**
 
-- Kunci Gemini hanya disimpan sebagai environment variable di Deno Deploy. APK hanya berisi alamat Worker dan token aplikasi; bila token bocor, yang bisa dipakai hanya kuota AI harian yang dibatasi.
+- Kunci Gemini hanya disimpan sebagai Secret di Cloudflare Worker. APK hanya berisi alamat Worker dan token aplikasi; bila token bocor, yang bisa dipakai hanya kuota AI harian yang dibatasi.
 - Sebelum AI pertama kali dipakai, ada layar persetujuan. Yang dikirim ke Gemini: pesan/foto, nama kategori & dompet, total bulan ini & bulan lalu. Saldo dompet dan catatan transaksi tidak dikirim.
 - Gemini free tier dapat memakai data untuk meningkatkan layanannya; pengguna diminta tidak mengirim nomor rekening atau PIN.
 
@@ -237,13 +237,13 @@ Aplikasi harus terasa instan saat offline dan tidak pernah kehilangan data, deng
 | Sinkron | Tidak ada data hilang saat sinkron gagal; dicoba lagi otomatis pada perubahan berikutnya |
 | Ukuran APK | Release dengan R8 ≤ 5 MB (saat ini 2,5 MB) |
 | Perangkat | Android 8.0 (API 26) ke atas; tampilan HP potret, mode terang & gelap |
-| Biaya | Deno Deploy free, Gemini free tier; batas AI harian menjaga kuota |
+| Biaya | Cloudflare Workers free, Gemini free tier; batas AI harian menjaga kuota |
 | Bahasa | Antarmuka bahasa Indonesia, format Rupiah id-ID (Rp 1.250.000) |
 | Kualitas kode | Kotlin + Compose, arsitektur data/domain/ui; unit test untuk format, validasi draf, parser notifikasi |
 
 ## Status & roadmap
 
-Fondasi, desain, MVP offline, dan fitur AI sudah dibuat. Backend Supabase dan bot Telegram sudah dihapus; AI lewat Worker di Deno Deploy, data hanya di HP dengan backup otomatis.
+Fondasi, desain, MVP offline, dan fitur AI sudah dibuat. Backend Supabase dan bot Telegram sudah dihapus; AI lewat Cloudflare Worker, data hanya di HP dengan backup otomatis.
 
 ```mermaid
 flowchart LR
@@ -278,7 +278,7 @@ Karena pemakaian pribadi, keberhasilan diukur dari kebiasaan mencatat dan ketepa
 | Selisih saldo | Rp 0 dibanding saldo bank/e-wallet di akhir bulan | Jumlah penyesuaian saldo per bulan |
 | Draf otomatis diterima | ≥ 80% draf bot/scan/notifikasi disimpan tanpa diubah | Status IMPORTED vs DISCARDED di inbox_drafts |
 | Sinkron | 0 kejadian data hilang | Bandingkan jumlah baris lokal vs cloud |
-| Biaya bulanan | Rp 0 | Tagihan Deno Deploy & Google AI Studio |
+| Biaya bulanan | Rp 0 | Tagihan Cloudflare & Google AI Studio |
 
 ## Risiko & pertanyaan terbuka
 
