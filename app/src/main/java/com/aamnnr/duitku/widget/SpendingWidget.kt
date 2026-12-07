@@ -95,7 +95,7 @@ class SpendingWidget : GlanceAppWidget() {
         val starts = mapOf(
             Period.DAY to today,
             Period.WEEK to today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
-            Period.MONTH to today.withDayOfMonth(1),
+            Period.MONTH to com.aamnnr.duitku.domain.PayCycle.current.periodOf(today).start,
         )
         // Satu kueri untuk rentang terlebar (awal minggu bisa jatuh di bulan sebelumnya).
         val from = starts.values.min()
@@ -110,8 +110,8 @@ class SpendingWidget : GlanceAppWidget() {
 
     @Composable
     private fun Content(context: Context, d: SpendingData, period: Period) {
-        val ink = ColorProvider(Color(0xFFF8F6F3))
-        val muted = ColorProvider(Color(0xFFF8F6F3).copy(alpha = 0.65f))
+        val ink = ColorProvider(Color(0xFFF5F5F7))
+        val muted = ColorProvider(Color(0xFFF5F5F7).copy(alpha = 0.65f))
         val small = LocalSize.current.width < WIDE.width
         val total = d.totals.getValue(period)
         fun money(v: Long, compact: Boolean = false) =
@@ -123,7 +123,7 @@ class SpendingWidget : GlanceAppWidget() {
         val next = Period.entries[(period.ordinal + 1) % Period.entries.size]
 
         Column(
-            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(Color(0xFF2A2421)))
+            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(Color(0xFF1C1C1E)))
                 .padding(if (small) 12.dp else 16.dp)
                 .clickable(if (small) selectAction(next) else open),
             verticalAlignment = Alignment.CenterVertically,
@@ -176,12 +176,12 @@ class SpendingWidget : GlanceAppWidget() {
         Text(
             label,
             style = TextStyle(
-                color = ColorProvider(if (selected) Color(0xFF2A2421) else Color(0xFFF8F6F3)),
+                color = ColorProvider(if (selected) Color(0xFF1C1C1E) else Color(0xFFF5F5F7)),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
             ),
             modifier = GlanceModifier.cornerRadius(50.dp)
-                .background(ColorProvider(if (selected) Color(0xFFC08A5B) else Color(0x22FFFFFF)))
+                .background(ColorProvider(if (selected) Color(0xFFF2F2F7) else Color(0x22FFFFFF)))
                 .padding(horizontal = 10.dp, vertical = 5.dp)
                 .clickable(action),
         )

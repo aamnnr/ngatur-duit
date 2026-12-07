@@ -54,3 +54,27 @@ fun monthlyExpenses(items: List<TransactionItem>, start: LocalDate, end: LocalDa
     }
     return totals.toList()
 }
+
+/**
+ * Daftar gabungan (Beranda, Riwayat semua dompet): satu transfer = satu baris, yaitu sisi keluarnya,
+ * dipasangkan dengan nama dompet tujuan. Sisi masuk disembunyikan bila pasangannya ada di daftar.
+ */
+fun mergeTransfers(items: List<TransactionItem>): List<Pair<TransactionItem, String?>> {
+    val byLink = items.filter { it.isTransfer && it.linkedTransferId != null }.groupBy { it.linkedTransferId }
+    return items.mapNotNull { t ->
+        val link = t.linkedTransferId
+        if (!t.isTransfer || link == null) return@mapNotNull t to null
+        val other = byLink[link].orEmpty().firstOrNull { it.id != t.id }
+        when {
+            other == null -> t to null
+            t.transferType == TransferType.OUT -> t to other.walletName
+            else -> null
+        }
+    }
+}
+
+/** Daftar satu dompet: id transaksi transfer → nama dompet lawannya (dicari di [all]). */
+fun transferPeers(all: List<TransactionItem>): Map<String, String?> {
+    val byLink = all.filter { it.isTransfer && it.linkedTransferId != null }.groupBy { it.linkedTransferId }
+    return byLink.values.flatMap { pair -> pair.map { t -> t.id to pair.firstOrNull { it.id != t.id }?.walletName } }.toMap()
+}

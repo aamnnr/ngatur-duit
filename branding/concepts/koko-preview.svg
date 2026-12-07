@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 900 340" width="900" height="340" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Pratinjau ikon launcher v4 di beberapa bentuk mask launcher + versi monokrom. -->
+  <defs>
+    <clipPath id="circle"><circle cx="54" cy="54" r="54"/></clipPath>
+    <clipPath id="squircle"><rect width="108" height="108" rx="30"/></clipPath>
+    <clipPath id="rsq"><rect width="108" height="108" rx="16"/></clipPath>
+  </defs>
+  <rect width="900" height="340" fill="#DDE3EA"/>
+  <rect x="450" width="450" height="340" fill="#141416"/>
+  <g font-size="14" text-anchor="middle" fill="#1C1C1E">
+    <g transform="translate(40 60)"><g clip-path="url(#circle)"><image href="../duitku-icon.svg" x="-27" y="-27" width="162" height="162"/></g><text x="54" y="135">Bulat</text></g>
+    <g transform="translate(180 60)"><g clip-path="url(#squircle)"><image href="../duitku-icon.svg" x="-27" y="-27" width="162" height="162"/></g><text x="54" y="135">Squircle</text></g>
+    <g transform="translate(320 60)"><g clip-path="url(#rsq)"><image href="../duitku-icon.svg" x="-27" y="-27" width="162" height="162"/></g><text x="54" y="135">Kotak</text></g>
+  </g>
+  <g font-size="14" text-anchor="middle" fill="#F5F5F7">
+    <g transform="translate(490 60)"><g clip-path="url(#circle)"><image href="../duitku-icon.svg" x="-27" y="-27" width="162" height="162"/></g><text x="54" y="135">Bulat</text></g>
+    <g transform="translate(630 60)"><g clip-path="url(#squircle)"><image href="../duitku-icon.svg" x="-27" y="-27" width="162" height="162"/></g><text x="54" y="135">Squircle</text></g>
+    <g transform="translate(770 60)">
+      <circle cx="54" cy="54" r="54" fill="#2B3A33"/>
+      <path transform="translate(-27 -27) scale(1.5) translate(54 53) scale(0.84) translate(-54 -52)" fill="#C9E7D6" fill-rule="evenodd" d="M24,52 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z M40.9,50.1 a3.4,4.8 0 1,0 6.8,0 a3.4,4.8 0 1,0 -6.8,0 Z M60.3,50.1 a3.4,4.8 0 1,0 6.8,0 a3.4,4.8 0 1,0 -6.8,0 Z M46.4,60.6 Q54,68 61.6,60.6 A1.2,1.2 0 0 0 60,58.8 Q54,65 48,58.8 A1.2,1.2 0 0 0 46.4,60.6 Z"/>
+      <text x="54" y="135">Monokrom (A13+)</text>
+    </g>
+  </g>
+  <g font-size="12" text-anchor="middle">
+    <g transform="translate(40 230)"><g transform="scale(0.5)"><g clip-path="url(#circle)"><image href="../duitku-icon.svg" x="-27" y="-27" width="162" height="162"/></g></g><text x="27" y="72" fill="#1C1C1E">Duitku</text></g>
+    <g transform="translate(490 230)"><g transform="scale(0.5)"><g clip-path="url(#squircle)"><image href="../duitku-icon.svg" x="-27" y="-27" width="162" height="162"/></g></g><text x="27" y="72" fill="#F5F5F7">Duitku</text></g>
+  </g>
+</svg>

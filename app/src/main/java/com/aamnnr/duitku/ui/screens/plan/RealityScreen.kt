@@ -1,5 +1,14 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import com.aamnnr.duitku.ui.components.EmphasizedEasing
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Close
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -47,9 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.aamnnr.duitku.ui.components.IconBadge
-import com.aamnnr.duitku.ui.components.NeuCircleButton
+import com.aamnnr.duitku.ui.components.GlassCircleButton
 import com.aamnnr.duitku.ui.components.StatusBarIcons
-import com.aamnnr.duitku.ui.components.neuSurface
+import com.aamnnr.duitku.ui.components.glassSurface
 import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.formatThousands
 import com.aamnnr.duitku.ui.parseAmount
@@ -65,12 +74,12 @@ fun RealityScreen(onBack: () -> Unit) {
     StatusBarIcons(lightIcons = false)
     var open by rememberSaveable { mutableStateOf("salary") }
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()
+        Modifier.fillMaxSize().statusBarsPadding()
             .verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            NeuCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
+            GlassCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
             Spacer(Modifier.width(14.dp))
             Column {
                 Text("Kalkulator realita", style = MaterialTheme.typography.headlineSmall)
@@ -78,11 +87,11 @@ fun RealityScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Tool("salary", open, { open = it }, Icons.Outlined.Payments, "Realita gaji", "Berapa nilai satu detikmu?", IncomeGreen) { SalaryTool() }
-        Tool("age", open, { open = it }, Icons.Outlined.Cake, "Realita umur", "Berapa persen hidup sudah terpakai?", TransferBlue) { AgeTool() }
-        Tool("sleep", open, { open = it }, Icons.Outlined.Bedtime, "Hutang tidur", "Kurang tidur juga ada bunganya", MaterialTheme.colorScheme.secondary) { SleepTool() }
-        Tool("smoke", open, { open = it }, Icons.Outlined.SmokingRooms, "Biaya rokok", "Yang terbakar bukan cuma tembakau", ExpenseRed) { SmokeTool() }
-        Tool("subs", open, { open = it }, Icons.Outlined.Subscriptions, "Jebakan langganan", "Kecil per bulan, besar per tahun", MaterialTheme.colorScheme.primary) { SubsTool() }
+        Tool("salary", open, { open = it }, Icons.Outlined.Payments, "Realita gaji", "Berapa nilai satu detikmu?", MaterialTheme.colorScheme.onSurface) { SalaryTool() }
+        Tool("age", open, { open = it }, Icons.Outlined.Cake, "Realita umur", "Berapa persen hidup sudah terpakai?", MaterialTheme.colorScheme.onSurface) { AgeTool() }
+        Tool("sleep", open, { open = it }, Icons.Outlined.Bedtime, "Hutang tidur", "Kurang tidur juga ada bunganya", MaterialTheme.colorScheme.onSurface) { SleepTool() }
+        Tool("smoke", open, { open = it }, Icons.Outlined.SmokingRooms, "Biaya rokok", "Yang terbakar bukan cuma tembakau", MaterialTheme.colorScheme.onSurface) { SmokeTool() }
+        Tool("subs", open, { open = it }, Icons.Outlined.Subscriptions, "Jebakan langganan", "Kecil per bulan, besar per tahun", MaterialTheme.colorScheme.onSurface) { SubsTool() }
     }
 }
 
@@ -97,7 +106,7 @@ private fun Tool(
     color: Color,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().neuSurface()) {
+    Column(Modifier.fillMaxWidth().glassSurface().animateContentSize(tween(320, easing = EmphasizedEasing))) {
         Row(Modifier.fillMaxWidth().clickable { onOpen(if (open == id) "" else id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon, color, 44.dp)
             Spacer(Modifier.width(12.dp))
@@ -106,7 +115,8 @@ private fun Tool(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        AnimatedVisibility(open == id) {
+        AnimatedVisibility(open == id, enter = fadeIn(tween(220)) + expandVertically(tween(320, easing = EmphasizedEasing)),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(260, easing = EmphasizedEasing))) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
         }
     }
@@ -260,13 +270,32 @@ private fun SmokeTool() {
 
 @Composable
 private fun SubsTool() {
-    val subs = remember { mutableStateOf(listOf("Streaming film" to "54.990", "Musik" to "34.990", "Cloud storage" to "26.900")) }
+    // Mulai dari satu baris kosong dengan contoh sebagai petunjuk; pengguna menambah sendiri bila perlu.
+    val subs = remember { mutableStateOf(listOf("" to "")) }
     subs.value.forEachIndexed { i, (name, price) ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(name, { v -> subs.value = subs.value.toMutableList().also { it[i] = v to price } },
-                label = { Text("Langganan") }, singleLine = true, modifier = Modifier.weight(1.2f))
-            NumberField("Per bulan", price, { v -> subs.value = subs.value.toMutableList().also { it[i] = name to v } },
-                money = true, modifier = Modifier.weight(1f))
+                label = { Text("Langganan") }, placeholder = { Text(if (i == 0) "mis. Streaming film" else "Nama langganan") },
+                singleLine = true, modifier = Modifier.weight(1.2f))
+            OutlinedTextField(
+                value = price,
+                onValueChange = { raw ->
+                    val digits = raw.filter(Char::isDigit).take(13)
+                    val v = if (digits.isNotEmpty()) formatThousands(digits.toLong()) else digits
+                    subs.value = subs.value.toMutableList().also { it[i] = name to v }
+                },
+                label = { Text("Per bulan") },
+                placeholder = { Text(if (i == 0) "54.990" else "0") },
+                prefix = { Text("Rp ") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+            if (subs.value.size > 1) {
+                IconButton(onClick = { subs.value = subs.value.toMutableList().also { it.removeAt(i) } }) {
+                    Icon(Icons.Outlined.Close, "Hapus baris")
+                }
+            }
         }
     }
     TextButton(onClick = { subs.value = subs.value + ("" to "") }) { Text("+ Tambah langganan") }

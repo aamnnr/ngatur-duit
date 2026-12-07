@@ -60,7 +60,7 @@ fun IconBadge(icon: ImageVector, color: Color, size: Dp = 40.dp) {
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.3f))
-            .background(color.copy(alpha = 0.12f)),
+            .background(color.copy(alpha = 0.08f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(size * 0.55f))
@@ -74,34 +74,52 @@ private val timeFormat = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
  * nominal berwarna dan label status kecil. [inset] = beri jarak kartu dari tepi layar.
  */
 @Composable
-fun TransactionRow(item: TransactionItem, onClick: () -> Unit, modifier: Modifier = Modifier, inset: Boolean = true) {
+fun TransactionRow(
+    item: TransactionItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    inset: Boolean = true,
+    /** Nama dompet lawan transfer (tujuan bila keluar, asal bila masuk). */
+    peer: String? = null,
+    /** True = baris gabungan "Asal → Tujuan" (Beranda/Riwayat); false = sudut pandang satu dompet. */
+    merged: Boolean = false,
+) {
     val (icon, color, kind) = when {
         item.isTransfer -> Triple(Icons.AutoMirrored.Filled.CompareArrows, TransferBlue,
-            if (item.transferType == TransferType.OUT) "Transfer keluar" else "Transfer masuk")
+            when {
+                merged && peer != null -> "Transfer"
+                item.transferType == TransferType.OUT -> "Transfer keluar"
+                else -> "Transfer masuk"
+            })
         item.isAdjustment -> Triple(Icons.Filled.Tune, MaterialTheme.colorScheme.onSurfaceVariant, "Penyesuaian saldo")
-        else -> Triple(AppIcons.get(item.categoryIcon), item.categoryColor.toColor(MaterialTheme.colorScheme.primary),
-            item.categoryName ?: "Tanpa kategori")
+        else -> Triple(AppIcons.get(item.categoryIcon), MaterialTheme.colorScheme.onSurface, item.categoryName ?: "Tanpa kategori")
     }
     val amountColor = when {
+        item.isAdjustment -> MaterialTheme.colorScheme.onSurfaceVariant
         item.isTransfer -> TransferBlue
         item.type == TransactionType.INCOME -> IncomeGreen
         else -> ExpenseRed
     }
     val status = when {
-        item.isAdjustment -> "Penyesuaian"
+        item.isAdjustment -> "Koreksi saldo"
         item.isTransfer -> "Dipindah"
         item.type == TransactionType.INCOME -> "Diterima"
         else -> "Selesai"
     }
     val title = item.note?.takeIf { it.isNotBlank() } ?: kind
     val time = java.time.Instant.ofEpochMilli(item.date).atZone(java.time.ZoneId.systemDefault()).format(timeFormat)
-    val subtitle = listOfNotNull(if (title == kind) item.walletName else kind, time).joinToString(" • ")
+    val route = when {
+        !item.isTransfer || peer == null -> null
+        merged -> "${item.walletName} → $peer"
+        item.transferType == TransferType.OUT -> "ke $peer"
+        else -> "dari $peer"
+    }
+    val subtitle = listOfNotNull(route ?: if (title == kind) item.walletName else kind, time).joinToString(" • ")
     Row(
         modifier = modifier
             .then(if (inset) Modifier.padding(horizontal = 16.dp, vertical = 5.dp) else Modifier)
             .fillMaxWidth()
-            .neuSurface(RoundedCornerShape(18.dp), elevation = 4.dp)
-            .clickable(onClick = onClick)
+            .glassClickable(onClick, RoundedCornerShape(18.dp), elevation = 3.dp, pressedScale = 0.98f)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -130,8 +148,8 @@ fun EmptyState(title: String, message: String, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        LineArtReceipt()
-        Spacer(Modifier.size(12.dp))
+        Koko(Mood.CALM, size = 84.dp)
+        Spacer(Modifier.size(8.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.size(4.dp))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

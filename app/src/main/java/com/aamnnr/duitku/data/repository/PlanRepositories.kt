@@ -14,6 +14,7 @@ class PlanRepository(private val db: AppDatabase) {
     fun observeBudgets(profileId: String) = dao.observeBudgets(profileId)
     fun observeGoals(profileId: String) = dao.observeGoals(profileId)
     fun observeLogs(goalId: String) = dao.observeLogs(goalId)
+    fun observeNetDeposits(profileId: String, from: Long, to: Long) = dao.observeNetDeposits(profileId, from, to)
 
     suspend fun saveBudget(profileId: String, id: String?, name: String, categoryIds: List<String>, amount: Long, period: String) {
         val now = System.currentTimeMillis()

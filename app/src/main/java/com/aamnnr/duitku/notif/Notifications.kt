@@ -16,16 +16,23 @@ import com.aamnnr.duitku.R
 import com.aamnnr.duitku.data.local.NotificationDraftEntity
 import com.aamnnr.duitku.ui.formatRupiah
 
-/** Notifikasi milik Duitku: draf baru dari auto-import, pengingat harian, peringatan anggaran. */
+/** Notifikasi milik Duitku: draf auto-import, pengingat malam, peringatan anggaran, ringkasan & tagihan. */
 object Notifications {
     const val EXTRA_OPEN = "open"
     const val OPEN_INBOX = "inbox"
     const val OPEN_ADD = "add"
     const val OPEN_PLAN = "plan"
+    const val OPEN_INSIGHT = "insight"
+    const val OPEN_HOME = "home"
+    /** Form pemasukan gaji yang sudah terisi perkiraan & dompet gaji. */
+    const val OPEN_SALARY = "salary"
+    /** Awalan target untuk gambar yang dibagikan ke Duitku: "shared_image:<uri>". */
+    const val OPEN_SHARED_IMAGE = "shared_image:"
 
     private const val CH_DRAFTS = "drafts"
     private const val CH_REMINDER = "reminder"
     private const val CH_BUDGET = "budget"
+    private const val CH_INSIGHT = "insight"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -36,6 +43,8 @@ object Notifications {
                     .apply { description = "Transaksi yang terbaca otomatis dan menunggu disetujui" },
                 NotificationChannel(CH_REMINDER, "Pengingat mencatat", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CH_BUDGET, "Peringatan anggaran", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CH_INSIGHT, "Ringkasan & tagihan", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "Rekap mingguan/bulanan, tagihan rutin, dan pencapaian mencatat" },
             ),
         )
     }
@@ -60,8 +69,21 @@ object Notifications {
 
     private fun base(context: Context, channel: String) = NotificationCompat.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_launcher_monochrome)
-        .setColor(0xFF2A2421.toInt())
+        .setColor(0xFF1C1C1E.toInt())
         .setAutoCancel(true)
+
+    /** Notifikasi uji dari Pengaturan, untuk memastikan izin & saluran berfungsi. */
+    fun test(context: Context): Boolean {
+        if (!canPost(context)) return false
+        post(
+            context, 9001,
+            base(context, CH_REMINDER)
+                .setContentTitle("Notifikasi Duitku berfungsi")
+                .setContentText("Pengingat dan ringkasan akan muncul seperti ini.")
+                .setContentIntent(open(context, OPEN_HOME, 9)),
+        )
+        return true
+    }
 
     fun draftReady(context: Context, draft: NotificationDraftEntity) {
         val sign = if (draft.type == "INCOME") "+" else "-"
@@ -93,6 +115,30 @@ object Notifications {
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open(context, OPEN_PLAN, 3)),
+        )
+    }
+
+    fun draftsWaiting(context: Context, count: Int) {
+        val text = "$count transaksi dari notifikasi bank menunggu disetujui. Cek sebentar sebelum tidur."
+        post(
+            context, 2002,
+            base(context, CH_REMINDER)
+                .setContentTitle("Ada $count draf di Inbox")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(open(context, OPEN_INBOX, 4)),
+        )
+    }
+
+    /** Rekap, tagihan, dan pencapaian. [id] membedakan notifikasi agar tidak saling menimpa. */
+    fun insight(context: Context, id: String, title: String, text: String, target: String) {
+        post(
+            context, 4000 + (id.hashCode() and 0xFFF),
+            base(context, CH_INSIGHT)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(open(context, target, 5 + (id.hashCode() and 0xFF))),
         )
     }
 }

@@ -1,7 +1,13 @@
 package com.aamnnr.duitku.ui.components
 
 import android.app.Activity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -76,9 +82,18 @@ fun StatusBarIcons(lightIcons: Boolean) {
     }
 }
 
-/** Nominal rupiah yang beranimasi dari nilai lama ke nilai baru. Nilai akhir selalu tepat. */
+/**
+ * Nominal rupiah yang beranimasi dari nilai lama ke nilai baru. Nilai akhir selalu tepat.
+ * [hideable] = ikut disembunyikan oleh tombol mata (hanya untuk saldo utama & dompet).
+ */
 @Composable
-fun AnimatedRupiah(amount: Long, style: TextStyle, color: Color = Color.Unspecified, modifier: Modifier = Modifier) {
+fun AnimatedRupiah(
+    amount: Long,
+    style: TextStyle,
+    color: Color = Color.Unspecified,
+    modifier: Modifier = Modifier,
+    hideable: Boolean = false,
+) {
     // Mulai dari 0 agar angka "meluncur" saat layar pertama dimuat (count-up).
     var from by remember { mutableLongStateOf(0L) }
     val lastShown = remember { longArrayOf(0L) } // nilai terakhir yang tampil, bukan state
@@ -91,19 +106,26 @@ fun AnimatedRupiah(amount: Long, style: TextStyle, color: Color = Color.Unspecif
     }
     val shown = if (progress.value >= 1f) amount else from + ((amount - from) * progress.value).toLong()
     lastShown[0] = shown
-    Text(
-        if (LocalHideBalance.current) "Rp ••••••" else formatRupiah(shown),
-        style = style,
-        color = color,
+    val hidden = hideable && LocalHideBalance.current
+    // Saat disembunyikan/ditampilkan, teks bergeser dan memudar alih-alih berganti mendadak.
+    AnimatedContent(
+        targetState = hidden,
+        transitionSpec = {
+            (fadeIn(tween(220)) + slideInVertically(tween(260, easing = EmphasizedEasing)) { it / 3 })
+                .togetherWith(fadeOut(tween(140)) + slideOutVertically(tween(200)) { -it / 3 })
+        },
         modifier = modifier,
-    )
+        label = "hideBalance",
+    ) { isHidden ->
+        Text(if (isHidden) "Rp ••••••" else formatRupiah(shown), style = style, color = color)
+    }
 }
 
 @Composable
 fun KopiCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
-            .neuSurface()
+            .glassSurface()
             .padding(16.dp),
         content = content,
     )
@@ -239,6 +261,8 @@ fun SwipeTransactionRow(
     onClick: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    peer: String? = null,
+    merged: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val state = rememberSwipeToDismissBoxState(
@@ -264,6 +288,8 @@ fun SwipeTransactionRow(
         state = state,
         modifier = modifier.padding(horizontal = 16.dp, vertical = 5.dp).clip(shape),
         backgroundContent = {
+            // Jangan gambar apa pun saat diam: kartu kaca tembus pandang akan memperlihatkannya.
+            if (state.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
             val toDelete = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
             Row(
                 Modifier
@@ -282,6 +308,9 @@ fun SwipeTransactionRow(
             }
         },
     ) {
-        TransactionRow(item, onClick = onClick, inset = false)
+        // Alas warna latar di bawah kaca agar warna aksi geser tidak tembus ke kartu.
+        Box(Modifier.background(MaterialTheme.colorScheme.background, shape)) {
+            TransactionRow(item, onClick = onClick, inset = false, peer = peer, merged = merged)
+        }
     }
 }

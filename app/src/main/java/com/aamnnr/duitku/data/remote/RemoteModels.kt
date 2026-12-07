@@ -14,9 +14,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// Baris tabel Supabase (lihat supabase/migrations). user_id diisi otomatis oleh default auth.uid(),
-// updated_at diisi server; keduanya hanya dibaca. updated_at ditandai EncodeDefault.NEVER agar
-// tidak terkirim sebagai null (kolomnya NOT NULL).
+// Baris data untuk berkas backup JSON. Formatnya sama dengan tabel cloud versi lama,
+// sehingga backup lama tetap bisa dipulihkan.
 
 @Serializable
 data class RemoteProfile(
@@ -120,40 +119,6 @@ fun RemoteTransaction.toEntity() = TransactionEntity(
     isDeleted = isDeleted,
     updatedAt = 0,
 )
-
-// --- Inbox draf & Telegram ------------------------------------------------
-
-@Serializable
-data class DraftPayload(
-    val type: String,
-    val amount: Long,
-    @SerialName("category_id") val categoryId: String? = null,
-    @SerialName("wallet_id") val walletId: String? = null,
-    val note: String? = null,
-    /** "YYYY-MM-DD" */
-    val date: String,
-    val confidence: Double = 0.0,
-    @SerialName("profile_id") val profileId: String? = null,
-)
-
-@Serializable
-data class RemoteDraft(
-    val id: String,
-    val source: String,
-    @SerialName("raw_text") val rawText: String? = null,
-    val parsed: DraftPayload,
-    val status: String,
-    @SerialName("created_at") val createdAt: String,
-)
-
-@Serializable
-data class RemoteTelegramLink(
-    @SerialName("chat_id") val chatId: Long,
-    val username: String? = null,
-    @SerialName("linked_at") val linkedAt: String,
-)
-
-// --- Anggaran & tabungan (Fase 2) ------------------------------------------
 
 @Serializable
 data class RemoteBudget(

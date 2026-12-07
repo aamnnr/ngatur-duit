@@ -84,4 +84,16 @@ class NotificationParserTest {
         val r = NotificationParser.parse("com.gojek.gopay", "Pembayaran berhasil", "Pembayaran Rp18.000 di Kopi Kenangan berhasil.")
         assertTrue(r!!.confidence >= 0.8)
     }
+
+    @Test
+    fun successfulPaymentWithPromoTextIsStillRead() {
+        val r = NotificationParser.parse("id.dana", "DANA", "Pembayaran Rp45.000 di Indomaret berhasil. Dapatkan cashback di transaksi berikutnya!")
+        assertEquals("EXPENSE", r!!.type)
+        assertEquals(45_000L, r.amount)
+    }
+
+    @Test
+    fun purePromoWithoutTransactionIsIgnored() {
+        assertNull(NotificationParser.parse("id.dana", "Promo DANA", "Dapatkan cashback hingga Rp50.000 untuk pembayaran QRIS hari ini!"))
+    }
 }

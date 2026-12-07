@@ -1,7 +1,7 @@
 <resources>
-    <!-- Palet Kopi, lihat DESIGN.md -->
-    <color name="brand">#2B1D18</color>
-    <color name="brand_accent">#CF9156</color>
-    <color name="brand_bg">#F8F6F3</color>
-    <color name="brand_paper">#FBF6EF</color>
+    <!-- Palet netral v3/v4, lihat DESIGN.md -->
+    <color name="brand">#1C1C1E</color>
+    <color name="brand_accent">#C7C7CC</color>
+    <color name="brand_bg">#F2F2F5</color>
+    <color name="brand_paper">#F5F5F7</color>
 </resources>

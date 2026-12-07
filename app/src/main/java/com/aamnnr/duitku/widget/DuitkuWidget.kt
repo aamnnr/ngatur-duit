@@ -65,14 +65,14 @@ class DuitkuWidget : GlanceAppWidget() {
 
     @Composable
     private fun Content(context: Context, d: WidgetData) {
-        val ink = ColorProvider(Color(0xFFF8F6F3))
-        val muted = ColorProvider(Color(0xFFF8F6F3).copy(alpha = 0.65f))
+        val ink = ColorProvider(Color(0xFFF5F5F7))
+        val muted = ColorProvider(Color(0xFFF5F5F7).copy(alpha = 0.65f))
         fun open(target: String) = actionStartActivity(
             Intent(context, MainActivity::class.java).putExtra(Notifications.EXTRA_OPEN, target)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         )
         Column(
-            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(Color(0xFF2A2421))).padding(16.dp)
+            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(Color(0xFF1C1C1E))).padding(16.dp)
                 .clickable(open("home")),
         ) {
             Text("Duitku · Total saldo", style = TextStyle(color = muted, fontSize = 12.sp))
@@ -98,13 +98,13 @@ class DuitkuWidget : GlanceAppWidget() {
         Text(
             label,
             style = TextStyle(
-                color = ColorProvider(if (primary) Color(0xFF2A2421) else Color(0xFFF8F6F3)),
+                color = ColorProvider(if (primary) Color(0xFF1C1C1E) else Color(0xFFF5F5F7)),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
             ),
             modifier = GlanceModifier
                 .cornerRadius(50.dp)
-                .background(ColorProvider(if (primary) Color(0xFFC08A5B) else Color(0x33FFFFFF)))
+                .background(ColorProvider(if (primary) Color(0xFFF2F2F7) else Color(0x33FFFFFF)))
                 .padding(horizontal = 14.dp, vertical = 8.dp)
                 .clickable(action),
         )

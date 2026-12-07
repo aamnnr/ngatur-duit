@@ -4,7 +4,7 @@ Diperbarui: 20 Oktober 2026 · Versi dokumen: 1.0
 
 ## Ringkasan
 
-Duitku adalah aplikasi Android pencatat keuangan pribadi dan usaha kecil yang bekerja offline lebih dulu, dengan AI dan bot Telegram sebagai jalan pintas mencatat. Semua fitur terbuka tanpa langganan, dan seluruh layanan cloud memakai paket gratis karena aplikasi ini untuk pemakaian pribadi.
+Duitku adalah aplikasi Android pencatat keuangan pribadi dan usaha kecil yang bekerja offline lebih dulu, dengan AI, ketik cepat, dan auto-import notifikasi bank sebagai jalan pintas mencatat. Semua fitur terbuka tanpa langganan, dan satu-satunya layanan cloud (Worker AI) memakai paket gratis karena aplikasi ini untuk pemakaian pribadi.
 
 **Visi:** mencatat uang semudah mengirim chat, dan memahami ke mana uang pergi dalam satu kali lihat.
 
@@ -14,7 +14,7 @@ Duitku adalah aplikasi Android pencatat keuangan pribadi dan usaha kecil yang be
 2. Saldo setiap dompet selalu benar, termasuk transfer dan penyesuaian.
 3. Data aman: tetap ada saat offline, tercadang ke cloud milik sendiri, dan bisa dipulihkan di HP baru.
 4. Insight yang bisa ditindaklanjuti: anggaran, tren, dan catatan otomatis.
-5. Biaya operasional Rp 0 per bulan (Supabase free, Gemini free tier, Telegram).
+5. Biaya operasional Rp 0 per bulan (Deno Deploy free, Gemini free tier).
 
 ## Latar belakang
 
@@ -23,8 +23,8 @@ Duitku dibuat ulang dari nol dengan aplikasi Catat-in sebagai referensi fitur, k
 Masalah yang diselesaikan:
 
 - **Fitur terkunci:** di Catat-in, dompet dibatasi 3, riwayat dan laporan lama dibatasi, ekspor PDF/Excel serta scan struk dan AI berkuota. Di Duitku semuanya terbuka.
-- **Kepemilikan data:** data Duitku ada di HP dan di project Supabase milik pengguna sendiri, bukan di server pihak ketiga.
-- **Mencatat itu membosankan:** pengguna berhenti mencatat bila butuh banyak ketukan. Duitku menyediakan form 3 ketukan, asisten chat, scan struk, bot Telegram, dan (rencana) auto-import notifikasi bank.
+- **Kepemilikan data:** data Duitku hanya ada di HP pengguna dan di folder backup pilihannya sendiri, bukan di server pihak lain.
+- **Mencatat itu membosankan:** pengguna berhenti mencatat bila butuh banyak ketukan. Duitku menyediakan form 3 ketukan, asisten chat, scan struk, ketik cepat, suara, dan auto-import notifikasi bank.
 
 Kode, nama, logo, dan teks Duitku ditulis sendiri; tidak ada kode atau aset Catat-in yang disalin, dan backend Catat-in tidak dipakai.
 
@@ -36,7 +36,7 @@ Pengguna utama adalah pemilik aplikasi sendiri; satu akun bisa memegang beberapa
 | --- | --- | --- |
 | Pribadi: karyawan dengan beberapa rekening dan e-wallet | Tahu saldo tiap dompet, sisa uang sampai gajian, ke mana uang habis | Dompet & transfer, anggaran, Insight, auto-import notifikasi |
 | Usaha kecil (UMKM): pemilik warung atau jasa | Pisahkan uang usaha dari pribadi, pantau arus kas harian | Profil Usaha dengan kategori bawaan usaha, laporan per periode, ekspor |
-| Pencatat sibuk | Mencatat tanpa membuka form panjang | Tombol + (tahan = langsung catat), asisten chat, bot Telegram, scan struk |
+| Pencatat sibuk | Mencatat tanpa membuka form panjang | Tombol + (tahan = langsung catat), asisten chat, ketik cepat, suara, scan struk, Bagikan ke Duitku |
 
 Bahasa antarmuka: Indonesia, mata uang Rupiah, zona waktu Asia/Jakarta.
 
@@ -49,8 +49,8 @@ Versi 1.0 mencakup semua fitur yang dipetakan dari Catat-in, minus monetisasi, d
 - Aplikasi Android (minSdk 26, targetSdk 36), offline-first.
 - Pencatatan, dompet, kategori, multi-profil, riwayat, Insight, laporan & ekspor.
 - Anggaran, target tabungan, tagihan rutin, kalkulator realita.
-- Auto-import notifikasi bank/e-wallet, scan struk, input suara, asisten AI, bot Telegram, Inbox draf.
-- Akun (email OTP), sinkron & backup ke Supabase, PIN & biometrik, widget (saldo & catat cepat; pengeluaran hari/minggu/bulan), pengingat, tema terang/gelap.
+- Auto-import notifikasi bank/e-wallet, scan struk, input suara, ketik cepat, Bagikan ke Duitku, asisten AI, Inbox draf.
+- Backup otomatis harian ke folder pilihan, PIN & biometrik, widget (saldo & catat cepat; pengeluaran hari/minggu/bulan), notifikasi (pengingat malam, ringkasan & tagihan, peringatan anggaran), tema terang/gelap.
 
 **Tidak termasuk:**
 
@@ -62,41 +62,35 @@ Versi 1.0 mencakup semua fitur yang dipetakan dari Catat-in, minus monetisasi, d
 
 ## Arsitektur & teknologi
 
-Duitku adalah aplikasi offline-first: Room di HP menyimpan data utama, sementara Supabase milik pengguna hanya dipakai untuk login, sinkron, dan sebagai perantara ke Gemini dan Telegram.
+Duitku adalah aplikasi offline-first tanpa database cloud: Room di HP menyimpan semua data, backup otomatis harian menyalinnya ke folder pilihan pengguna, dan satu Worker di Deno Deploy menjadi perantara ke Gemini untuk asisten dan scan struk.
 
 ```mermaid
 flowchart LR
     subgraph HP["HP pengguna"]
-        APP["Aplikasi Duitku<br/>Compose: 5 tab + tombol +<br/>Room: data utama, offline<br/>SyncManager: push lalu pull<br/>CloudService: login, AI, inbox, pairing bot"]
+        APP["Aplikasi Duitku<br/>Compose: 5 tab + tombol +<br/>Room: semua data, offline<br/>AutoBackup: JSON harian<br/>AiService: asisten & scan"]
     end
-    subgraph SB["Supabase (free)"]
-        AUTH["Auth<br/>email + kode OTP 6 digit"]
-        DB["Postgres<br/>tabel per user_id, dijaga RLS"]
-        FN["Edge Functions<br/>ai-assistant<br/>scan-receipt<br/>telegram-webhook, tulis inbox"]
+    subgraph CF["Deno Deploy (free)"]
+        WK["duitku-ai<br/>/ai-assistant<br/>/scan-receipt<br/>Deno KV: batas harian"]
     end
-    subgraph EXT["Layanan luar (gratis)"]
-        SMTP["SMTP Gmail<br/>mengirim email kode"]
+    subgraph EXT["Layanan luar"]
         GEM["Gemini API<br/>free tier, output JSON"]
-        TG["Bot Telegram<br/>pesan dan foto struk"]
+        DIR["Folder backup<br/>di HP / Google Drive"]
     end
-    APP -- login --> AUTH
-    APP <-- sinkron --> DB
-    APP -- "AI, scan" --> FN
-    AUTH -- kode --> SMTP
-    FN -- prompt --> GEM
-    TG <-- webhook --> FN
+    APP -- "AI, scan (token aplikasi)" --> WK
+    WK -- prompt --> GEM
+    APP -- "backup harian" --> DIR
 ```
 
-Aplikasi tetap jalan penuh bila cloud mati; kunci Gemini dan token bot hanya ada di Edge Functions, tidak pernah di HP.
+Tidak ada server yang bisa "dijeda": aplikasi jalan penuh tanpa internet, dan Worker di Deno Deploy tidak di-pause saat jarang dipakai. Kunci Gemini hanya ada sebagai secret di Worker, tidak pernah di HP.
 
 | Lapisan | Teknologi |
 | --- | --- |
 | Aplikasi | Kotlin 2.1, Jetpack Compose + Material 3, Navigation Compose, DI manual (AppContainer) |
-| Data lokal | Room 2.7 (skema v2, auto-migration), soft delete, updated_at untuk sinkron |
-| Cloud | Supabase free: Auth (email OTP), Postgres + RLS, Edge Functions (Deno/TypeScript) |
-| Klien cloud | supabase-kt 3.2 (Auth, Postgrest), Ktor 3.2.4 + OkHttp |
-| AI | Gemini API free tier, output JSON terstruktur, model lewat secret `GEMINI_MODEL` |
-| Bot | Telegram Bot API via webhook ke Edge Function |
+| Data lokal | Room 2.7 (auto-migration), soft delete |
+| Backup | JSON harian ke folder pilihan (Storage Access Framework), simpan 14 file terakhir; ekspor/impor manual |
+| AI | Worker TypeScript di Deno Deploy → Gemini API free tier, output JSON terstruktur; model lewat var `GEMINI_MODEL` |
+| Klien AI | Ktor 3.2.4 + OkHttp, kotlinx.serialization |
+| Pengingat | AlarmManager (tahan Doze), dipasang ulang saat HP menyala ulang; WorkManager untuk cek anggaran & backup |
 | Build | AGP 8.11, Gradle 8.13, minSdk 26, targetSdk 36, R8 untuk release |
 
 ## Fitur: pencatatan inti
@@ -110,7 +104,7 @@ Pencatatan inti sudah dibuat dan berjalan sepenuhnya offline; saldo dompet selal
 | P-03 | Ubah & hapus | Semua transaksi bisa diubah; hapus memunculkan snackbar Urungkan, bukan dialog | Dibuat |
 | P-04 | Transfer antar dompet | Dua transaksi berpasangan (keluar & masuk) dengan link id sama; tidak dihitung sebagai pemasukan/pengeluaran; hapus satu sisi = hapus keduanya | Dibuat |
 | P-05 | Dompet | Tak terbatas; ikon, warna, saldo awal; Dompet Utama tidak bisa dihapus; hapus dompet menghapus transaksinya | Dibuat |
-| P-06 | Penyesuaian saldo | Masukkan saldo sebenarnya; selisih dicatat sebagai penyesuaian di luar laporan | Dibuat |
+| P-06 | Penyesuaian saldo | Masukkan saldo sebenarnya + alasan, lihat selisih, lalu konfirmasi kedua sebelum disimpan (bisa diurungkan). Selisih dicatat sebagai **koreksi saldo** tersendiri: tetap ada di riwayat (filter "Koreksi saldo") agar saldo bisa ditelusuri, tetapi tidak pernah dihitung sebagai pemasukan/pengeluaran; peringatan bila selisih besar | Dibuat |
 | P-07 | Detail dompet | Saldo beranimasi, aksi Transfer/Sesuaikan/Ubah, masuk/keluar per bulan, transaksi per hari | Dibuat |
 | P-08 | Kategori | Bawaan per jenis profil (17 pribadi, 14 usaha) + kustom dengan ikon & warna; hapus tidak merusak riwayat | Dibuat |
 | P-09 | Multi-profil | Profil Pribadi/Usaha terpisah, masing-masing punya dompet & kategori bawaan; ganti profil dari Lainnya | Dibuat |
@@ -145,57 +139,61 @@ Anggaran per kategori, target tabungan, deteksi tagihan rutin, dan kalkulator re
 | R-02 | Peringatan anggaran | Notifikasi dan getar halus saat anggaran ≥ 90% dan saat terlampaui | Dibuat |
 | R-03 | Target tabungan | Nama, nominal target, tanggal target, ikon, warna; log setor/tarik; status aktif/tercapai/arsip | Dibuat |
 | R-04 | Tagihan rutin | Deteksi pengeluaran berulang di tanggal serupa tiap bulan; pengingat sebelum jatuh tempo | Dibuat |
-| R-05 | Kalkulator realita | 5 alat: realita gaji (per jam/detik), realita umur, hutang tidur, biaya rokok, jebakan langganan; kartu hasil yang bisa dibagikan | Dibuat |
+| R-06 | Notifikasi hidup | Pengingat malam (bawaan 19.30) hanya bila hari itu belum ada pemasukan/pengeluaran atau ada draf di Inbox; kabar pagi 08.00: tagihan rutin yang jatuh tempo besok, rekap mingguan (Senin), rekap bulanan (tgl 1), kabar tengah bulan (tgl 15); perayaan streak mencatat (3, 7, 14, 30 hari, …). Semua dihitung di HP, aktif bawaan, bisa dimatikan | Dibuat |
+| R-07 | Periode gajian | Tanggal gajian 1–28 (bawaan 1 = kalender), opsional maju ke Jumat bila jatuh akhir pekan. Opsional periode mulai sehari setelah gajian (gajian 5 → periode 6–5); gaji yang dicatat s.d. 3 hari sebelum periode dihitung untuk periode baru. Batas bulanan, anggaran bulanan, Insight "Bulan", widget, peringatan, rekap, dan proyeksi memakai periode ini | Dibuat |
+| R-08 | Alokasi gaji | Rencana jadi satu halaman: kartu gaji periode (gaji bersih dicatat sendiri; tombol "Catat gaji" mengisi kategori Gaji & dompet gaji) lalu tiga kelompok Kebutuhan / Keinginan / Dana darurat & tabungan berisi jatah, terpakai, sisa, aman per hari, dan rincian per kategori. Kebutuhan memuat tagihan mendatang & batas per kategori, Keinginan memuat batas per kategori, Tabungan memuat dana darurat (3–6× jatah kebutuhan) & target tabungan. Kelompok tiap kategori diatur di layar Kategori dan tampil di form transaksi ("Masuk ke: …"). Bonus/THR tampil sebagai rezeki tambahan. Batas di Beranda = jatah kebutuhan + keinginan setelah gaji dicatat. Tanpa alokasi: batas bulanan, batas per kategori, target tabungan, tagihan | Dibuat |
+| R-09 | Pengingat gaji | Tanggal gajian dan sehari sesudahnya pukul jam pengingat malam (bawaan 19.30), bila gaji periode itu belum dicatat; ketuk membuka form gaji. Auto-import mengarahkan pemasukan bank rekening gaji (CIMB → OctoSav, dsb.) ke dompet gaji dan menandainya Gaji bila ada kata kunci payroll atau masuk 0–3 hari sejak tanggal gajian | Dibuat |
+| R-10 | Potongan admin otomatis | Per dompet (opsional): nominal per bulan dan tanggal potongan (hari terakhir bila bulan lebih pendek). Dicatat sebagai pengeluaran kategori "Biaya admin" (kelompok Kebutuhan) dengan tanggal potongan, saat aplikasi dibuka atau oleh worker pagi/malam; potongan yang terlewat bulan lalu dikejar, tidak pernah ganda, dan tidak mundur sebelum diatur | Dibuat |
+| R-11 | Transfer satu baris | Di Beranda dan Riwayat (semua dompet) transfer tampil satu baris "Asal → Tujuan"; di tab Dompet dan Riwayat per dompet tetap tercatat di masing-masing dompet dengan keterangan "ke …" / "dari …" | Dibuat |
+| R-05 | Kalkulator realita | 5 alat: realita gaji (per jam/detik), realita umur, hutang tidur, biaya rokok, jebakan langganan (mulai dari satu baris contoh); kartu hasil yang bisa dibagikan | Dibuat |
 
 ## Fitur: otomatisasi & AI
 
-Semua fitur otomatisasi sudah dibuat: asisten AI, scan struk, bot Telegram, Inbox, auto-import notifikasi, dan input suara (offline). Semua hasil otomatis masuk sebagai **draf** yang ditinjau dulu, tidak pernah langsung jadi catatan.
+Semua fitur otomatisasi sudah dibuat: asisten AI, scan struk, ketik cepat, Bagikan ke Duitku, Inbox, auto-import notifikasi, dan input suara (offline). Semua hasil otomatis masuk sebagai **draf** yang ditinjau dulu, tidak pernah langsung jadi catatan.
 
 | ID | Fitur | Kebutuhan | Status |
 | --- | --- | --- | --- |
 | O-01 | Lembar tombol + | Pengeluaran/Pemasukan/Transfer + Scan struk, Tanya asisten, Suara; tahan tombol + = langsung form pengeluaran | Dibuat |
 | O-02 | Asisten AI | Chat bahasa sehari-hari → draf transaksi (maks 10 per pesan) atau jawaban analisa dari ringkasan bulan ini & bulan lalu; simpan/ubah per draf; menolak topik di luar keuangan | Dibuat |
 | O-03 | Scan struk | Kamera atau galeri; foto diperkecil (sisi ≤ 1.600 px, JPEG 85%); Gemini membaca merchant, barang, total, tanggal, kategori; hasil mengisi form catat | Dibuat |
-| O-04 | Bot Telegram | Pairing kode 6 digit (berlaku 10 menit, tautan t.me langsung); pesan teks atau foto struk → draf di Inbox; perintah /status, /putus, /bantuan; hanya chat pribadi | Dibuat |
+| O-04 | Ketik cepat | Kolom di lembar tombol +: kalimat bebas ("bakso 25rb gopay") dibaca di HP tanpa internet (nominal, jenis, dompet, tebakan kategori) lalu membuka form terisi. Menggantikan bot Telegram | Dibuat |
 | O-05 | Inbox draf | Daftar draf dengan teks asli, hasil bacaan, label Yakin/Perlu cek (keyakinan ≥ 0,6 dan berkategori); Simpan, Ubah, Buang (Urungkan); simpan semua yang yakin; lonceng berbadge di Beranda | Dibuat |
-| O-06 | Auto-import notifikasi | NotificationListenerService membaca notifikasi BCA, BRImo, Livin', wondr, BSI, GoPay, DANA, ShopeePay, OVO, LinkAja, Jenius, dll.; parser per sumber dengan unit test; dedupe fingerprint; draf ke Inbox | Dibuat |
+| O-06 | Auto-import notifikasi | NotificationListenerService membaca notifikasi BCA, BRImo, Livin', wondr, BSI, GoPay, DANA, ShopeePay, OVO, LinkAja, Jenius, dll.; parser per sumber dengan unit test; dedupe fingerprint; draf ke Inbox; menyambung ulang otomatis, membaca notifikasi yang terlewat saat terputus, notifikasi bertumpuk dibaca per baris | Dibuat |
 | O-07 | Catat dengan suara | Pengenal suara Android → teks → parser yang sama dengan asisten | Dibuat |
-| O-08 | Batas pemakaian AI | Maks permintaan AI per akun per hari (bawaan 50, secret `AI_DAILY_LIMIT`); pesan ramah saat kuota Gemini habis (429) | Dibuat |
+| O-08 | Batas pemakaian AI | Maks permintaan AI per hari (bawaan 50, var `AI_DAILY_LIMIT`, dihitung di Deno KV); pesan ramah saat kuota Gemini habis (429) | Dibuat |
+| O-09 | Bagikan ke Duitku | Foto struk/bukti transfer dibagikan dari galeri atau aplikasi chat → langsung dibaca di Scan Struk | Dibuat |
 
-## Akun, sinkron & keamanan
+## Data & keamanan
 
-Login email OTP, sinkron dua arah, kunci PIN/biometrik, dan backup/restore file sudah dibuat. Aplikasi tetap bisa dipakai penuh tanpa akun.
+Tidak ada akun dan tidak ada database cloud. Data aman lewat backup otomatis, kunci PIN/biometrik, dan backup/restore file.
 
 | ID | Fitur | Kebutuhan | Status |
 | --- | --- | --- | --- |
-| K-01 | Login email OTP | Kode 6 digit via SMTP Gmail milik pengguna; kirim ulang setelah 60 detik; keluar akun tidak menghapus data di HP | Dibuat |
-| K-02 | Sinkron dua arah | Push baris lokal yang berubah, lalu pull baris cloud sejak cursor; otomatis 4 detik setelah perubahan, saat login, dan manual; perubahan lokal saat sinkron tidak ditimpa | Dibuat |
-| K-03 | Pulihkan di HP baru | Login di HP baru menarik semua data dari cloud | Dibuat |
+| K-01 | Backup otomatis harian | Pilih folder sekali (di HP, atau Google Drive bila muncul di pemilih folder); file `duitku-backup-YYYY-MM-DD.json` tiap hari, 14 file terakhir disimpan; juga berjalan saat aplikasi dibuka bila sudah lewat sehari; status di Beranda | Dibuat |
+| K-02 | Pulihkan di HP baru | Pasang Duitku, lalu Restore dari file backup terbaru | Dibuat |
 | K-04 | PIN & biometrik | PIN 6 digit, buka dengan sidik jari/wajah setelah PIN dibuat, kunci saat aplikasi dibuka ulang | Dibuat |
-| K-05 | Backup file | Ekspor/impor JSON lengkap ke penyimpanan HP, tanpa akun | Dibuat |
-| K-06 | Login Google | Alternatif tanpa email (Credential Manager + Supabase) | Rencana (opsional) |
+| K-05 | Backup manual | Ekspor/impor JSON lengkap kapan saja; restore menggabungkan berdasarkan id | Dibuat |
+| K-07 | Keandalan notifikasi | Pengaturan menampilkan izin notifikasi, alarm tepat waktu, dan bebas optimasi baterai, plus notifikasi uji | Dibuat |
 
 **Aturan keamanan & privasi:**
 
-- Kunci rahasia (Gemini, token bot, secret webhook) hanya disimpan sebagai secrets Supabase; APK hanya berisi URL project, publishable key, dan username bot.
-- Setiap tabel cloud dilindungi Row Level Security: pengguna hanya bisa membaca dan mengubah baris dengan `user_id` miliknya. Inbox draf hanya bisa dibuat oleh server.
-- Webhook Telegram diverifikasi lewat header secret; fungsi AI mewajibkan JWT login.
+- Kunci Gemini hanya disimpan sebagai environment variable di Deno Deploy. APK hanya berisi alamat Worker dan token aplikasi; bila token bocor, yang bisa dipakai hanya kuota AI harian yang dibatasi.
 - Sebelum AI pertama kali dipakai, ada layar persetujuan. Yang dikirim ke Gemini: pesan/foto, nama kategori & dompet, total bulan ini & bulan lalu. Saldo dompet dan catatan transaksi tidak dikirim.
 - Gemini free tier dapat memakai data untuk meningkatkan layanannya; pengguna diminta tidak mengirim nomor rekening atau PIN.
 
 ## UX & desain
 
-Desain v2 memakai gaya **soft neumorphism** yang bersih: kartu putih dengan bayangan lembut di atas latar krem, kartu dompet gelap ala kartu fisik, dan navigasi pill melayang. Panduan lengkapnya ada di [DESIGN.md](DESIGN.md).
+Desain v3 memakai gaya **liquid glass netral** ala iOS: palet hitam/putih/abu, kartu kaca tembus pandang di atas latar ambient berkabut, kartu dompet kaca hitam, navigasi pill kaca buram dengan penanda tab yang meluncur, transisi layar halus, skeleton saat memuat, dan maskot interaktif **Koko**. Panduan lengkapnya ada di [DESIGN.md](DESIGN.md).
 
 | Tab | Isi |
 | --- | --- |
-| Beranda | Sapaan + avatar (buka Pengaturan) + lonceng Inbox, total saldo dengan tombol sembunyikan, slider kartu dompet, progres pengeluaran bulan ini vs batas, aksi cepat 2×2, riwayat per hari |
-| Dompet | "Dompet Saya": slider kartu, aksi bulat Sesuaikan/Ubah/Riwayat/Transfer, arus bulan ini, transaksi per dompet, tambah/hapus dompet |
+| Beranda | Sapaan + avatar (buka Pengaturan) + lonceng Inbox, total saldo dengan tombol sembunyikan, slider kartu dompet, progres pengeluaran bulan ini vs batas, kartu Koko, aksi cepat 2×2, riwayat per hari |
+| Dompet | "Dompet Saya": tombol sembunyikan saldo, slider kartu, aksi bulat Sesuaikan/Ubah/Riwayat/Transfer, arus bulan ini, transaksi per dompet, tambah/hapus dompet |
 | + (tengah) | Lembar pilihan cara mencatat; tahan = langsung pengeluaran |
 | Insight | Periode bulan/kuartal/tahun, perbandingan, rincian kategori, catatan otomatis, riwayat lengkap, ekspor |
 | Rencana | Anggaran, tabungan, tagihan rutin, kalkulator realita |
 
-Profil & Pengaturan (nama, profil keuangan, akun & sinkron, bot Telegram, kategori, batas bulanan, tema, sembunyikan saldo) dibuka dari avatar di Beranda.
+Profil & Pengaturan (nama, profil keuangan, backup otomatis, keandalan notifikasi, kategori, batas bulanan, tema, sembunyikan saldo utama & dompet) dibuka dari avatar di Beranda.
 
 **Prinsip interaksi:**
 
@@ -206,29 +204,26 @@ Profil & Pengaturan (nama, profil keuangan, akun & sinkron, bot Telegram, katego
 
 **Identitas visual:**
 
-- Nama **Duitku**, package `com.aamnnr.duitku`; ikon adaptif logo v3 (dompet dengan koin dan ayunan karamel) beserta versi monokrom.
-- Palet: latar krem `#F8F6F3`, kartu putih `#FFFFFF`, espresso `#2A2421`, karamel `#C08A5B`, teks `#1C1C1E` / `#8E8E93`, garis `#E5E5EA`; pemasukan `#3F7D58`, pengeluaran `#B4533A`, transfer `#4E6E8E`. Mode gelap: latar `#121212`, kartu `#1E1E1E`, aksi karamel.
+- Nama **Duitku**, package `com.aamnnr.duitku`; ikon adaptif logo v4 "Koko" (koin perak tersenyum di latar grafit) beserta versi monokrom.
+- Palet netral: latar `#F2F2F5` dengan gumpalan cahaya abu, kaca putih 72%, aksi hitam `#1C1C1E`, teks `#1C1C1E` / `#8E8E93`; pemasukan `#2F7D57`, pengeluaran `#C2453A`, transfer `#5A6B7D`. Mode gelap: latar `#0A0A0B`, kaca putih 7%, aksi putih.
 - Tipografi Plus Jakarta Sans (variable font, dibundel), sudut 16–26 dp.
 - Tema bisa dipilih: ikuti sistem, terang, gelap.
 
 ## Model data
 
-Tabel lokal (Room, versi skema 2) dan cloud (Postgres) memakai kolom yang sama agar sinkron cukup menyalin baris: id UUID teks, nominal bigint rupiah, tanggal epoch millis, hapus = soft delete.
+Semua tabel ada di Room (lokal): id UUID teks, nominal Long rupiah, tanggal epoch millis, hapus = soft delete. File backup JSON memakai bentuk baris yang sama.
 
-| Tabel | Lokal | Cloud | Kolom penting |
-| --- | --- | --- | --- |
-| profiles / fin_profiles | ya | ya | id, name, type (PERSONAL/BUSINESS), created_at |
-| wallets | ya | ya | id, profile_id, name, icon, color, is_default, sort_order, is_deleted |
-| categories | ya | ya | id, profile_id, name, type (INCOME/EXPENSE), icon, color, is_default, is_deleted |
-| transactions | ya | ya | id, profile_id, type, amount, category_id, wallet_id, note, transaction_date, is_adjustment, linked_transfer_id, transfer_type (OUT/IN), is_deleted |
-| settings | ya | – | key, value (profil aktif, tema, dompet terakhir, persetujuan AI, posisi sinkron) |
-| inbox_drafts | – | ya | id, source (telegram/notification/assistant), raw_text, parsed (JSON draf), status (PENDING/IMPORTED/DISCARDED) |
-| telegram_links | – | ya | user_id, chat_id, username, profile_id |
-| telegram_pairing_codes | – | ya | code (6 digit), user_id, profile_id, expires_at |
-| ai_usage | – | ya | user_id, day (Asia/Jakarta), count |
-| budgets, saving_goals, saving_logs, parsed_notifications | Fase 2–3 | Fase 2–3 | mengikuti pola yang sama |
+| Tabel | Kolom penting |
+| --- | --- |
+| profiles | id, name, type (PERSONAL/BUSINESS), created_at |
+| wallets | id, profile_id, name, icon, color, is_default, sort_order, account_suffix, institution, is_deleted |
+| categories | id, profile_id, name, type (INCOME/EXPENSE), icon, color, is_default, is_deleted |
+| transactions | id, profile_id, type, amount, category_id, wallet_id, note, transaction_date, is_adjustment, linked_transfer_id, transfer_type (OUT/IN), receipt_path, is_deleted |
+| budgets, saving_goals, saving_logs | anggaran per kategori, target tabungan, setoran/penarikan |
+| notification_drafts | draf auto-import (fingerprint, sumber, nominal, status) |
+| settings | key, value (profil aktif, tema, alokasi gaji, kelompok kategori, potongan admin, folder backup, dll.) |
 
-Kolom sinkron: lokal punya `updated_at` (epoch millis, 0 = tidak ada perubahan lokal); cloud punya `user_id` (default `auth.uid()`) dan `updated_at` (waktu server, dipakai sebagai cursor pull). Saldo dompet = jumlah pemasukan dikurangi pengeluaran di dompet itu, tidak pernah disimpan.
+Saldo dompet = jumlah pemasukan dikurangi pengeluaran di dompet itu, tidak pernah disimpan.
 
 ## Kebutuhan non-fungsional
 
@@ -242,13 +237,13 @@ Aplikasi harus terasa instan saat offline dan tidak pernah kehilangan data, deng
 | Sinkron | Tidak ada data hilang saat sinkron gagal; dicoba lagi otomatis pada perubahan berikutnya |
 | Ukuran APK | Release dengan R8 ≤ 5 MB (saat ini 2,5 MB) |
 | Perangkat | Android 8.0 (API 26) ke atas; tampilan HP potret, mode terang & gelap |
-| Biaya | Supabase free, Gemini free tier, Telegram gratis; batas AI harian menjaga kuota |
+| Biaya | Deno Deploy free, Gemini free tier; batas AI harian menjaga kuota |
 | Bahasa | Antarmuka bahasa Indonesia, format Rupiah id-ID (Rp 1.250.000) |
 | Kualitas kode | Kotlin + Compose, arsitektur data/domain/ui; unit test untuk format, validasi draf, parser notifikasi |
 
 ## Status & roadmap
 
-Fondasi, desain, MVP offline, dan fitur AI & online sudah dibuat; backend Supabase live, sedangkan aplikasi versi online sedang diuji di HP.
+Fondasi, desain, MVP offline, dan fitur AI sudah dibuat. Backend Supabase dan bot Telegram sudah dihapus; AI lewat Worker di Deno Deploy, data hanya di HP dengan backup otomatis.
 
 ```mermaid
 flowchart LR
@@ -283,7 +278,7 @@ Karena pemakaian pribadi, keberhasilan diukur dari kebiasaan mencatat dan ketepa
 | Selisih saldo | Rp 0 dibanding saldo bank/e-wallet di akhir bulan | Jumlah penyesuaian saldo per bulan |
 | Draf otomatis diterima | ≥ 80% draf bot/scan/notifikasi disimpan tanpa diubah | Status IMPORTED vs DISCARDED di inbox_drafts |
 | Sinkron | 0 kejadian data hilang | Bandingkan jumlah baris lokal vs cloud |
-| Biaya bulanan | Rp 0 | Tagihan Supabase & Google AI Studio |
+| Biaya bulanan | Rp 0 | Tagihan Deno Deploy & Google AI Studio |
 
 ## Risiko & pertanyaan terbuka
 
@@ -291,16 +286,16 @@ Risiko terbesar ada pada batasan paket gratis dan format notifikasi bank yang bi
 
 | Risiko | Dampak | Mitigasi |
 | --- | --- | --- |
-| Supabase free dijeda setelah ± 7 hari tanpa aktivitas | Bot dan sinkron berhenti | Aplikasi tetap offline; aktifkan lagi dari dashboard; sinkron rutin menjaga project tetap aktif |
-| Kuota Gemini free tier habis atau model berganti | Asisten, scan, bot gagal sementara | Batas harian, pesan ramah, nama model lewat secret `GEMINI_MODEL` |
+| HP hilang/rusak | Data hilang | Backup otomatis harian ke folder pilihan (sebaiknya Google Drive); restore di HP baru |
+| Kuota Gemini free tier habis atau model berganti | Asisten dan scan gagal sementara | Batas harian, pesan ramah, nama model lewat var `GEMINI_MODEL` di Worker |
 | Privasi data di Gemini free tier | Data dipakai Google | Layar persetujuan, kirim data seperlunya, tanpa saldo dan nomor rekening |
 | Format notifikasi bank berubah | Auto-import salah baca | Parser per sumber dengan unit test, semua hasil berupa draf yang ditinjau |
 | Nama Duitku dipakai payment gateway duitku.com | Bentrok merek bila dipublikasikan | Aman untuk pemakaian pribadi; tinjau ulang nama sebelum rilis publik |
 | Rilis masih memakai kunci debug | Update gagal bila APK dibangun di laptop lain | Siapkan keystore release sendiri (`keystore.properties` di luar git) |
-| Sinkron last-write-wins | Perubahan dari dua HP pada baris sama bisa tertimpa | Cukup untuk 1–2 HP; catat konflik bila pemakaian multi-HP meningkat |
+| Data hanya di satu HP | Tidak bisa dipakai di dua HP sekaligus | Disengaja (opsi A); bila butuh multi-HP, tambah database (mis. Neon) + Worker |
 
 **Pertanyaan terbuka:**
 
-- [ ] Login Google perlu ditambahkan, atau email OTP sudah cukup?
+- [ ] Perlu dipakai di lebih dari satu HP (butuh sinkron)?
 - [ ] Daftar bank/e-wallet prioritas untuk auto-import (butuh contoh teks notifikasi asli dari HP)?
-- [ ] Dashboard web diperlukan, atau bot Telegram sudah cukup sebagai akses di luar HP?
+- [ ] Dashboard web diperlukan?

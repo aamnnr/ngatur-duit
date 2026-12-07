@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.screens.transaction
 
+import com.aamnnr.duitku.domain.BucketMap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -156,6 +158,13 @@ class TransactionFormViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Kelompok alokasi kategori pengeluaran (ditampilkan di bawah pilihan kategori). */
+    val buckets = c.profiles.activeProfileId.flatMapLatest { pid ->
+        combine(c.categories.observeAll(pid), c.settings.bucketMap(pid)) { cats, stored ->
+            BucketMap.effective(cats.filter { it.type == TransactionType.EXPENSE }.map { it.id to it.name }, stored)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     val wallets = c.profiles.activeProfileId.flatMapLatest { c.wallets.observeWithBalance(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -240,12 +249,7 @@ class TransactionFormViewModel(
                 c.settings.setLastWalletId(from)
             }
             prefill.draftId?.let { id ->
-                if (id.startsWith(com.aamnnr.duitku.ui.screens.inbox.LOCAL_PREFIX)) {
-                    c.notificationDrafts.markImported(id.removePrefix(com.aamnnr.duitku.ui.screens.inbox.LOCAL_PREFIX))
-                } else {
-                    runCatching { c.cloud.markDraft(id, "IMPORTED") }
-                    c.sync.setPendingDrafts((c.sync.state.value.pendingDrafts - 1).coerceAtLeast(0))
-                }
+                c.notificationDrafts.markImported(id.removePrefix(com.aamnnr.duitku.ui.screens.inbox.LOCAL_PREFIX))
             }
             _saved.value = true
         }
@@ -265,6 +269,7 @@ fun TransactionFormScreen(
         TransactionFormViewModel(it, editId, initialMode, initialWalletId, prefill)
     }
     val categories by vm.categories.collectAsState()
+    val buckets by vm.buckets.collectAsState()
     val wallets by vm.wallets.collectAsState()
     val saved by vm.saved.collectAsState()
     var showDate by remember { mutableStateOf(false) }
@@ -288,7 +293,7 @@ fun TransactionFormScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         bottomBar = {
             Column(Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
                 vm.error?.let {
@@ -406,6 +411,11 @@ fun TransactionFormScreen(
                         CategoryGrid(categories.filter { it.type == type }, vm.categoryId) {
                             vm.categoryId = it
                             vm.error = null
+                        }
+                        val group = vm.categoryId?.let { buckets[it] }
+                        if (type == TransactionType.EXPENSE && group != null) {
+                            Text("Masuk ke: ${group.label}", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (!vm.isAdjustment) {

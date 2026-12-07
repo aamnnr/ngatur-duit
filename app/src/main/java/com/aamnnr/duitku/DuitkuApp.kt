@@ -1,15 +1,14 @@
 package com.aamnnr.duitku
 
+import com.aamnnr.duitku.data.repository.Flags
 import android.app.Application
 import com.aamnnr.duitku.data.local.AppDatabase
-import com.aamnnr.duitku.data.remote.CloudService
 import com.aamnnr.duitku.data.repository.CategoryRepository
 import com.aamnnr.duitku.data.repository.DraftImporter
 import com.aamnnr.duitku.data.repository.ProfileRepository
 import com.aamnnr.duitku.data.repository.SettingsRepository
 import com.aamnnr.duitku.data.repository.TransactionRepository
 import com.aamnnr.duitku.data.repository.WalletRepository
-import com.aamnnr.duitku.data.sync.SyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -20,6 +19,8 @@ import kotlinx.coroutines.flow.onEach
 /** Dependency injection manual: satu instance untuk seluruh aplikasi. */
 class AppContainer(app: Application, scope: CoroutineScope) {
     private val db = AppDatabase.build(app)
+    /** Context aplikasi untuk kode non-UI (notifikasi dari ViewModel). */
+    val appContext: android.content.Context = app.applicationContext
     val profiles = ProfileRepository(db)
     val wallets = WalletRepository(db)
     val categories = CategoryRepository(db)
@@ -28,8 +29,8 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val plans = com.aamnnr.duitku.data.repository.PlanRepository(db)
     val notificationDrafts = com.aamnnr.duitku.data.repository.NotificationDraftRepository(db)
     val database: AppDatabase get() = db
-    val cloud = CloudService()
-    val sync = SyncManager(db, cloud, scope)
+    /** Asisten AI & scan struk lewat Worker AI di Deno Deploy (tanpa akun, tanpa database). */
+    val ai = com.aamnnr.duitku.data.remote.AiService()
     val drafts = DraftImporter(profiles, wallets, transactions, categories, settings)
 
     /** Dompet yang dipilih di tab Dompet (dipakai saat kartu di Beranda diketuk). */
@@ -40,7 +41,8 @@ class DuitkuApp : Application() {
     lateinit var container: AppContainer
         private set
 
-    private val appScope = CoroutineScope(SupervisorJob())
+    /** Scope seumur proses: kerja latar yang tidak boleh ikut batal saat service/receiver selesai. */
+    val appScope = CoroutineScope(SupervisorJob())
 
     override fun onCreate() {
         super.onCreate()
@@ -48,10 +50,21 @@ class DuitkuApp : Application() {
         com.aamnnr.duitku.notif.Notifications.createChannels(this)
         appScope.launch {
             container.profiles.ensureInitialized()
-            container.sync.start()
+            enableDefaultNotifications()
+            runCatching { com.aamnnr.duitku.data.backup.AutoBackup.runIfDue(this@DuitkuApp) }
+            // Pastikan pembaca notifikasi bank tersambung (sistem kadang memutusnya diam-diam).
+            com.aamnnr.duitku.notif.AutoImport.ensureBound(this@DuitkuApp)
+            runCatching { com.aamnnr.duitku.data.repository.AdminFees.applyDue(container, this@DuitkuApp) }
             com.aamnnr.duitku.work.Scheduler.apply(this@DuitkuApp)
             container.notificationDrafts.purgeOld()
         }
+        // Periode gaji aktif untuk kode non-UI (worker, widget).
+        container.settings.payCycle
+            .onEach {
+                com.aamnnr.duitku.domain.PayCycle.current = it
+                com.aamnnr.duitku.widget.SpendingWidget.refresh(this)
+            }
+            .launchIn(appScope)
         // Widget ikut diperbarui beberapa detik setelah data berubah.
         @OptIn(kotlinx.coroutines.FlowPreview::class)
         container.database.syncDao().observeChangeMarker()
@@ -61,5 +74,13 @@ class DuitkuApp : Application() {
                 com.aamnnr.duitku.widget.SpendingWidget.refresh(this)
             }
             .launchIn(appScope)
+    }
+
+    /** Sekali saja: pengingat malam, ringkasan & tagihan, dan peringatan anggaran aktif sejak awal; tetap bisa dimatikan. */
+    private suspend fun enableDefaultNotifications() {
+        val s = container.settings
+        if (s.text(Flags.NOTIF_DEFAULTS) != null) return
+        listOf(Flags.DAILY_REMINDER, Flags.SMART_NOTIFS, Flags.BUDGET_ALERTS).forEach { s.setFlag(it, true) }
+        s.setText(Flags.NOTIF_DEFAULTS, "1")
     }
 }

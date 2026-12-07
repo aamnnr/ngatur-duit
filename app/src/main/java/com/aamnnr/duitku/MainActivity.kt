@@ -1,6 +1,9 @@
 package com.aamnnr.duitku
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.compose.setContent
@@ -28,9 +31,10 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        openTarget = intent?.getStringExtra(Notifications.EXTRA_OPEN)
+        openTarget = targetOf(intent)
         unlocked = savedInstanceState?.getBoolean(KEY_UNLOCKED) ?: false
         val settings = (application as DuitkuApp).container.settings
+        askNotificationPermissionOnce()
         setContent {
             val mode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
             val lockOn by settings.flag(Flags.APP_LOCK).collectAsStateWithLifecycle(initialValue = null)
@@ -51,9 +55,30 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** Tujuan dari notifikasi/widget, atau gambar yang dibagikan dari aplikasi lain (galeri, chat). */
+    private fun targetOf(intent: Intent?): String? {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
+            @Suppress("DEPRECATION")
+            val uri = (intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)) ?: return null
+            return Notifications.OPEN_SHARED_IMAGE + uri
+        }
+        return intent?.getStringExtra(Notifications.EXTRA_OPEN)
+    }
+
+    /** Android 13+: minta izin notifikasi sekali, agar pengingat & ringkasan bawaan bisa tampil. */
+    private fun askNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33 || Notifications.canPost(this)) return
+        val prefs = getSharedPreferences("onboarding", MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ASKED_NOTIF, false)) return
+        prefs.edit().putBoolean(KEY_ASKED_NOTIF, true).apply()
+        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(Notifications.EXTRA_OPEN)?.let { openTarget = it }
+        targetOf(intent)?.let { openTarget = it }
     }
 
     override fun onStop() {
@@ -74,6 +99,7 @@ class MainActivity : FragmentActivity() {
 
     private companion object {
         const val KEY_UNLOCKED = "unlocked"
+        const val KEY_ASKED_NOTIF = "asked_notification_permission"
         const val LOCK_AFTER_MS = 30_000L
     }
 }

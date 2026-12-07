@@ -1,0 +1,433 @@
+package com.aamnnr.duitku.ui.screens.plan
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.aamnnr.duitku.data.local.GoalWithSaved
+import com.aamnnr.duitku.domain.AllocationPlan
+import com.aamnnr.duitku.domain.AllocationResult
+import com.aamnnr.duitku.domain.Bucket
+import com.aamnnr.duitku.domain.BucketProgress
+import com.aamnnr.duitku.domain.PayCycle
+import com.aamnnr.duitku.domain.WalletWithBalance
+import com.aamnnr.duitku.domain.allocationPresets
+import com.aamnnr.duitku.domain.emergencyTarget
+import com.aamnnr.duitku.domain.windfallSplit
+import com.aamnnr.duitku.ui.components.EmphasizedEasing
+import com.aamnnr.duitku.ui.components.KokoCard
+import com.aamnnr.duitku.ui.components.Mood
+import com.aamnnr.duitku.ui.components.WarnAmber
+import com.aamnnr.duitku.ui.components.glassSurface
+import com.aamnnr.duitku.ui.formatCompact
+import com.aamnnr.duitku.ui.formatRupiah
+import com.aamnnr.duitku.ui.theme.ExpenseRed
+import com.aamnnr.duitku.ui.theme.IncomeGreen
+import java.time.LocalDate
+
+/** Data yang dibutuhkan bagian alokasi di halaman Rencana. */
+data class AllocationState(
+    val cycle: PayCycle = PayCycle(),
+    val plan: AllocationPlan? = null,
+    val result: AllocationResult? = null,
+    /** Kelompok efektif tiap kategori pengeluaran (pilihan di layar Kategori, sisanya tebakan). */
+    val mapping: Map<String, Bucket> = emptyMap(),
+    val savingsWallets: Set<String> = emptySet(),
+    val wallets: List<WalletWithBalance> = emptyList(),
+    /** Dompet tempat gaji masuk (mis. OctoSav). */
+    val salaryWallet: String? = null,
+)
+
+/** Kartu ajakan saat alokasi belum diatur. */
+@Composable
+internal fun AllocationSetupCard(onSetup: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        KokoCard(Mood.CALM, "Bagi gaji jadi tiga: kebutuhan, keinginan, dan dana darurat & tabungan. Aku bantu pantau.")
+        Column(Modifier.fillMaxWidth().glassSurface().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Alokasi gaji", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Setiap gajian, catat gaji bersih yang masuk. Duitku membaginya (misalnya 50/30/20) dan memantau " +
+                    "pengeluaran tiap kelompok sampai gajian berikutnya.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onSetup, modifier = Modifier.align(Alignment.End)) { Text("Atur alokasi") }
+        }
+    }
+}
+
+/** Kartu gaji periode: sudah dicatat → nominal & komposisi; belum → ajakan mencatat. */
+@Composable
+internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: () -> Unit) {
+    val plan = a.plan ?: return
+    val result = a.result ?: return
+    val today = LocalDate.now()
+    val range = a.cycle.periodOf(today)
+    val daysLeft = (range.endInclusive.toEpochDay() - today.toEpochDay() + 1).coerceAtLeast(1)
+    Column(Modifier.fillMaxWidth().glassSurface().padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Gaji periode ${a.cycle.label(a.cycle.monthOf(today))}", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (result.salaryRecorded) {
+                    Text(formatRupiah(result.salary), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                } else {
+                    Text("Belum dicatat", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Ubah alokasi", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (result.salaryRecorded) {
+            Text("Sisa $daysLeft hari sampai gajian berikutnya", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            val walletName = a.wallets.firstOrNull { it.id == a.salaryWallet }?.name
+            Text("Catat gaji bersih yang masuk${walletName?.let { " ke $it" }.orEmpty()} agar jatah tiap kelompok bisa dihitung.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onRecordSalary, modifier = Modifier.align(Alignment.End)) { Text("Catat gaji") }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))) {
+            Bucket.entries.forEach { b ->
+                Box(Modifier.weight(plan.percent(b).coerceAtLeast(1).toFloat()).height(8.dp).background(bucketColor(b)))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(Bucket.entries.joinToString("  ·  ") { "${it.short} ${plan.percent(it)}%" },
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (result.extraIncome > 0) {
+            val split = windfallSplit(result.extraIncome)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Rezeki tambahan ${formatRupiah(result.extraIncome)} (bonus/lainnya) tidak ikut dibagi. Saran: tabungan " +
+                    "${formatCompact(split.getValue(Bucket.SAVINGS))}, keinginan ${formatCompact(split.getValue(Bucket.WANTS))}, " +
+                    "kebutuhan ${formatCompact(split.getValue(Bucket.NEEDS))}.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun bucketColor(b: Bucket): Color = when (b) {
+    Bucket.NEEDS -> MaterialTheme.colorScheme.onSurface
+    Bucket.WANTS -> MaterialTheme.colorScheme.onSurfaceVariant
+    Bucket.SAVINGS -> IncomeGreen
+}
+
+/**
+ * Kartu satu kelompok: progres jatah, lalu bagian yang bisa dibuka berisi rincian per kategori
+ * dan [extra] (tagihan mendatang, batas per kategori, target tabungan).
+ */
+@Composable
+internal fun GroupCard(
+    progress: BucketProgress,
+    breakdown: List<Pair<String, Long>>,
+    salaryRecorded: Boolean,
+    daysLeft: Long,
+    summary: String?,
+    initiallyOpen: Boolean = false,
+    extra: @Composable ColumnScope.() -> Unit = {},
+) {
+    var open by rememberSaveable(progress.bucket) { mutableStateOf(initiallyOpen) }
+    val rotation by animateFloatAsState(if (open) 180f else 0f, tween(260), label = "chevron")
+    val b = progress
+    val over = salaryRecorded && b.used > b.allocated
+    val status: Pair<String, Color> = when {
+        !salaryRecorded -> "Terpakai ${formatRupiah(b.used)} · jatah muncul setelah gaji dicatat" to MaterialTheme.colorScheme.onSurfaceVariant
+        b.bucket == Bucket.SAVINGS -> when {
+            b.used >= b.allocated -> "Target periode ini tercapai" to IncomeGreen
+            else -> "Kurang ${formatRupiah(b.remaining)} · sisihkan di awal periode" to WarnAmber
+        }
+        over -> "Lebih ${formatRupiah(-b.remaining)} dari jatah" to ExpenseRed
+        b.ratio >= 0.85f -> "Sisa ${formatRupiah(b.remaining)} · aman ${formatCompact(b.remaining / daysLeft)}/hari" to WarnAmber
+        else -> "Sisa ${formatRupiah(b.remaining)} · aman ${formatCompact(b.remaining / daysLeft)}/hari" to IncomeGreen
+    }
+    val barColor = when {
+        b.bucket == Bucket.SAVINGS -> IncomeGreen
+        over -> ExpenseRed
+        b.ratio >= 0.85f -> WarnAmber
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Column(Modifier.fillMaxWidth().glassSurface().animateContentSize(tween(320, easing = EmphasizedEasing))) {
+        Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(b.bucket.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(
+                    if (salaryRecorded) "${formatCompact(b.used)} / ${formatCompact(b.allocated)}" else formatCompact(b.used),
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (salaryRecorded) {
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    Box(Modifier.fillMaxWidth(b.ratio.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(50)).background(barColor))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(status.first, style = MaterialTheme.typography.labelMedium, color = status.second)
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(summary ?: "Rincian", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Icon(Icons.Outlined.KeyboardArrowDown, if (open) "Tutup rincian" else "Buka rincian",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = rotation })
+            }
+        }
+        AnimatedVisibility(open, enter = fadeIn(tween(200)) + expandVertically(tween(300, easing = EmphasizedEasing)),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(240, easing = EmphasizedEasing))) {
+            Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (breakdown.isEmpty()) {
+                    Text(
+                        if (b.bucket == Bucket.SAVINGS) "Diisi dari setoran ke target tabungan dan transfer ke dompet tabungan."
+                        else "Belum ada pengeluaran di kelompok ini.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    breakdown.forEach { (name, amount) ->
+                        Row {
+                            Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(formatRupiah(amount), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                extra()
+            }
+        }
+    }
+}
+
+/** Ringkas dana darurat di kartu Tabungan. */
+@Composable
+internal fun EmergencyLine(plan: AllocationPlan, salary: Long, goal: GoalWithSaved?, onSetup: () -> Unit) {
+    val (min, ideal) = emergencyTarget(plan, salary)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+        .clickable(onClick = onSetup).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Dana darurat dulu, baru investasi", style = MaterialTheme.typography.labelLarge)
+        if (goal == null) {
+            Text(
+                (if (salary > 0) "Disarankan ${formatCompact(min)}–${formatCompact(ideal)} (3–6× jatah kebutuhan). " else "") +
+                    "Ketuk untuk memilih target tabungan yang menjadi dana daruratmu.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            val target = if (min > 0) min else goal.goal.targetAmount
+            val ratio = if (target > 0) goal.saved.toFloat() / target else 0f
+            Text("${goal.goal.name}: ${formatRupiah(goal.saved)}" + (if (target > 0) " dari ${formatCompact(target)}" else ""),
+                style = MaterialTheme.typography.bodyMedium)
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                Box(Modifier.fillMaxWidth(ratio.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(IncomeGreen))
+            }
+            if (salary > 0) {
+                Text(
+                    when {
+                        goal.saved >= ideal -> "Sudah ideal (6×). Jatah tabungan bisa diarahkan ke investasi."
+                        goal.saved >= min -> "Minimal 3× tercapai. Lanjutkan sambil mulai investasi sebagian."
+                        else -> "Arahkan jatah tabungan ke sini dulu sampai minimal 3× jatah kebutuhan."
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Mengatur pembagian, tanggal gajian, dompet gaji, dompet tabungan, dan target dana darurat. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AllocationDialog(
+    state: AllocationState,
+    goals: List<GoalWithSaved>,
+    onDismiss: () -> Unit,
+    onDisable: (() -> Unit)?,
+    onSave: (AllocationPlan, PayCycle, Set<String>, String?) -> Unit,
+) {
+    val current = state.plan ?: AllocationPlan()
+    var needs by remember { mutableIntStateOf(current.needs) }
+    var wants by remember { mutableIntStateOf(current.wants) }
+    var savings by remember { mutableIntStateOf(current.savings) }
+    var day by remember { mutableIntStateOf(if (state.plan == null && state.cycle.isCalendar) 5 else state.cycle.day) }
+    var shift by remember { mutableStateOf(state.cycle.shiftWeekend) }
+    var nextDay by remember { mutableStateOf(state.cycle.startNextDay) }
+    var goalId by remember { mutableStateOf(current.emergencyGoalId) }
+    var wallets by remember { mutableStateOf(state.savingsWallets) }
+    var salaryWallet by remember { mutableStateOf(state.salaryWallet) }
+    val total = needs + wants + savings
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Alokasi gaji") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("Pembagian gaji bersih", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    allocationPresets.forEach { (name, _, p) ->
+                        FilterChip(
+                            selected = needs == p.first && wants == p.second && savings == p.third,
+                            onClick = { needs = p.first; wants = p.second; savings = p.third },
+                            label = { Text(name) },
+                        )
+                    }
+                }
+                Text(allocationPresets.firstOrNull { it.third == Triple(needs, wants, savings) }?.second ?: "Pembagian sendiri",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PercentField("Butuh", needs, { needs = it }, Modifier.weight(1f))
+                    PercentField("Ingin", wants, { wants = it }, Modifier.weight(1f))
+                    PercentField("Tabung", savings, { savings = it }, Modifier.weight(1f))
+                }
+                if (total != 100) {
+                    Text("Total $total%, harus 100%.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                PaydayFields(day, { day = it }, shift, { shift = it }, nextDay, { nextDay = it })
+                if (state.wallets.isNotEmpty()) {
+                    Text("Dompet gaji", style = MaterialTheme.typography.labelLarge)
+                    Text("Rekening tempat gaji masuk. Dipakai form \"Catat gaji\" dan notifikasi bank.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.wallets.forEach { w ->
+                            FilterChip(selected = salaryWallet == w.id, onClick = { salaryWallet = if (salaryWallet == w.id) null else w.id },
+                                label = { Text(w.name) })
+                        }
+                    }
+                }
+                if (state.wallets.size > 1) {
+                    Text("Dompet tabungan (opsional)", style = MaterialTheme.typography.labelLarge)
+                    Text("Transfer ke dompet ini dihitung sebagai menabung.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.wallets.forEach { w ->
+                            FilterChip(selected = w.id in wallets, onClick = { wallets = if (w.id in wallets) wallets - w.id else wallets + w.id },
+                                label = { Text(w.name) })
+                        }
+                    }
+                }
+                if (goals.isNotEmpty()) {
+                    Text("Target dana darurat (opsional)", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = goalId == null, onClick = { goalId = null }, label = { Text("Belum ada") })
+                        goals.forEach { g ->
+                            FilterChip(selected = goalId == g.goal.id, onClick = { goalId = g.goal.id }, label = { Text(g.goal.name) })
+                        }
+                    }
+                }
+                onDisable?.let { TextButton(onClick = it) { Text("Matikan alokasi", color = MaterialTheme.colorScheme.error) } }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = total == 100, onClick = {
+                onSave(AllocationPlan(needs, wants, savings, goalId), PayCycle(day, shift, nextDay), wallets, salaryWallet)
+            }) { Text("Simpan") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
+}
+
+@Composable
+private fun PercentField(label: String, value: Int, onChange: (Int) -> Unit, modifier: Modifier) {
+    OutlinedTextField(
+        value = value.toString(),
+        onValueChange = { raw -> onChange(raw.filter(Char::isDigit).take(3).toIntOrNull()?.coerceIn(0, 100) ?: 0) },
+        label = { Text(label) },
+        suffix = { Text("%") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier,
+    )
+}
+
+/**
+ * Pemilih tanggal gajian (1–28), geser ke Jumat bila akhir pekan, dan apakah periode dimulai
+ * sehari setelah gajian (gajian 5 → periode 6–5), dengan pratinjau periodenya.
+ */
+@Composable
+fun PaydayFields(
+    day: Int,
+    onDay: (Int) -> Unit,
+    shift: Boolean,
+    onShift: (Boolean) -> Unit,
+    nextDay: Boolean,
+    onNextDay: (Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Tanggal gajian", style = MaterialTheme.typography.labelLarge)
+                Text(if (day <= 1 && !nextDay) "Periode kalender biasa" else "Gaji cair tiap tanggal $day",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = { onDay((day - 1).coerceAtLeast(1)) }) { Icon(Icons.Outlined.Remove, "Kurangi") }
+            Text("$day", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp),
+                textAlign = TextAlign.Center)
+            IconButton(onClick = { onDay((day + 1).coerceAtMost(28)) }) { Icon(Icons.Outlined.Add, "Tambah") }
+        }
+        if (day > 2) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Maju ke Jumat bila jatuh akhir pekan", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Switch(checked = shift, onCheckedChange = onShift)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Periode mulai sehari setelah gajian", style = MaterialTheme.typography.bodyMedium)
+                Text(if (nextDay) "Periode ${day + 1} – $day" else "Periode $day – ${(day - 1).coerceAtLeast(1)}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = nextDay, onCheckedChange = onNextDay)
+        }
+        val c = PayCycle(day, shift, nextDay)
+        Text("Periode sekarang: ${c.label(c.monthOf(LocalDate.now()))}", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

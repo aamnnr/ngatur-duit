@@ -22,12 +22,12 @@ keystore.properties
 app/release/
 app/debug/
 
-# --- Supabase CLI -------------------------------------------------------
-# Berisi project ref & URL pooler hasil `supabase link`
-supabase/.temp/
-supabase/.branches/
+# --- Worker AI (worker/) -------------------------------------------------
+# File env lokal berisi secret; jangan di-commit.
+worker/.env
+deno.lock
 
-# --- Node (Supabase CLI via npm/pnpm) ----------------------------------
+# --- Node ---------------------------------------------------------------
 node_modules/
 
 # --- IDE / OS -----------------------------------------------------------

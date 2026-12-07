@@ -22,21 +22,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aamnnr.duitku.R
 
-// Sistem desain v2 "Soft Neumorphism" — nilai dan aturannya ada di DESIGN.md.
-val Espresso = Color(0xFF2A2421)
-val Caramel = Color(0xFFC08A5B)
+// Sistem desain v3 "Liquid Glass" netral — nilai dan aturannya ada di DESIGN.md.
+/** Hitam lembut untuk aksi utama dan kartu dompet. */
+val Ink = Color(0xFF1C1C1E)
+/** Abu grafit untuk aksen sekunder. */
+val Graphite = Color(0xFF48484A)
 
 /** True bila tema gelap aktif (mengikuti pilihan tema di Pengaturan, bukan hanya sistem). */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
-/** Latar elemen gelap (kartu dompet, header form): espresso di kedua mode. */
+/** Latar elemen gelap (kartu dompet, header form): hitam lembut di kedua mode. */
 val HeaderBg: Color
     @Composable @ReadOnlyComposable
-    get() = Espresso
+    get() = if (LocalDarkTheme.current) Color(0xFF2C2C2E) else Ink
 
 val OnHeader: Color
     @Composable @ReadOnlyComposable
-    get() = Color(0xFFF8F6F3)
+    get() = Color(0xFFF5F5F7)
 
 val OnHeaderMuted: Color
     @Composable @ReadOnlyComposable
@@ -45,71 +47,72 @@ val OnHeaderMuted: Color
 /** Warna bayangan lembut kartu. */
 val CardShadow: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color.Black else Espresso
+    get() = Color.Black
 
+// Warna status tetap ada (hijau/merah/biru keabuan) tapi diredam agar menyatu dengan palet netral.
 val IncomeGreen: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color(0xFF7FBF95) else Color(0xFF3F7D58)
+    get() = if (LocalDarkTheme.current) Color(0xFF7ED3A0) else Color(0xFF2F7D57)
 
 val ExpenseRed: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color(0xFFE38B72) else Color(0xFFB4533A)
+    get() = if (LocalDarkTheme.current) Color(0xFFFF8A80) else Color(0xFFC2453A)
 
 val TransferBlue: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color(0xFF8FAACB) else Color(0xFF4E6E8E)
+    get() = if (LocalDarkTheme.current) Color(0xFFA7B6C8) else Color(0xFF5A6B7D)
 
 private val LightColors = lightColorScheme(
-    primary = Espresso,
+    primary = Ink,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFEFEAE6),
-    onPrimaryContainer = Espresso,
-    secondary = Caramel,
+    primaryContainer = Color(0xFFE5E5EA),
+    onPrimaryContainer = Ink,
+    secondary = Graphite,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF5E9DE),
-    onSecondaryContainer = Color(0xFF6B4626),
-    tertiary = Color(0xFF3F7D58),
-    error = Color(0xFFB4533A),
-    background = Color(0xFFF8F6F3),
-    onBackground = Color(0xFF1C1C1E),
-    surface = Color(0xFFF8F6F3),
-    onSurface = Color(0xFF1C1C1E),
-    surfaceVariant = Color(0xFFF0EEEB),
+    secondaryContainer = Color(0xFFE5E5EA),
+    onSecondaryContainer = Ink,
+    tertiary = Color(0xFF2F7D57),
+    error = Color(0xFFC2453A),
+    background = Color(0xFFF2F2F5),
+    onBackground = Ink,
+    surface = Color(0xFFF7F7F9),
+    onSurface = Ink,
+    surfaceVariant = Color(0xFFEDEDF0),
     onSurfaceVariant = Color(0xFF8E8E93),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color.White,
-    surfaceContainer = Color(0xFFF2F0ED),
-    surfaceContainerHigh = Color(0xFFECEAE7),
+    surfaceContainerLow = Color(0xFFFAFAFC),
+    surfaceContainer = Color(0xFFF0F0F3),
+    surfaceContainerHigh = Color(0xFFF5F5F7),
     surfaceContainerHighest = Color(0xFFE5E5EA),
     outline = Color(0xFFC7C7CC),
     outlineVariant = Color(0xFFE5E5EA),
 )
 
 private val DarkColors = darkColorScheme(
-    // Di mode gelap, aksi utama memakai karamel agar kontras.
-    primary = Caramel,
-    onPrimary = Color(0xFF1C1C1E),
-    primaryContainer = Color(0xFF2E2622),
-    onPrimaryContainer = Color(0xFFF8F6F3),
-    secondary = Caramel,
-    onSecondary = Color(0xFF1C1C1E),
-    secondaryContainer = Color(0xFF3A2D22),
-    onSecondaryContainer = Color(0xFFF2E3D5),
-    tertiary = Color(0xFF7FBF95),
-    error = Color(0xFFE38B72),
-    background = Color(0xFF121212),
-    onBackground = Color(0xFFF8F6F3),
-    surface = Color(0xFF121212),
-    onSurface = Color(0xFFF8F6F3),
-    surfaceVariant = Color(0xFF1E1E1E),
-    onSurfaceVariant = Color(0xFFA1A1A1),
-    surfaceContainerLowest = Color(0xFF1E1E1E),
-    surfaceContainerLow = Color(0xFF1E1E1E),
-    surfaceContainer = Color(0xFF242424),
-    surfaceContainerHigh = Color(0xFF2A2A2A),
-    surfaceContainerHighest = Color(0xFF2C2C2E),
-    outline = Color(0xFF48484A),
-    outlineVariant = Color(0xFF2C2C2E),
+    // Di mode gelap, aksi utama memakai putih agar kontras.
+    primary = Color(0xFFF5F5F7),
+    onPrimary = Color.Black,
+    primaryContainer = Color(0xFF2C2C2E),
+    onPrimaryContainer = Color(0xFFF5F5F7),
+    secondary = Color(0xFFD1D1D6),
+    onSecondary = Color.Black,
+    secondaryContainer = Color(0xFF2C2C2E),
+    onSecondaryContainer = Color(0xFFF5F5F7),
+    tertiary = Color(0xFF7ED3A0),
+    error = Color(0xFFFF8A80),
+    background = Color(0xFF0A0A0B),
+    onBackground = Color(0xFFF5F5F7),
+    surface = Color(0xFF121214),
+    onSurface = Color(0xFFF5F5F7),
+    surfaceVariant = Color(0xFF1C1C1E),
+    onSurfaceVariant = Color(0xFFB4B4B9),
+    surfaceContainerLowest = Color(0xFF1C1C1E),
+    surfaceContainerLow = Color(0xFF1C1C1E),
+    surfaceContainer = Color(0xFF2A2A2D),
+    surfaceContainerHigh = Color(0xFF2E2E31),
+    surfaceContainerHighest = Color(0xFF3A3A3C),
+    outline = Color(0xFF6E6E73),
+    outlineVariant = Color(0xFF3A3A3C),
 )
 
 private val AppShapes = Shapes(

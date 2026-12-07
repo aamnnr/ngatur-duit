@@ -16,7 +16,7 @@ import com.aamnnr.duitku.data.remote.toRemote
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Isi file backup. Memakai bentuk baris yang sama dengan sinkron cloud. */
+/** Isi file backup (format baris sama dengan versi lama agar backup lama tetap bisa dipulihkan). */
 @Serializable
 data class BackupFile(
     val app: String = "duitku",
@@ -35,7 +35,7 @@ data class RestoreResult(val transactions: Int, val wallets: Int, val profiles: 
 
 /**
  * Backup lengkap ke satu file JSON (tanpa akun) dan restore dengan menggabungkan berdasarkan id.
- * Baris yang dipulihkan diberi updated_at sekarang supaya ikut tersinkron bila akun aktif.
+ * Baris yang dipulihkan diberi updated_at sekarang.
  */
 class BackupService(private val context: Context, private val db: AppDatabase) {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false; explicitNulls = false }

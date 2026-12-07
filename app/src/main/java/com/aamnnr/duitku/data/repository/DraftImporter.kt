@@ -8,7 +8,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * Mengubah draf (dari bot Telegram, asisten AI, atau scan struk) menjadi transaksi lokal.
+ * Mengubah draf (dari asisten AI, scan struk, atau notifikasi bank) menjadi transaksi lokal.
  * Draf tanpa kategori tidak bisa disimpan langsung; pengguna perlu melengkapinya di form.
  */
 class DraftImporter(

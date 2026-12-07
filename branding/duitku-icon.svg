@@ -1,31 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1080" height="1080">
-  <!-- Ikon Duitku v3 (master untuk ic_launcher_foreground.xml; koordinat & skala sama). Area aman: lingkaran r=33 di (54,54). -->
+  <!-- Ikon Duitku v4 "Koko" (master untuk ic_launcher_background/foreground.xml; koordinat sama). Area aman: lingkaran r=33 di (54,54). -->
   <defs>
-    <linearGradient id="caramel" x1="300" y1="300" x2="900" y2="950" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#E8AA62"/><stop offset="1" stop-color="#B5713D"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3A3A3C"/><stop offset="1" stop-color="#0B0B0C"/>
     </linearGradient>
-    <linearGradient id="cream" x1="0" y1="400" x2="0" y2="1000" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FBF6EF"/><stop offset="1" stop-color="#EBDDCD"/>
+    <radialGradient id="glow" cx="30" cy="20" r="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.12"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="silver" x1="24" y1="22" x2="84" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#C7C7CC"/><stop offset="1" stop-color="#8E8E93"/>
     </linearGradient>
   </defs>
-  <rect width="108" height="108" fill="#2B1D18"/>
-  <g transform="translate(5.33 2.91) scale(0.078)">
-  <!-- Ayunan krem luar -->
-  <path fill="url(#cream)" d="M272,468 C205,620 225,860 470,962 C655,1038 860,975 945,890 C800,955 600,962 458,897 C318,832 258,690 272,468 Z"/>
-  <!-- Ayunan karamel -->
-  <path fill="url(#caramel)" d="M553,272 C380,300 262,450 276,620 C292,805 470,935 680,942 C862,950 1012,830 1035,700 C1043,642 1027,590 995,548 C1010,642 980,762 880,822 C780,882 620,892 500,852 C380,812 328,700 340,580 C352,460 430,330 553,272 Z"/>
-  <!-- Koin -->
-  <circle cx="737" cy="448" r="122" fill="url(#caramel)"/>
-  <path d="M652,448 A85,85 0 0 1 822,448" fill="none" stroke="#FBF6EF" stroke-width="18"/>
-  <!-- Badan dompet -->
-  <path fill="none" stroke="#2B1D18" stroke-width="36" stroke-linejoin="round" d="M410,445 H945 V805 A25,25 0 0 1 920,830 H585 C485,830 410,755 410,655 Z"/>
-  <path fill="url(#cream)" d="M410,445 H945 V805 A25,25 0 0 1 920,830 H585 C485,830 410,755 410,655 Z"/>
-  <path fill="url(#cream)" d="M450,400 H612 V445 H410 V440 A40,40 0 0 1 450,400 Z"/>
-  <path fill="url(#cream)" d="M868,400 H905 A40,40 0 0 1 945,440 V445 H868 Z"/>
-  <path d="M458,446 H606" stroke="#2B1D18" stroke-width="20" stroke-linecap="round"/>
-  <!-- Pengait -->
-  <rect x="760" y="566" width="216" height="148" rx="24" fill="#2B1D18"/>
-  <rect x="780" y="585" width="186" height="110" rx="14" fill="url(#caramel)"/>
-  <circle cx="903" cy="640" r="30" fill="#FBF6EF"/>
+  <rect width="108" height="108" fill="url(#bg)"/>
+  <rect width="108" height="108" fill="url(#glow)"/>
+  <g transform="translate(54 53) scale(0.84) translate(-54 -52)">
+  <ellipse cx="54" cy="84" rx="18" ry="2.6" fill="#000" fill-opacity="0.45"/>
+  <circle cx="54" cy="52" r="30" fill="url(#silver)" stroke="#8E8E93" stroke-width="1.9"/>
+  <circle cx="54" cy="52" r="23.7" fill="none" stroke="#8E8E93" stroke-opacity="0.45" stroke-width="1.2"/>
+  <ellipse cx="41.4" cy="35.5" rx="7.7" ry="4.4" fill="#FFFFFF" fill-opacity="0.9"/>
+  <ellipse cx="44.3" cy="50.1" rx="3.4" ry="4.8" fill="#1C1C1E"/>
+  <ellipse cx="63.7" cy="50.1" rx="3.4" ry="4.8" fill="#1C1C1E"/>
+  <circle cx="45.5" cy="48.1" r="1.15" fill="#FFFFFF"/>
+  <circle cx="64.9" cy="48.1" r="1.15" fill="#FFFFFF"/>
+  <path d="M47.2,59.7 Q54,66.5 60.8,59.7" fill="none" stroke="#1C1C1E" stroke-width="2.4" stroke-linecap="round"/>
   </g>
 </svg>

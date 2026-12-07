@@ -1,5 +1,16 @@
 package com.aamnnr.duitku.ui.screens.insight
 
+import com.aamnnr.duitku.domain.PayCycle
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import com.aamnnr.duitku.ui.components.SlidingTabs
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import com.aamnnr.duitku.ui.bottomBarSpace
+import com.aamnnr.duitku.ui.components.ListSkeleton
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,18 +104,18 @@ import java.time.format.TextStyle
 
 enum class PeriodType(val label: String) { MONTH("Bulan"), QUARTER("Kuartal"), YEAR("Tahun") }
 
-/** Satu periode laporan, ditandai dengan tanggal awalnya. */
-data class Period(val type: PeriodType, val start: LocalDate) {
+/** Satu periode laporan, ditandai dengan tanggal awalnya. "Bulan" mengikuti periode gaji ([cycle]). */
+data class Period(val type: PeriodType, val start: LocalDate, val cycle: PayCycle = PayCycle()) {
     val end: LocalDate
         get() = when (type) {
-            PeriodType.MONTH -> start.plusMonths(1).minusDays(1)
+            PeriodType.MONTH -> cycle.rangeOf(cycle.monthOf(start)).endInclusive
             PeriodType.QUARTER -> start.plusMonths(3).minusDays(1)
             PeriodType.YEAR -> start.plusYears(1).minusDays(1)
         }
 
     fun shift(delta: Long) = copy(
         start = when (type) {
-            PeriodType.MONTH -> start.plusMonths(delta)
+            PeriodType.MONTH -> cycle.startOf(cycle.monthOf(start).plusMonths(delta))
             PeriodType.QUARTER -> start.plusMonths(3 * delta)
             PeriodType.YEAR -> start.plusYears(delta)
         },
@@ -112,7 +123,7 @@ data class Period(val type: PeriodType, val start: LocalDate) {
 
     val label: String
         get() = when (type) {
-            PeriodType.MONTH -> YearMonth.from(start).label()
+            PeriodType.MONTH -> cycle.label(cycle.monthOf(start))
             PeriodType.QUARTER -> "Kuartal ${(start.monthValue - 1) / 3 + 1} ${start.year}"
             PeriodType.YEAR -> start.year.toString()
         }
@@ -120,8 +131,8 @@ data class Period(val type: PeriodType, val start: LocalDate) {
     val isCurrent: Boolean get() = LocalDate.now() in start..end
 
     companion object {
-        fun current(type: PeriodType, today: LocalDate = LocalDate.now()): Period = when (type) {
-            PeriodType.MONTH -> Period(type, today.withDayOfMonth(1))
+        fun current(type: PeriodType, today: LocalDate = LocalDate.now(), cycle: PayCycle = PayCycle()): Period = when (type) {
+            PeriodType.MONTH -> Period(type, cycle.periodOf(today).start, cycle)
             PeriodType.QUARTER -> Period(type, LocalDate.of(today.year, ((today.monthValue - 1) / 3) * 3 + 1, 1))
             PeriodType.YEAR -> Period(type, LocalDate.of(today.year, 1, 1))
         }
@@ -139,6 +150,7 @@ data class InsightState(
     val categories: List<CategoryTotal> = emptyList(),
     val notes: List<InsightNote> = emptyList(),
     val items: List<TransactionItem> = emptyList(),
+    val loading: Boolean = false,
 ) {
     /** Perubahan pengeluaran dibanding periode sebelumnya, dalam persen; null bila tidak bisa dibandingkan. */
     val changePercent: Int?
@@ -147,7 +159,20 @@ data class InsightState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InsightViewModel(c: AppContainer) : ViewModel() {
-    private val period = MutableStateFlow(Period.current(PeriodType.MONTH))
+    private var cycle = PayCycle.current
+    private val period = MutableStateFlow(Period.current(PeriodType.MONTH, cycle = cycle))
+
+    init {
+        // Tanggal gajian diubah → periode "Bulan" ikut menyesuaikan.
+        viewModelScope.launch {
+            c.settings.payCycle.collect { cy ->
+                if (cy != cycle) {
+                    cycle = cy
+                    period.update { Period.current(it.type, cycle = cy) }
+                }
+            }
+        }
+    }
 
     val state = combine(c.profiles.activeProfileId, period, ::Pair).flatMapLatest { (pid, p) ->
         val prev = p.shift(-1)
@@ -158,7 +183,8 @@ class InsightViewModel(c: AppContainer) : ViewModel() {
         ) { items, prevSummary, categories ->
             val stats = computeStats(items, p.start, p.end)
             val (series, labels) = if (p.type == PeriodType.MONTH) {
-                dailyExpenses(items, p.start, p.end) to (0..p.end.dayOfMonth - 1).map { p.start.plusDays(it.toLong()).dayMonth() }
+                dailyExpenses(items, p.start, p.end) to
+                    (0..(p.end.toEpochDay() - p.start.toEpochDay()).toInt()).map { p.start.plusDays(it.toLong()).dayMonth() }
             } else {
                 val values = monthlyExpenses(items, p.start, p.end)
                 values to values.indices.map {
@@ -167,9 +193,9 @@ class InsightViewModel(c: AppContainer) : ViewModel() {
             }
             InsightState(p, stats, prevSummary.expense, series, labels, categories, buildNotes(items, stats, categories), items)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightState(loading = true))
 
-    fun setType(type: PeriodType) = period.update { Period.current(type) }
+    fun setType(type: PeriodType) = period.update { Period.current(type, cycle = cycle) }
     fun shift(delta: Long) = period.update { it.shift(delta) }
 }
 
@@ -212,19 +238,38 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var exportDialog by remember { mutableStateOf(false) }
-
-    LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
-                Text("Insight", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f))
-                Text("Pola belanja dan target", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    val pager = rememberPagerState(initialPage = s.period.type.ordinal) { PeriodType.entries.size }
+    // Halaman yang berhenti setelah diusap/diketuk menentukan jenis periode.
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { page ->
+            val type = PeriodType.entries[page]
+            if (type != vm.state.value.period.type) vm.setType(type)
         }
-        item { PeriodTabs(s.period.type, vm::setType) }
+    }
+
+    Crossfade(targetState = s.loading, animationSpec = tween(320), label = "insight") { loading ->
+    if (loading) {
+        ListSkeleton(listOf(56, 150, 220, 160))
+        return@Crossfade
+    }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
+            Text("Insight", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f))
+            Text("Pola belanja dan target", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        SlidingTabs(PeriodType.entries.map { it.label }, pager, Modifier.padding(horizontal = 16.dp))
+        HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
+        // Halaman tetangga menampilkan kerangka sampai datanya dimuat setelah usapan berhenti.
+        if (PeriodType.entries[page] != s.period.type) {
+            ListSkeleton(listOf(40, 190, 70, 220), title = false)
+            return@HorizontalPager
+        }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = bottomBarSpace()),
+    ) {
         item {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
                 PeriodPill(
@@ -308,6 +353,9 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
             }
         }
     }
+        }
+    }
+    }
     if (exportDialog) {
         AlertDialog(
             onDismissRequest = { exportDialog = false },
@@ -336,35 +384,6 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                 }) { Text("CSV / Excel") }
             },
         )
-    }
-}
-
-@Composable
-private fun PeriodTabs(selected: PeriodType, onSelect: (PeriodType) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(3.dp),
-    ) {
-        PeriodType.entries.forEach { t ->
-            val isSel = t == selected
-            Text(
-                t.label,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (isSel) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable { onSelect(t) }
-                    .padding(vertical = 8.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isSel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 

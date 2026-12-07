@@ -1,5 +1,10 @@
 package com.aamnnr.duitku.ui.screens.more
 
+import com.aamnnr.duitku.domain.PayCycle
+import com.aamnnr.duitku.ui.screens.plan.PaydayFields
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,8 +78,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.VisibilityOff
-import com.aamnnr.duitku.ui.components.NeuCircleButton
-import com.aamnnr.duitku.ui.components.neuSurface
+import com.aamnnr.duitku.ui.components.GlassCircleButton
+import com.aamnnr.duitku.ui.components.glassSurface
 import com.aamnnr.duitku.ui.formatCompact
 import com.aamnnr.duitku.ui.screens.home.LimitDialog
 import kotlinx.coroutines.flow.stateIn
@@ -84,27 +89,28 @@ data class MoreState(
     val profiles: List<ProfileEntity> = emptyList(),
     val activeId: String? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val accountEmail: String? = null,
     val displayName: String = "",
     val hideBalance: Boolean = false,
     val monthlyLimit: Long = 0,
+    val cycle: PayCycle = PayCycle(),
 ) {
     val active: ProfileEntity? get() = profiles.firstOrNull { it.id == activeId }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MoreViewModel(private val c: AppContainer) : ViewModel() {
-    private val base = combine(c.profiles.profiles, c.profiles.activeProfileId, c.settings.themeMode, c.cloud.account) { p, a, t, acc ->
-        MoreState(p, a, t, acc?.email)
+    private val base = combine(c.profiles.profiles, c.profiles.activeProfileId, c.settings.themeMode) { p, a, t ->
+        MoreState(p, a, t)
     }
     private val limit = c.profiles.activeProfileId.flatMapLatest { c.settings.monthlyLimit(it) }
 
-    val state = combine(base, c.settings.displayName, c.settings.hideBalance, limit) { b, n, h, l ->
-        b.copy(displayName = n, hideBalance = h, monthlyLimit = l)
+    val state = combine(base, c.settings.displayName, c.settings.hideBalance, limit, c.settings.payCycle) { b, n, h, l, cy ->
+        b.copy(displayName = n, hideBalance = h, monthlyLimit = l, cycle = cy)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoreState())
 
     fun setName(name: String) = viewModelScope.launch { c.settings.setDisplayName(name) }
     fun setHide(hide: Boolean) = viewModelScope.launch { c.settings.setHideBalance(hide) }
+    fun setCycle(cycle: PayCycle) = viewModelScope.launch { c.settings.setPayCycle(cycle) }
     fun setLimit(amount: Long) = viewModelScope.launch { c.settings.setMonthlyLimit(c.profiles.activeProfileId.first(), amount) }
 
     fun switchTo(id: String) = viewModelScope.launch { c.profiles.switchTo(id) }
@@ -121,8 +127,6 @@ fun SettingsScreen(
     onOpenInsight: () -> Unit,
     onOpenWallets: () -> Unit,
     onOpenCategories: () -> Unit,
-    onOpenAccount: () -> Unit,
-    onOpenTelegram: () -> Unit,
 ) {
     val vm = appViewModel { MoreViewModel(it) }
     val s by vm.state.collectAsStateWithLifecycle()
@@ -132,6 +136,7 @@ fun SettingsScreen(
     var themeDialog by remember { mutableStateOf(false) }
     var nameDialog by remember { mutableStateOf(false) }
     var limitDialog by remember { mutableStateOf(false) }
+    var paydayDialog by remember { mutableStateOf(false) }
     StatusBarIcons(lightIcons = false)
 
     Column(
@@ -143,7 +148,7 @@ fun SettingsScreen(
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            NeuCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
+            GlassCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
             Spacer(Modifier.width(14.dp))
             Text("Profil & Pengaturan", style = MaterialTheme.typography.headlineSmall)
         }
@@ -153,7 +158,7 @@ fun SettingsScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .neuSurface()
+                .glassSurface()
                 .clickable { nameDialog = true }
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -170,7 +175,7 @@ fun SettingsScreen(
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.displayName.ifBlank { "Atur nama kamu" }, style = MaterialTheme.typography.titleMedium)
-                Text(s.accountEmail ?: "Belum masuk akun", style = MaterialTheme.typography.bodySmall,
+                Text("Data tersimpan di HP ini", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.Outlined.Edit, "Ubah nama", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -180,7 +185,7 @@ fun SettingsScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .neuSurface()
+                .glassSurface()
                 .clickable { profileDialog = true }
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -194,15 +199,6 @@ fun SettingsScreen(
             }
         }
 
-        Group("Akun") {
-            SettingRow(
-                Icons.Outlined.CloudSync,
-                "Akun dan sinkron",
-                value = s.accountEmail ?: "Belum masuk",
-                onClick = onOpenAccount,
-            )
-            SettingRow(Icons.AutoMirrored.Outlined.Send, "Bot Telegram", onClick = onOpenTelegram)
-        }
         Group("Keuangan") {
             SettingRow(Icons.Outlined.AccountBalanceWallet, "Dompet", onClick = onOpenWallets)
             SettingRow(Icons.Outlined.Category, "Kategori", onClick = onOpenCategories)
@@ -211,6 +207,16 @@ fun SettingsScreen(
                 "Batas pengeluaran bulanan",
                 value = if (s.monthlyLimit > 0) formatCompact(s.monthlyLimit) else "Belum diatur",
                 onClick = { limitDialog = true },
+            )
+            SettingRow(
+                Icons.Outlined.CalendarMonth,
+                "Tanggal gajian",
+                value = when {
+                    s.cycle.isCalendar -> "Tanggal 1"
+                    s.cycle.startNextDay -> "Tanggal ${s.cycle.day} · periode ${s.cycle.day + 1}–${s.cycle.day}"
+                    else -> "Tanggal ${s.cycle.day}"
+                },
+                onClick = { paydayDialog = true },
             )
         }
         AutomationAndSecurity(onOpenInsight)
@@ -280,6 +286,24 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { nameDialog = false }) { Text("Batal") } },
         )
     }
+    if (paydayDialog) {
+        var day by remember { mutableIntStateOf(s.cycle.day) }
+        var shift by remember { mutableStateOf(s.cycle.shiftWeekend) }
+        var nextDay by remember { mutableStateOf(s.cycle.startNextDay) }
+        AlertDialog(
+            onDismissRequest = { paydayDialog = false },
+            title = { Text("Tanggal gajian") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Periode bulanan (batas, anggaran, Insight, widget, rekap) dimulai dari tanggal ini.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PaydayFields(day, { day = it }, shift, { shift = it }, nextDay, { nextDay = it })
+                }
+            },
+            confirmButton = { TextButton(onClick = { vm.setCycle(PayCycle(day, shift, nextDay)); paydayDialog = false }) { Text("Simpan") } },
+            dismissButton = { TextButton(onClick = { paydayDialog = false }) { Text("Batal") } },
+        )
+    }
     if (limitDialog) {
         LimitDialog(current = s.monthlyLimit, onDismiss = { limitDialog = false }) {
             vm.setLimit(it)
@@ -317,7 +341,7 @@ internal fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 6.dp),
     )
     Column(
-        Modifier.fillMaxWidth().neuSurface(),
+        Modifier.fillMaxWidth().glassSurface(),
         content = content,
     )
 }
@@ -342,11 +366,21 @@ internal fun SettingRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-            Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            // Baris bersakelar: keterangan turun ke bawah judul agar judul tidak terhimpit dan patah per huruf.
+            // Baris biasa: keterangan pendek di kanan, satu baris, dipotong "…" bila terlalu panjang.
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium)
+                if (checked != null && value != null) {
+                    Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             when {
                 soon -> SoonBadge()
-                value != null -> Text(value, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                checked == null && value != null -> Text(
+                    value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 150.dp),
+                )
             }
             if (checked != null) {
                 androidx.compose.material3.Switch(checked = checked, onCheckedChange = { onClick?.invoke() })

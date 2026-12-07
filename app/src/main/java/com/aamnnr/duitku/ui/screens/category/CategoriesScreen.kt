@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.screens.category
 
+import com.aamnnr.duitku.domain.Bucket
+import com.aamnnr.duitku.domain.BucketMap
+import kotlinx.coroutines.flow.combine
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +33,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,8 +69,19 @@ class CategoriesViewModel(private val c: AppContainer) : ViewModel() {
     val categories = c.profiles.activeProfileId.flatMapLatest { c.categories.observeAll(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun save(id: String?, name: String, type: TransactionType, icon: String, color: Long) = viewModelScope.launch {
-        c.categories.save(c.profiles.activeProfileId.first(), id, name, type, icon, color)
+    /** Kelompok alokasi tiap kategori pengeluaran (pilihan pengguna, sisanya ditebak dari nama). */
+    val buckets = c.profiles.activeProfileId.flatMapLatest { pid ->
+        combine(c.categories.observeAll(pid), c.settings.bucketMap(pid)) { cats, stored ->
+            BucketMap.effective(cats.filter { it.type == TransactionType.EXPENSE }.map { it.id to it.name }, stored)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun save(id: String?, name: String, type: TransactionType, icon: String, color: Long, bucket: Bucket?) = viewModelScope.launch {
+        val pid = c.profiles.activeProfileId.first()
+        val savedId = c.categories.save(pid, id, name, type, icon, color)
+        if (type == TransactionType.EXPENSE && bucket != null) {
+            c.settings.setBucketMap(pid, c.settings.bucketMap(pid).first() + (savedId to bucket))
+        }
     }
 
     suspend fun usageCount(id: String) = c.categories.usageCount(id)
@@ -78,6 +94,7 @@ class CategoriesViewModel(private val c: AppContainer) : ViewModel() {
 fun CategoriesScreen(onBack: () -> Unit) {
     val vm = appViewModel { CategoriesViewModel(it) }
     val all by vm.categories.collectAsStateWithLifecycle()
+    val buckets by vm.buckets.collectAsStateWithLifecycle()
     var tab by remember { mutableStateOf(TransactionType.EXPENSE) }
     var editing by remember { mutableStateOf<CategoryEntity?>(null) }
     var creating by remember { mutableStateOf(false) }
@@ -85,10 +102,12 @@ fun CategoriesScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Kategori") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
         floatingActionButton = {
@@ -110,7 +129,12 @@ fun CategoriesScreen(onBack: () -> Unit) {
                     ) {
                         IconBadge(AppIcons.get(cat.icon), cat.color.toColor(MaterialTheme.colorScheme.primary))
                         Spacer(Modifier.width(12.dp))
-                        Text(cat.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(cat.name, style = MaterialTheme.typography.bodyLarge)
+                            buckets[cat.id]?.let {
+                                Text(it.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                         IconButton(onClick = { scope.launch { deleting = cat to vm.usageCount(cat.id) } }) {
                             Icon(Icons.Filled.Delete, "Hapus", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -121,11 +145,13 @@ fun CategoriesScreen(onBack: () -> Unit) {
     }
 
     if (creating || editing != null) {
+        val type = editing?.type ?: tab
         CategoryEditDialog(
             category = editing,
+            bucket = if (type == TransactionType.EXPENSE) (editing?.let { buckets[it.id] } ?: Bucket.NEEDS) else null,
             onDismiss = { creating = false; editing = null },
-        ) { name, icon, color ->
-            vm.save(editing?.id, name, editing?.type ?: tab, icon, color)
+        ) { name, icon, color, bucket ->
+            vm.save(editing?.id, name, type, icon, color, bucket)
             creating = false
             editing = null
         }
@@ -145,9 +171,12 @@ fun CategoriesScreen(onBack: () -> Unit) {
 @Composable
 private fun CategoryEditDialog(
     category: CategoryEntity?,
+    /** Kelompok alokasi; null untuk kategori pemasukan. */
+    bucket: Bucket?,
     onDismiss: () -> Unit,
-    onSave: (name: String, icon: String, color: Long) -> Unit,
+    onSave: (name: String, icon: String, color: Long, bucket: Bucket?) -> Unit,
 ) {
+    var group by remember { mutableStateOf(bucket) }
     var name by remember { mutableStateOf(category?.name.orEmpty()) }
     var icon by remember { mutableStateOf(category?.icon ?: "more") }
     var color by remember { mutableStateOf(category?.color ?: 0xFF3B2F2A) }
@@ -158,6 +187,16 @@ private fun CategoryEditDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nama kategori") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
+                if (group != null) {
+                    Text("Kelompok alokasi", style = MaterialTheme.typography.labelLarge)
+                    Text("Pengeluaran kategori ini dihitung ke kelompok yang dipilih di halaman Rencana.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Bucket.entries.forEach { b ->
+                            FilterChip(selected = group == b, onClick = { group = b }, label = { Text(b.short) })
+                        }
+                    }
+                }
                 Text("Ikon", style = MaterialTheme.typography.labelLarge)
                 IconPicker(AppIcons.categoryKeys, icon, Color(color)) { icon = it }
                 Text("Warna", style = MaterialTheme.typography.labelLarge)
@@ -165,7 +204,7 @@ private fun CategoryEditDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name.trim(), icon, color) }, enabled = name.isNotBlank()) { Text("Simpan") }
+            TextButton(onClick = { onSave(name.trim(), icon, color, group) }, enabled = name.isNotBlank()) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )

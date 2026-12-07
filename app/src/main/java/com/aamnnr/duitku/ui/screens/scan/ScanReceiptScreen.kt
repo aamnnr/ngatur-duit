@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.screens.scan
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -44,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -55,7 +58,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.aamnnr.duitku.AppContainer
-import com.aamnnr.duitku.data.remote.CloudException
+import com.aamnnr.duitku.data.remote.AiException
 import com.aamnnr.duitku.data.remote.ScanRequest
 import com.aamnnr.duitku.data.remote.ScanResponse
 import com.aamnnr.duitku.ui.appViewModel
@@ -84,7 +87,8 @@ class ScanReceiptViewModel(private val c: AppContainer) : ViewModel() {
     var error by mutableStateOf<String?>(null)
         private set
 
-    val signedIn get() = c.cloud.isConfigured && c.cloud.currentAccount() != null
+    /** AI siap bila alamat & token Worker diisi di local.properties. */
+    val aiReady get() = c.ai.isConfigured
     val consent = c.settings.aiConsent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun giveConsent() = viewModelScope.launch { c.settings.setAiConsent(true) }
 
@@ -95,12 +99,12 @@ class ScanReceiptViewModel(private val c: AppContainer) : ViewModel() {
         try {
             val (bitmap, base64) = withContext(Dispatchers.IO) { loadScaled(context, uri) }
             preview = bitmap
-            result = c.cloud.scanReceipt(ScanRequest(base64, "image/jpeg", buildLedgerContext(c)))
+            result = c.ai.scanReceipt(ScanRequest(base64, "image/jpeg", buildLedgerContext(c)))
             if (result?.draft == null) {
                 error = if (result?.isReceipt == true) "Struk terbaca, tapi totalnya tidak jelas. Coba foto ulang lebih dekat dan terang."
                 else "Gambar ini sepertinya bukan struk belanja."
             }
-        } catch (e: CloudException) {
+        } catch (e: AiException) {
             error = e.message
         } catch (e: Exception) {
             error = "Foto tidak bisa diproses. Coba foto lain."
@@ -135,8 +139,9 @@ class ScanReceiptViewModel(private val c: AppContainer) : ViewModel() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScanReceiptScreen(
+    /** Gambar dari "Bagikan ke Duitku" (uri), langsung dibaca. */
+    sharedImage: String? = null,
     onBack: () -> Unit,
-    onOpenAccount: () -> Unit,
     onContinue: (amount: Long, categoryId: String?, note: String?, date: String) -> Unit,
 ) {
     val vm = appViewModel { ScanReceiptViewModel(it) }
@@ -152,15 +157,22 @@ fun ScanReceiptScreen(
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.scan(context, uri)
     }
+    var sharedDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(sharedImage, consent) {
+        if (sharedImage != null && !sharedDone && consent == true && vm.aiReady) {
+            sharedDone = true
+            vm.scan(context, android.net.Uri.parse(sharedImage))
+        }
+    }
     StatusBarIcons(lightIcons = false)
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Scan struk") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
     ) { padding ->
@@ -168,9 +180,8 @@ fun ScanReceiptScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!vm.signedIn) {
-                EmptyState("Masuk dulu untuk scan struk", "Struk dibaca oleh AI di server Duitku, jadi perlu akun.")
-                Button(onClick = onOpenAccount, modifier = Modifier.fillMaxWidth()) { Text("Masuk ke akun") }
+            if (!vm.aiReady) {
+                EmptyState("Scan struk belum diatur", "Isi AI_BASE_URL dan AI_APP_TOKEN di local.properties lalu build ulang. Panduannya ada di worker/README.md.")
                 return@Column
             }
             KopiCard(Modifier.fillMaxWidth()) {
@@ -243,7 +254,7 @@ fun ScanReceiptScreen(
         }
     }
 
-    if (vm.signedIn && consent == false) {
+    if (vm.aiReady && consent == false) {
         AiConsentDialog(onAgree = { vm.giveConsent() }, onCancel = onBack)
     }
 }

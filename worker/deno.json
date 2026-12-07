@@ -1,0 +1,8 @@
+{
+  "unstable": ["kv"],
+  "tasks": {
+    "dev": "deno run --allow-net --allow-env --env-file=.env deploy.ts",
+    "check": "deno check deploy.ts src/index.ts",
+    "test": "deno test --allow-env src/ deploy_test.ts"
+  }
+}

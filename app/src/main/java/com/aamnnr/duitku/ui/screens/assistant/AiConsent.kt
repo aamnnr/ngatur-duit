@@ -14,7 +14,7 @@ fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
         text = {
             Text(
                 "Pesan atau foto struk, nama kategori dan dompet, serta ringkasan total bulan ini dan bulan lalu " +
-                    "dikirim ke Google Gemini melalui server Duitku untuk diproses. Saldo dompet dan isi catatan " +
+                    "dikirim ke Google Gemini melalui server AI Duitku (Deno Deploy) untuk diproses. Saldo dompet dan isi catatan " +
                     "transaksi tidak dikirim.\n\n" +
                     "Karena memakai layanan gratis, Google dapat memakai data ini untuk meningkatkan layanannya. " +
                     "Hindari mengirim data sensitif seperti nomor rekening atau PIN.",

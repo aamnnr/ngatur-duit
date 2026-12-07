@@ -8,12 +8,12 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 /** Rentang tanggal periode anggaran yang sedang berjalan. */
-fun budgetPeriod(period: String, today: LocalDate = LocalDate.now()): Pair<LocalDate, LocalDate> = when (period) {
+fun budgetPeriod(period: String, today: LocalDate = LocalDate.now(), cycle: PayCycle = PayCycle.current): Pair<LocalDate, LocalDate> = when (period) {
     "WEEKLY" -> {
         val start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         start to start.plusDays(6)
     }
-    else -> today.withDayOfMonth(1) to today.withDayOfMonth(today.lengthOfMonth())
+    else -> cycle.periodOf(today).let { it.start to it.endInclusive }
 }
 
 data class BudgetProgress(
@@ -33,8 +33,13 @@ data class BudgetProgress(
 }
 
 /** Pengeluaran (bukan transfer/penyesuaian) yang masuk ke anggaran ini pada periode berjalan. */
-fun budgetProgress(budget: BudgetEntity, items: List<TransactionItem>, today: LocalDate = LocalDate.now()): BudgetProgress {
-    val (start, end) = budgetPeriod(budget.period, today)
+fun budgetProgress(
+    budget: BudgetEntity,
+    items: List<TransactionItem>,
+    today: LocalDate = LocalDate.now(),
+    cycle: PayCycle = PayCycle.current,
+): BudgetProgress {
+    val (start, end) = budgetPeriod(budget.period, today, cycle)
     val zone = ZoneId.systemDefault()
     val cats = budget.categoryIdList.toSet()
     val spent = items.filter {
@@ -96,7 +101,10 @@ fun detectRecurring(items: List<TransactionItem>, today: LocalDate = LocalDate.n
 /** Proyeksi pengeluaran akhir bulan dan setahun dari laju harian bulan berjalan. */
 data class Projection(val monthEnd: Long, val year: Long)
 
-fun projectSpending(spentThisMonth: Long, today: LocalDate = LocalDate.now()): Projection {
-    val perDay = spentThisMonth.toDouble() / today.dayOfMonth
-    return Projection((perDay * today.lengthOfMonth()).toLong(), (perDay * 365).toLong())
+fun projectSpending(spentThisMonth: Long, today: LocalDate = LocalDate.now(), cycle: PayCycle = PayCycle.current): Projection {
+    val range = cycle.periodOf(today)
+    val elapsed = (today.toEpochDay() - range.start.toEpochDay() + 1).coerceAtLeast(1)
+    val length = range.endInclusive.toEpochDay() - range.start.toEpochDay() + 1
+    val perDay = spentThisMonth.toDouble() / elapsed
+    return Projection((perDay * length).toLong(), (perDay * 365).toLong())
 }

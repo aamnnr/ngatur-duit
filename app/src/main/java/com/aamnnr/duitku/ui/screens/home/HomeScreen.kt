@@ -1,5 +1,21 @@
 package com.aamnnr.duitku.ui.screens.home
 
+import com.aamnnr.duitku.data.backup.AutoBackup
+import com.aamnnr.duitku.domain.mergeTransfers
+import com.aamnnr.duitku.domain.salaryIn
+import com.aamnnr.duitku.domain.salaryWindow
+import com.aamnnr.duitku.domain.effectiveSpendingLimit
+import com.aamnnr.duitku.domain.PayCycle
+import com.aamnnr.duitku.ui.startMillis
+import com.aamnnr.duitku.ui.endMillis
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import com.aamnnr.duitku.ui.bottomBarSpace
+import com.aamnnr.duitku.ui.formatCompact
+import com.aamnnr.duitku.ui.components.HomeSkeleton
+import com.aamnnr.duitku.ui.components.KokoCard
+import com.aamnnr.duitku.ui.components.Mood
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,8 +34,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -52,8 +66,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.aamnnr.duitku.AppContainer
-import com.aamnnr.duitku.data.remote.Account
-import com.aamnnr.duitku.data.sync.SyncState
 import com.aamnnr.duitku.domain.TransactionItem
 import com.aamnnr.duitku.domain.WalletWithBalance
 import com.aamnnr.duitku.domain.computeStats
@@ -66,14 +78,14 @@ import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import com.aamnnr.duitku.ui.components.EmptyState
 import com.aamnnr.duitku.ui.components.LocalHideBalance
 import com.aamnnr.duitku.ui.components.MonthlyProgressCard
-import com.aamnnr.duitku.ui.components.NeuCircleButton
+import com.aamnnr.duitku.ui.components.GlassCircleButton
 import com.aamnnr.duitku.ui.components.OverlineText
 import com.aamnnr.duitku.ui.components.QuickActionCard
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.SyncChip
 import com.aamnnr.duitku.ui.components.SyncStatus
 import com.aamnnr.duitku.ui.components.TransactionRow
-import com.aamnnr.duitku.ui.components.WalletHeroCard
+import com.aamnnr.duitku.ui.components.WalletDeck
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
 import com.aamnnr.duitku.ui.components.signedAmount
@@ -102,30 +114,42 @@ data class HomeState(
     val monthExpense: Long = 0,
     val monthlyLimit: Long = 0,
     val recent: List<TransactionItem> = emptyList(),
+    val loading: Boolean = false,
+    val cycle: PayCycle = PayCycle(),
+    /** True bila batas berasal dari alokasi gaji (jatah kebutuhan + keinginan). */
+    val limitFromAllocation: Boolean = false,
 ) {
     val totalBalance: Long get() = wallets.sumOf { it.balance }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(private val c: AppContainer) : ViewModel() {
-    val state = c.profiles.activeProfileId.flatMapLatest { pid ->
-        val (from, to) = YearMonth.now().millisRange()
-        val month = YearMonth.now()
+    val state = combine(c.profiles.activeProfileId, c.settings.payCycle, ::Pair).flatMapLatest { (pid, cycle) ->
+        // "Bulan ini" = periode gaji berjalan (sama dengan bulan kalender bila tanggal gajian = 1).
+        val range = cycle.periodOf(LocalDate.now())
+        val from = salaryWindow(range).start.startMillis()
+        val to = range.endInclusive.endMillis()
         val name = combine(c.profiles.activeProfile, c.settings.displayName) { p, n -> n.ifBlank { p?.name.orEmpty() } }
         combine(
             name,
             c.wallets.observeWithBalance(pid),
             c.transactions.observeItems(pid, from, to),
-            c.settings.monthlyLimit(pid),
+            combine(c.settings.monthlyLimit(pid), c.settings.allocationPlan(pid), ::Pair),
             c.transactions.observeRecent(pid, 8),
-        ) { n, wallets, items, limit, recent ->
-            HomeState(n, wallets, computeStats(items, month.startDate, month.endDate).expense, limit, recent)
+        ) { n, wallets, items, (manualLimit, plan), recent ->
+            val salary = salaryIn(items, range)
+            val limit = effectiveSpendingLimit(plan, salary, manualLimit)
+            HomeState(n, wallets, computeStats(items.filter { it.date.toLocalDate() in range }, range.start, range.endInclusive).expense, limit, recent, cycle = cycle, limitFromAllocation = plan != null && salary > 0)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState(loading = true))
 
-    val account = c.cloud.account.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), c.cloud.currentAccount())
-    val sync = c.sync.state
-    val cloudEnabled = c.cloud.isConfigured
+    /** Waktu backup otomatis terakhir (null = backup otomatis belum diatur) dan galatnya. */
+    val backup = combine(
+        c.settings.observeText(AutoBackup.KEY_FOLDER),
+        c.settings.observeText(AutoBackup.KEY_LAST),
+        c.settings.observeText(AutoBackup.KEY_ERROR),
+    ) { folder, last, error -> BackupInfo(!folder.isNullOrBlank(), last?.toLongOrNull(), error?.takeIf { it.isNotBlank() }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BackupInfo(false, null, null))
     val localDrafts = c.notificationDrafts.pendingCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     fun toggleHide(current: Boolean) = viewModelScope.launch { c.settings.setHideBalance(!current) }
@@ -159,30 +183,36 @@ fun HomeScreen(
 ) {
     val vm = appViewModel { HomeViewModel(it) }
     val s by vm.state.collectAsStateWithLifecycle()
-    val account by vm.account.collectAsStateWithLifecycle()
-    val sync by vm.sync.collectAsStateWithLifecycle()
+    val backup by vm.backup.collectAsStateWithLifecycle()
     val localDrafts by vm.localDrafts.collectAsStateWithLifecycle()
     val hidden = LocalHideBalance.current
     var editLimit by remember { mutableStateOf(false) }
     StatusBarIcons(lightIcons = false)
 
+    // Data hanya di HP: status menunjukkan apakah backup otomatis berjalan.
     val syncStatus = when {
-        !vm.cloudEnabled || account == null -> SyncStatus.LOCAL
-        sync.running -> SyncStatus.SYNCING
-        sync.error != null -> SyncStatus.OFFLINE
+        !backup.enabled -> SyncStatus.LOCAL
+        backup.error != null -> SyncStatus.OFFLINE
         else -> SyncStatus.SYNCED
     }
-    val days = s.recent.groupBy { it.date.toLocalDate() }
+    // Transfer tampil sebagai satu baris "Asal → Tujuan".
+    val days = mergeTransfers(s.recent).groupBy { it.first.date.toLocalDate() }
 
+    // Skeleton saat data pertama dimuat, lalu memudar ke konten asli.
+    Crossfade(targetState = s.loading, animationSpec = tween(320), label = "home") { loading ->
+    if (loading) {
+        HomeSkeleton()
+        return@Crossfade
+    }
     LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(bottom = bottomBarSpace()),
     ) {
         item {
             Header(
                 name = s.userName,
                 synced = syncStatus == SyncStatus.SYNCED,
-                hasDrafts = sync.pendingDrafts + localDrafts > 0,
+                hasDrafts = localDrafts > 0,
                 onOpenProfile = onOpenProfile,
                 onOpenInbox = onOpenInbox,
             )
@@ -192,58 +222,48 @@ fun HomeScreen(
                 total = s.totalBalance,
                 hidden = hidden,
                 status = syncStatus,
-                caption = syncCaption(account, sync),
+                caption = backupCaption(backup),
                 onToggleHide = { vm.toggleHide(hidden) },
             )
         }
         if (s.wallets.isNotEmpty()) {
             item {
-                val pager = rememberPagerState { s.wallets.size }
-                HorizontalPager(
-                    state = pager,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    pageSpacing = 12.dp,
-                    modifier = Modifier.padding(top = 16.dp),
-                ) { page ->
-                    val w = s.wallets[page]
-                    WalletHeroCard(w, s.userName, modifier = Modifier.padding(vertical = 10.dp), onClick = { onOpenWallet(w.id) })
-                }
-                if (s.wallets.size > 1) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        repeat(s.wallets.size) { i ->
-                            val active = i == pager.currentPage
-                            Box(
-                                Modifier
-                                    .padding(horizontal = 3.dp)
-                                    .size(width = if (active) 18.dp else 6.dp, height = 6.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                            )
-                        }
-                    }
-                }
+                WalletDeck(
+                    s.wallets, s.userName,
+                    onOpen = { onOpenWallet(it.id) },
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
         }
         item {
             MonthlyProgressCard(
-                title = "Pengeluaran Bulan Ini",
+                title = when {
+                    s.limitFromAllocation -> "Kebutuhan + Keinginan"
+                    s.cycle.isCalendar -> "Pengeluaran Bulan Ini"
+                    else -> "Pengeluaran Periode Ini"
+                },
                 spent = s.monthExpense,
                 limit = s.monthlyLimit,
-                onSetLimit = { editLimit = true },
+                onSetLimit = { if (s.limitFromAllocation) onPlan() else editLimit = true },
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
             )
         }
+        item {
+            val (mood, message) = kokoSays(s.monthExpense, s.monthlyLimit)
+            KokoCard(mood, message, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp))
+        }
         item { SectionHeader("Aksi Cepat", "Lainnya", onPlan) }
         item {
+            val neutral = MaterialTheme.colorScheme.onSurface
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(Icons.AutoMirrored.Outlined.Send, "Transfer", "Pindah saldo antar dompet", TransferBlue, onTransfer, Modifier.weight(1f))
-                    QuickActionCard(Icons.Outlined.DocumentScanner, "Scan Struk", "Otomatis dibaca AI", MaterialTheme.colorScheme.secondary, onScan,
+                    QuickActionCard(Icons.AutoMirrored.Outlined.Send, "Transfer", "Pindah saldo antar dompet", neutral, onTransfer, Modifier.weight(1f))
+                    QuickActionCard(Icons.Outlined.DocumentScanner, "Scan Struk", "Otomatis dibaca AI", neutral, onScan,
                         Modifier.weight(1f), badge = "AI")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(Icons.Outlined.Bolt, "Tagihan", "Listrik, air & pulsa", ExpenseRed, onBills, Modifier.weight(1f))
-                    QuickActionCard(Icons.Outlined.BarChart, "Insight", "Tren pengeluaran", IncomeGreen, onInsight, Modifier.weight(1f))
+                    QuickActionCard(Icons.Outlined.Bolt, "Tagihan", "Listrik, air & pulsa", neutral, onBills, Modifier.weight(1f))
+                    QuickActionCard(Icons.Outlined.BarChart, "Insight", "Tren pengeluaran", neutral, onInsight, Modifier.weight(1f))
                 }
             }
         }
@@ -253,7 +273,7 @@ fun HomeScreen(
         }
         days.forEach { (date, list) ->
             item(key = "day-$date") {
-                val net = list.filter { it.isCashflow }.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
+                val net = list.map { it.first }.filter { it.isCashflow }.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)) {
                     Text(dayLabel(date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f))
@@ -264,8 +284,11 @@ fun HomeScreen(
                     }
                 }
             }
-            items(list, key = { "tx-${it.id}" }) { TransactionRow(it, onClick = { onOpenTransaction(it) }) }
+            items(list, key = { "tx-${it.first.id}" }) { (tx, peer) ->
+                TransactionRow(tx, onClick = { onOpenTransaction(tx) }, modifier = Modifier.animateItem(), peer = peer, merged = true)
+            }
         }
+    }
     }
 
     if (editLimit) {
@@ -273,6 +296,19 @@ fun HomeScreen(
             vm.setLimit(it)
             editLimit = false
         }
+    }
+}
+
+/** Ekspresi dan kalimat Koko sesuai kondisi pengeluaran bulan ini dan jam. */
+private fun kokoSays(spent: Long, limit: Long): Pair<Mood, String> {
+    val hour = LocalTime.now().hour
+    val ratio = if (limit > 0) spent.toDouble() / limit else -1.0
+    return when {
+        hour >= 23 || hour < 5 -> Mood.SLEEPY to "Sudah larut. Catat yang tadi, lalu istirahat ya."
+        ratio < 0 -> Mood.CALM to "Atur batas bulanan, nanti aku bantu jaga pengeluaranmu."
+        ratio >= 1.0 -> Mood.SAD to "Batas bulan ini sudah lewat ${formatCompact(spent - limit)}. Yuk rem dulu."
+        ratio >= 0.75 -> Mood.WORRIED to "Sudah ${(ratio * 100).toInt()}% dari batas. Pelan-pelan ya."
+        else -> Mood.HAPPY to "Masih aman! Sisa ${formatCompact(limit - spent)} untuk bulan ini."
     }
 }
 
@@ -285,30 +321,26 @@ private fun dayLabel(date: LocalDate): String {
     }
 }
 
-private fun syncCaption(account: Account?, sync: SyncState): String = when {
-    account == null -> "Data tersimpan aman di HP ini"
-    sync.running -> "Menyinkronkan…"
-    sync.error != null -> "Sinkron tertunda, dicoba lagi otomatis"
-    sync.lastSuccessAt <= 0 -> "Belum pernah disinkron"
-    else -> {
-        val minutes = (System.currentTimeMillis() - sync.lastSuccessAt) / 60_000
-        when {
-            minutes < 1 -> "Terakhir disinkron baru saja"
-            minutes < 60 -> "Terakhir disinkron $minutes menit lalu"
-            minutes < 24 * 60 -> "Terakhir disinkron ${minutes / 60} jam lalu"
-            else -> "Terakhir disinkron ${minutes / (24 * 60)} hari lalu"
-        }
-    }
+/** Status backup otomatis untuk Beranda. */
+data class BackupInfo(val enabled: Boolean, val lastAt: Long?, val error: String?)
+
+private fun backupCaption(b: BackupInfo): String = when {
+    !b.enabled -> "Data tersimpan di HP ini · atur backup otomatis di Pengaturan"
+    b.error != null -> "Backup otomatis gagal · cek Pengaturan"
+    b.lastAt == null -> "Backup otomatis menunggu jadwal pertama"
+    else -> "Backup terakhir ${com.aamnnr.duitku.ui.screens.more.backupAge(b.lastAt)}"
 }
 
 @Composable
 private fun Header(name: String, synced: Boolean, hasDrafts: Boolean, onOpenProfile: () -> Unit, onOpenInbox: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.clip(CircleShape).clickable(onClick = onOpenProfile)) {
+        // Hanya lingkaran avatar yang dipotong; titik status berada di luar potongan agar utuh.
+        Box(Modifier.size(50.dp)) {
             Box(
                 Modifier
                     .size(48.dp)
                     .clip(CircleShape)
+                    .clickable(onClick = onOpenProfile)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .border(2.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape),
                 contentAlignment = Alignment.Center,
@@ -318,7 +350,8 @@ private fun Header(name: String, synced: Boolean, hasDrafts: Boolean, onOpenProf
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .size(14.dp)
+                    .offset(x = 1.dp, y = 1.dp)
+                    .size(15.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.background)
                     .padding(2.dp)
@@ -331,7 +364,7 @@ private fun Header(name: String, synced: Boolean, hasDrafts: Boolean, onOpenProf
             Text(greeting(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(name.ifBlank { "Duitku" }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        NeuCircleButton(Icons.Outlined.Notifications, "Inbox", onOpenInbox, badge = hasDrafts)
+        GlassCircleButton(Icons.Outlined.Notifications, "Inbox", onOpenInbox, badge = hasDrafts)
     }
 }
 
@@ -347,8 +380,8 @@ private fun BalanceBlock(total: Long, hidden: Boolean, status: SyncStatus, capti
             SyncChip(status)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AnimatedRupiah(total, MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
-            NeuCircleButton(
+            AnimatedRupiah(total, MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f), hideable = true)
+            GlassCircleButton(
                 if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                 if (hidden) "Tampilkan saldo" else "Sembunyikan saldo",
                 onToggleHide,
@@ -376,7 +409,7 @@ private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         TextButton(onClick = onAction) {
-            Text(action, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelLarge)
+            Text(action, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

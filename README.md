@@ -7,10 +7,10 @@ Semua fitur di [PRD.md](PRD.md) sudah dibuat dan terkompilasi; uji menyeluruh di
 
 - Pencatatan offline: transaksi, transfer, dompet (kartu dengan 4 digit akhir & institusi), kategori, multi-profil, riwayat, foto struk
 - Analisa: Beranda, Insight, proyeksi, ekspor CSV/PDF
-- Rencana: batas bulanan, anggaran per kategori, target tabungan, tagihan rutin, kalkulator realita
-- Otomatisasi: auto-import notifikasi bank/e-wallet, scan struk & asisten AI (Gemini), bot Telegram, Inbox, input suara
-- Akun & keamanan: login email OTP, sinkron Supabase, PIN & sidik jari, backup/restore JSON
-- Kenyamanan: desain v2 soft-neumorphic ([DESIGN.md](DESIGN.md)), widget saldo & widget pengeluaran (hari/minggu/bulan), pengingat harian, peringatan anggaran, sembunyikan saldo
+- Rencana (satu halaman): alokasi gaji bersih 50/30/20 dengan periode mengikuti tanggal gajian, batas bulanan, anggaran per kategori, target tabungan, tagihan rutin, kalkulator realita
+- Otomatisasi: auto-import notifikasi bank/e-wallet, scan struk & asisten AI (Gemini lewat Worker di Deno Deploy), ketik cepat, Bagikan ke Duitku, Inbox, input suara
+- Data & keamanan: semua data di HP (tanpa akun & database cloud), backup otomatis harian ke folder pilihan, PIN & sidik jari, backup/restore JSON
+- Kenyamanan: desain v3 liquid glass netral dengan maskot Koko ([DESIGN.md](DESIGN.md)), widget saldo & widget pengeluaran (hari/minggu/bulan), pengingat malam, ringkasan mingguan/bulanan & tagihan, streak, peringatan anggaran, sembunyikan saldo
 
 ## Setup & build
 Butuh JDK 17+ dan Android SDK (platform 36).
@@ -18,30 +18,32 @@ Butuh JDK 17+ dan Android SDK (platform 36).
 1. Buat `local.properties` di root project (file ini diabaikan git, jangan di-commit):
    ```
    sdk.dir=C\:/Android/sdk
-   SUPABASE_URL=https://xxxx.supabase.co
-   SUPABASE_ANON_KEY=...
-   TELEGRAM_BOT_USERNAME=nama_bot_kamu_bot
+   AI_BASE_URL=https://duitku-ai.akunmu.deno.net
+   AI_APP_TOKEN=...
    ```
-   Tiga baris terakhir opsional: tanpa itu aplikasi tetap jalan penuh secara offline, fitur cloud disembunyikan.
+   Dua baris terakhir opsional: tanpa itu aplikasi tetap jalan penuh, hanya Asisten AI dan Scan Struk yang belum aktif.
 2. Build:
    ```bash
    ./gradlew assembleDebug
    ```
    APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Backend (Supabase: skema, Edge Functions, bot Telegram) dijelaskan di [supabase/README.md](supabase/README.md). Kunci rahasia (Gemini, token bot) hanya disimpan sebagai secrets Supabase, tidak pernah di repo.
+Worker AI (Deno Deploy) dan cara deploy-nya ada di [worker/README.md](worker/README.md); arsitektur online di [ONLINE.md](ONLINE.md). Kunci Gemini hanya disimpan sebagai environment variable di Deno Deploy, tidak pernah di repo atau APK.
 
 ## Struktur
 ```
 app/src/main/java/com/aamnnr/duitku/
   data/local/        Room: entity, DAO, database, data bawaan
+  data/backup/       backup manual & otomatis (JSON)
+  data/remote/       klien Worker AI
   data/repository/   logika saldo, transfer, penyesuaian, profil
   domain/            model
   ui/                tema, komponen, navigasi, layar
+worker/              Worker AI untuk Deno Deploy (TypeScript)
 ```
 
 ## Catatan desain
 - Nominal disimpan sebagai `Long` rupiah penuh.
 - Saldo dompet dihitung dari transaksi (tidak disimpan), jadi selalu konsisten.
-- Transfer = dua transaksi berpasangan (`linked_transfer_id`), penyesuaian saldo = `is_adjustment`. Keduanya tidak masuk laporan pemasukan/pengeluaran.
+- Transfer = dua transaksi berpasangan (`linked_transfer_id`), penyesuaian saldo = `is_adjustment` (koreksi dengan konfirmasi dua langkah). Keduanya tidak masuk laporan pemasukan/pengeluaran.
 - Hapus memakai soft delete (`is_deleted`) agar siap untuk sinkronisasi cloud nanti.

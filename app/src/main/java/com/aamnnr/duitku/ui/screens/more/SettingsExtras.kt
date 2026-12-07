@@ -1,5 +1,8 @@
 package com.aamnnr.duitku.ui.screens.more
 
+import com.aamnnr.duitku.data.backup.AutoBackup
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -17,6 +20,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
@@ -74,6 +78,8 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
     val lock by settings.flag(Flags.APP_LOCK).collectAsStateWithLifecycle(false)
     val bio by settings.flag(Flags.BIOMETRIC).collectAsStateWithLifecycle(false)
     val reminderTime by settings.observeText(Flags.REMINDER_TIME).collectAsStateWithLifecycle(null)
+    val smart by settings.flag(Flags.SMART_NOTIFS).collectAsStateWithLifecycle(false)
+    val shownTime = reminderTime ?: Scheduler.DEFAULT_REMINDER_TIME.toString()
 
     // Izin akses notifikasi dicek ulang setiap kembali ke layar ini (setelah dari pengaturan sistem).
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -82,6 +88,11 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         onPauseOrDispose { }
     }
     val listenerGranted = remember(resumeTick) { AutoImport.hasPermission(context) }
+    val canNotify = remember(resumeTick) { Notifications.canPost(context) }
+    val exactAlarms = remember(resumeTick) { Scheduler.canScheduleExact(context) }
+    val batteryFree = remember(resumeTick) {
+        context.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+    }
 
     var pinSetup by remember { mutableStateOf(false) }
     var timeDialog by remember { mutableStateOf(false) }
@@ -103,6 +114,12 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         if (uri != null) undo.run("Backup tersimpan") {
             withContext(Dispatchers.IO) { BackupService(context, c.database).export(uri) }
         }
+    }
+    val autoFolder by settings.observeText(AutoBackup.KEY_FOLDER).collectAsStateWithLifecycle(null)
+    val autoLast by settings.observeText(AutoBackup.KEY_LAST).collectAsStateWithLifecycle(null)
+    val autoError by settings.observeText(AutoBackup.KEY_ERROR).collectAsStateWithLifecycle(null)
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) undo.run("Backup otomatis aktif") { withContext(Dispatchers.IO) { AutoBackup.setFolder(context, uri) } }
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -140,8 +157,8 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         )
         SettingRow(
             Icons.Outlined.Alarm,
-            "Pengingat harian",
-            value = if (reminder) "Jam ${reminderTime ?: "20:00"}" else null,
+            "Pengingat malam",
+            value = if (reminder) "Jam $shownTime, bila belum mencatat" else null,
             checked = reminder,
             onClick = {
                 if (!reminder) ensureNotifPermission()
@@ -149,8 +166,18 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             },
         )
         if (reminder) {
-            SettingRow(Icons.Outlined.Alarm, "Ubah jam pengingat", value = reminderTime ?: "20:00", onClick = { timeDialog = true })
+            SettingRow(Icons.Outlined.Alarm, "Ubah jam pengingat", value = shownTime, onClick = { timeDialog = true })
         }
+        SettingRow(
+            Icons.Outlined.Insights,
+            "Ringkasan & tagihan",
+            value = if (smart) "Rekap mingguan, tagihan, streak" else null,
+            checked = smart,
+            onClick = {
+                if (!smart) ensureNotifPermission()
+                setFlag(Flags.SMART_NOTIFS, !smart)
+            },
+        )
         SettingRow(
             Icons.Outlined.TrackChanges,
             "Peringatan anggaran",
@@ -159,6 +186,56 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             onClick = {
                 if (!alerts) ensureNotifPermission()
                 setFlag(Flags.BUDGET_ALERTS, !alerts)
+            },
+        )
+        // Keandalan: tiga hal yang paling sering membuat notifikasi & deteksi pembayaran "kadang muncul kadang tidak".
+        SettingRow(
+            Icons.Outlined.NotificationsActive,
+            "Izin notifikasi",
+            value = if (canNotify) "Diizinkan" else "Belum diizinkan · ketuk",
+            onClick = {
+                if (Build.VERSION.SDK_INT >= 33 && !canNotify) {
+                    ensureNotifPermission()
+                } else {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            },
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SettingRow(
+                Icons.Outlined.Alarm,
+                "Alarm tepat waktu",
+                value = if (exactAlarms) "Aktif" else "Mati · pengingat bisa meleset · ketuk",
+                onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${context.packageName}"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                },
+            )
+        }
+        SettingRow(
+            Icons.Outlined.BatteryChargingFull,
+            "Bebas optimasi baterai",
+            value = if (batteryFree) "Aktif" else "Mati · deteksi bank bisa terhenti · ketuk",
+            onClick = {
+                val intent = if (batteryFree) {
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                } else {
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:${context.packageName}"))
+                }
+                runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            },
+        )
+        SettingRow(
+            Icons.Outlined.NotificationsActive,
+            "Kirim notifikasi uji",
+            onClick = {
+                val sent = Notifications.test(context)
+                if (!sent) undo.run("Notifikasi belum diizinkan. Ketuk \"Izin notifikasi\" dulu.") {}
             },
         )
         fun pinWidget(receiver: Class<*>) {
@@ -206,7 +283,26 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
                 scope.launch { settings.setFlag(Flags.BIOMETRIC, !bio) }
             })
         }
-        SettingRow(Icons.Outlined.CloudUpload, "Backup dan restore", value = "File JSON", onClick = { backupDialog = true })
+        val autoOn = !autoFolder.isNullOrBlank()
+        SettingRow(
+            Icons.Outlined.Backup,
+            "Backup otomatis harian",
+            value = when {
+                !autoOn -> "Pilih folder (di HP atau Google Drive)"
+                !autoError.isNullOrBlank() -> autoError
+                else -> autoLast?.toLongOrNull()?.let { "Terakhir ${backupAge(it)}" } ?: "Menunggu backup pertama"
+            },
+            checked = autoOn,
+            onClick = {
+                if (autoOn) scope.launch { AutoBackup.setFolder(context, null) } else folderPicker.launch(null)
+            },
+        )
+        if (autoOn) {
+            SettingRow(Icons.Outlined.CloudUpload, "Backup sekarang", onClick = {
+                undo.run("Backup selesai") { withContext(Dispatchers.IO) { AutoBackup.runNow(context) } }
+            })
+        }
+        SettingRow(Icons.Outlined.CloudUpload, "Backup manual dan restore", value = "File JSON", onClick = { backupDialog = true })
         SettingRow(Icons.Outlined.FileDownload, "Ekspor PDF / Excel", value = "Lewat Insight", onClick = onOpenInsight)
     }
 
@@ -227,7 +323,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
     }
 
     if (timeDialog) {
-        val options = listOf("19:00", "20:00", "21:00", "22:00")
+        val options = listOf("19:00", "19:30", "20:00", "21:00", "22:00")
         AlertDialog(
             onDismissRequest = { timeDialog = false },
             title = { Text("Jam pengingat") },
@@ -244,11 +340,11 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
                             },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = (reminderTime ?: "20:00") == t, onClick = null)
+                            RadioButton(selected = shownTime == t, onClick = null)
                             Text(t)
                         }
                     }
-                    Text("Pengingat hanya muncul bila hari itu belum ada catatan.", style = MaterialTheme.typography.bodySmall,
+                    Text("Muncul hanya bila hari itu belum ada pemasukan/pengeluaran, atau ada draf menunggu di Inbox.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
@@ -280,5 +376,16 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
                 }) { Text("Restore") }
             },
         )
+    }
+}
+
+/** "baru saja", "3 jam lalu", "2 hari lalu". */
+internal fun backupAge(millis: Long): String {
+    val minutes = (System.currentTimeMillis() - millis) / 60_000
+    return when {
+        minutes < 1 -> "baru saja"
+        minutes < 60 -> "$minutes menit lalu"
+        minutes < 24 * 60 -> "${minutes / 60} jam lalu"
+        else -> "${minutes / (24 * 60)} hari lalu"
     }
 }

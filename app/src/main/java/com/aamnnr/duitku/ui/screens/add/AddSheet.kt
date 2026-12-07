@@ -1,5 +1,16 @@
 package com.aamnnr.duitku.ui.screens.add
 
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,7 +53,16 @@ import com.aamnnr.duitku.ui.theme.TransferBlue
 /** Lembar yang muncul saat tombol + diketuk: semua cara mencatat di satu tempat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddSheet(onDismiss: () -> Unit, onPick: (FormMode) -> Unit, onScan: () -> Unit, onAssistant: () -> Unit, onVoice: () -> Unit) {
+fun AddSheet(
+    onDismiss: () -> Unit,
+    onPick: (FormMode) -> Unit,
+    onScan: () -> Unit,
+    onAssistant: () -> Unit,
+    onVoice: () -> Unit,
+    /** Kalimat bebas, mis. "bakso 25rb gopay": dibaca di HP (tanpa internet) lalu membuka form terisi. */
+    onQuickText: (String) -> Unit,
+) {
+    var quick by remember { mutableStateOf("") }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -50,6 +70,23 @@ fun AddSheet(onDismiss: () -> Unit, onPick: (FormMode) -> Unit, onScan: () -> Un
     ) {
         Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 12.dp)) {
             Text("Catat transaksi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            // Pengganti bot Telegram: ketik satu kalimat, nominal & kategori terbaca tanpa internet.
+            OutlinedTextField(
+                value = quick,
+                onValueChange = { quick = it.take(120) },
+                placeholder = { Text("Ketik cepat: bakso 25rb gopay") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (quick.isNotBlank()) onQuickText(quick.trim()) }),
+                trailingIcon = {
+                    IconButton(onClick = { onQuickText(quick.trim()) }, enabled = quick.isNotBlank()) {
+                        Icon(Icons.AutoMirrored.Filled.Send, "Catat")
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModeTile("Pengeluaran", Icons.AutoMirrored.Filled.CallMade, ExpenseRed, Modifier.weight(1f)) {

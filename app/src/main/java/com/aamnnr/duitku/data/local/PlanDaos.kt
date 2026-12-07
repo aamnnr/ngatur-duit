@@ -45,6 +45,15 @@ interface PlanDao {
     @Query("UPDATE saving_goals SET is_deleted = 1, updated_at = :now WHERE id = :id")
     suspend fun deleteGoal(id: String, now: Long = System.currentTimeMillis())
 
+    /** Setoran bersih (setor − tarik) ke semua target tabungan dalam rentang waktu. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(CASE WHEN type = 'DEPOSIT' THEN amount ELSE -amount END), 0)
+        FROM saving_logs WHERE profile_id = :profileId AND is_deleted = 0 AND log_date BETWEEN :from AND :to
+        """
+    )
+    fun observeNetDeposits(profileId: String, from: Long, to: Long): Flow<Long>
+
     @Query("SELECT * FROM saving_logs WHERE goal_id = :goalId AND is_deleted = 0 ORDER BY log_date DESC")
     fun observeLogs(goalId: String): Flow<List<SavingLogEntity>>
 

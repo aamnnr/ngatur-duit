@@ -46,12 +46,22 @@ object NotificationParser {
         """(?i)(?:rp\.?|idr)\s?([0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]+)(?:[.,]([0-9]{2}))?(?![0-9])""",
     )
 
+    /** Selalu ditolak: kode rahasia dan transaksi yang tidak terjadi. */
     private val rejectWords = listOf(
         "otp", "kode verifikasi", "kode rahasia", "jangan berikan", "verification code",
-        "gagal", "dibatalkan", "ditolak", "tidak berhasil", "pending", "menunggu pembayaran",
-        "akan jatuh tempo", "jatuh tempo", "segera bayar", "tagihan anda sebesar",
+        "gagal", "dibatalkan", "ditolak", "tidak berhasil", "menunggu pembayaran",
+        "akan jatuh tempo", "segera bayar", "tagihan anda sebesar",
+    )
+
+    /** Kata promosi: ditolak hanya bila tidak ada tanda transaksi yang benar-benar terjadi. */
+    private val promoWords = listOf(
         "promo", "diskon", "voucher", "cashback hingga", "dapatkan", "hemat hingga", "gratis",
-        "limit", "pinjaman", "cicilan 0",
+        "limit", "pinjaman", "cicilan 0", "pending", "jatuh tempo",
+    )
+
+    /** Tanda transaksi sudah terjadi (mengalahkan kata promosi di notifikasi yang sama). */
+    private val doneWords = listOf(
+        "berhasil", "sukses", "telah", "sudah", "dana masuk", "uang masuk", "diterima", "terkirim", "menerima", "dibayar",
     )
 
     private val incomeWords = listOf(
@@ -79,6 +89,7 @@ object NotificationParser {
         val lower = full.lowercase()
 
         if (rejectWords.any { it in lower }) return null
+        if (promoWords.any { it in lower } && doneWords.none { it in lower }) return null
         if (transactionWords.none { it in lower }) return null
         val amount = parseAmount(full) ?: return null
         if (amount <= 0 || amount > 10_000_000_000) return null
@@ -98,8 +109,8 @@ object NotificationParser {
     }
 
     /** Skor = jumlah kata kunci yang cocok; frasa panjang (lebih spesifik) diberi bobot lebih. */
-    private fun score(lower: String, words: List<String>) =
-        words.sumOf { w -> if (w in lower) (if (w.length > 4) 2 else 1) else 0 }
+    private fun score(lower: String, words: List<String>): Int =
+        words.fold(0) { acc, w -> acc + if (w in lower) (if (w.length > 4) 2 else 1) else 0 }
 
     /** Nominal pertama yang diawali Rp/IDR. "Rp1.500.000,00" → 1500000, "IDR 50,000.00" → 50000. */
     fun parseAmount(text: String): Long? {

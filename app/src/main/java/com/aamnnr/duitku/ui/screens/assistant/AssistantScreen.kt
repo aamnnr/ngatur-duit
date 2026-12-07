@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,7 +55,7 @@ import androidx.lifecycle.viewModelScope
 import com.aamnnr.duitku.AppContainer
 import com.aamnnr.duitku.data.remote.AssistantRequest
 import com.aamnnr.duitku.data.remote.ChatTurn
-import com.aamnnr.duitku.data.remote.CloudException
+import com.aamnnr.duitku.data.remote.AiException
 import com.aamnnr.duitku.data.remote.DraftPayload
 import com.aamnnr.duitku.ui.appViewModel
 import com.aamnnr.duitku.ui.components.EmptyState
@@ -89,7 +90,8 @@ class AssistantViewModel(private val c: AppContainer) : ViewModel() {
         private set
 
     val consent = c.settings.aiConsent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val signedIn get() = c.cloud.isConfigured && c.cloud.currentAccount() != null
+    /** AI siap bila alamat & token Worker diisi di local.properties. */
+    val aiReady get() = c.ai.isConfigured
     val categories = c.profiles.activeProfileId.flatMapLatest { c.categories.observeAll(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -104,11 +106,11 @@ class AssistantViewModel(private val c: AppContainer) : ViewModel() {
         sending = true
         viewModelScope.launch {
             try {
-                val res = c.cloud.askAssistant(
+                val res = c.ai.askAssistant(
                     AssistantRequest(message, buildLedgerContext(c), buildSummary(c), history),
                 )
                 messages += ChatMessage(fromUser = false, text = res.answer, drafts = res.transactions)
-            } catch (e: CloudException) {
+            } catch (e: AiException) {
                 messages += ChatMessage(fromUser = false, text = e.message.orEmpty(), isError = true)
             } catch (e: Exception) {
                 messages += ChatMessage(fromUser = false, text = "Maaf, terjadi kesalahan. Coba lagi.", isError = true)
@@ -133,7 +135,7 @@ private val suggestions = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AssistantScreen(onBack: () -> Unit, onOpenAccount: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
+fun AssistantScreen(onBack: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
     val vm = appViewModel { AssistantViewModel(it) }
     val consent by vm.consent.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
@@ -146,16 +148,16 @@ fun AssistantScreen(onBack: () -> Unit, onOpenAccount: () -> Unit, onEditDraft: 
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Asisten Duitku") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
         bottomBar = {
-            if (vm.signedIn) {
+            if (vm.aiReady) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -182,10 +184,9 @@ fun AssistantScreen(onBack: () -> Unit, onOpenAccount: () -> Unit, onEditDraft: 
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (!vm.signedIn) {
+            if (!vm.aiReady) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    EmptyState("Masuk dulu untuk memakai asisten", "Asisten berjalan di server Duitku, jadi perlu akun.")
-                    Button(onClick = onOpenAccount) { Text("Masuk ke akun") }
+                    EmptyState("Asisten AI belum diatur", "Isi AI_BASE_URL dan AI_APP_TOKEN di local.properties lalu build ulang. Panduannya ada di worker/README.md.")
                 }
                 return@Box
             }
@@ -225,7 +226,7 @@ fun AssistantScreen(onBack: () -> Unit, onOpenAccount: () -> Unit, onEditDraft: 
         }
     }
 
-    if (vm.signedIn && consent == false) {
+    if (vm.aiReady && consent == false) {
         AiConsentDialog(onAgree = { vm.giveConsent() }, onCancel = onBack)
     }
 }

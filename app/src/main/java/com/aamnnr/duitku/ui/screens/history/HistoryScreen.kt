@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.screens.history
 
+import com.aamnnr.duitku.domain.mergeTransfers
+import com.aamnnr.duitku.ui.components.SkeletonTransactionRow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -70,7 +73,7 @@ import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 import java.time.YearMonth
 
-enum class TypeFilter(val label: String) { ALL("Semua"), EXPENSE("Pengeluaran"), INCOME("Pemasukan"), TRANSFER("Transfer") }
+enum class TypeFilter(val label: String) { ALL("Semua"), EXPENSE("Pengeluaran"), INCOME("Pemasukan"), TRANSFER("Transfer"), ADJUSTMENT("Koreksi saldo") }
 
 data class HistoryFilter(
     val month: YearMonth = YearMonth.now(),
@@ -89,6 +92,7 @@ data class HistoryState(
     val days: List<DayGroup> = emptyList(),
     val totalIncome: Long = 0,
     val totalExpense: Long = 0,
+    val loading: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -118,7 +122,7 @@ class HistoryViewModel(c: AppContainer, initial: HistoryFilter) : ViewModel() {
                 )
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryState(filter = initial))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryState(filter = initial, loading = true))
 
     private fun TransactionItem.matches(f: HistoryFilter): Boolean {
         if (f.walletId != null && walletId != f.walletId) return false
@@ -126,8 +130,9 @@ class HistoryViewModel(c: AppContainer, initial: HistoryFilter) : ViewModel() {
         val typeOk = when (f.type) {
             TypeFilter.ALL -> true
             TypeFilter.TRANSFER -> isTransfer
-            TypeFilter.EXPENSE -> !isTransfer && type == TransactionType.EXPENSE
-            TypeFilter.INCOME -> !isTransfer && type == TransactionType.INCOME
+            TypeFilter.EXPENSE -> isCashflow && type == TransactionType.EXPENSE
+            TypeFilter.INCOME -> isCashflow && type == TransactionType.INCOME
+            TypeFilter.ADJUSTMENT -> isAdjustment
         }
         if (!typeOk) return false
         val q = f.query.trim()
@@ -166,12 +171,12 @@ fun HistoryScreen(
     StatusBarIcons(lightIcons = false)
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Riwayat transaksi") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
     ) { padding ->
@@ -240,7 +245,9 @@ fun HistoryScreen(
                     Text("Keluar ${formatRupiah(s.totalExpense)}", color = ExpenseRed, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            if (s.days.isEmpty()) {
+            if (s.loading) {
+                items(5) { SkeletonTransactionRow() }
+            } else if (s.days.isEmpty()) {
                 item { EmptyState("Tidak ada transaksi", "Coba pilih bulan lain atau ubah filter.") }
             } else {
                 item {
@@ -259,9 +266,13 @@ fun HistoryScreen(
                         }
                     }
                 }
-                items(day.items, key = { it.id }) { tx ->
+                // Semua dompet: transfer digabung jadi satu baris. Satu dompet: tampil dari sudut pandang dompet itu.
+                val rows = if (s.filter.walletId == null) mergeTransfers(day.items) else day.items.map { it to null }
+                items(rows, key = { it.first.id }) { (tx, peer) ->
                     SwipeTransactionRow(
                         tx,
+                        peer = peer,
+                        merged = s.filter.walletId == null,
                         onClick = { onOpenTransaction(tx) },
                         onDelete = {
                             undo.perform(

@@ -26,9 +26,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        buildConfigField("String", "SUPABASE_URL", "\"${localProp("SUPABASE_URL")}\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${localProp("SUPABASE_ANON_KEY")}\"")
-        buildConfigField("String", "TELEGRAM_BOT_USERNAME", "\"${localProp("TELEGRAM_BOT_USERNAME")}\"")
+        // Worker AI (worker/): alamat & token aplikasi. Kunci Gemini TIDAK pernah ada di APK.
+        buildConfigField("String", "AI_BASE_URL", "\"${localProp("AI_BASE_URL")}\"")
+        buildConfigField("String", "AI_APP_TOKEN", "\"${localProp("AI_APP_TOKEN")}\"")
     }
 
     buildTypes {
@@ -71,15 +71,13 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
-    implementation(platform(libs.supabase.bom))
-    implementation(libs.supabase.auth)
-    implementation(libs.supabase.postgrest)
-    implementation(libs.supabase.functions)
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.work)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.glance)
+    implementation(libs.haze)
     implementation(libs.androidx.glance.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

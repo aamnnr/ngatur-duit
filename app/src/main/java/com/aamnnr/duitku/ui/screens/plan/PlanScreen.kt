@@ -1,5 +1,24 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.domain.AllocationPlan
+import com.aamnnr.duitku.domain.Bucket
+import com.aamnnr.duitku.domain.BucketMap
+import com.aamnnr.duitku.domain.PayCycle
+import com.aamnnr.duitku.domain.computeAllocation
+import com.aamnnr.duitku.domain.savingsTransfers
+import com.aamnnr.duitku.ui.startMillis
+import com.aamnnr.duitku.ui.endMillis
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import com.aamnnr.duitku.ui.bottomBarSpace
+import com.aamnnr.duitku.ui.components.ListSkeleton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,13 +99,14 @@ import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.IconPicker
 import com.aamnnr.duitku.ui.components.KopiCard
 import com.aamnnr.duitku.ui.components.MonthlyProgressCard
-import com.aamnnr.duitku.ui.components.NeuCircleButton
+import com.aamnnr.duitku.ui.components.GlassCircleButton
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
 import com.aamnnr.duitku.ui.components.signedAmount
 import com.aamnnr.duitku.ui.components.toColor
 import com.aamnnr.duitku.ui.formatCompact
+import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.screens.home.LimitDialog
 import com.aamnnr.duitku.ui.theme.ExpenseRed
 import com.aamnnr.duitku.ui.theme.IncomeGreen
@@ -105,8 +125,6 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-private enum class PlanTab(val label: String) { BUDGET("Anggaran"), SAVINGS("Tabungan"), BILLS("Tagihan") }
-
 data class PlanState(
     val budgets: List<BudgetProgress> = emptyList(),
     val expenseCategories: List<CategoryEntity> = emptyList(),
@@ -114,33 +132,76 @@ data class PlanState(
     val monthlyLimit: Long = 0,
     val goals: List<GoalWithSaved> = emptyList(),
     val bills: List<RecurringBill> = emptyList(),
+    val allocation: AllocationState = AllocationState(),
+    val loading: Boolean = false,
+)
+
+private data class AllocInputs(
+    val plan: AllocationPlan?,
+    val map: Map<String, Bucket>,
+    val savingWallets: Set<String>,
+    val deposits: Long,
+    val wallets: List<com.aamnnr.duitku.domain.WalletWithBalance>,
+    val salaryWallet: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlanViewModel(private val c: AppContainer) : ViewModel() {
-    val state = c.profiles.activeProfileId.flatMapLatest { pid ->
+    val state = combine(c.profiles.activeProfileId, c.settings.payCycle, ::Pair).flatMapLatest { (pid, cycle) ->
         val today = LocalDate.now()
-        val from = today.minusMonths(4).withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val range = cycle.periodOf(today)
+        val start = minOf(today.minusMonths(4).withDayOfMonth(1), range.start)
+        val from = start.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val to = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
         val base = combine(
             c.plans.observeBudgets(pid),
             c.categories.observeAll(pid),
             c.transactions.observeItems(pid, from, to),
         ) { budgets, cats, items -> Triple(budgets, cats, items) }
-        combine(base, c.settings.monthlyLimit(pid), c.plans.observeGoals(pid)) { (budgets, cats, items), limit, goals ->
-            val monthStart = today.withDayOfMonth(1)
+        val alloc = combine(
+            combine(
+                c.settings.allocationPlan(pid),
+                c.settings.bucketMap(pid),
+                c.settings.savingsWallets(pid),
+                c.plans.observeNetDeposits(pid, range.start.startMillis(), range.endInclusive.endMillis()),
+                c.wallets.observeWithBalance(pid),
+            ) { plan, map, savingWallets, deposits, wallets -> AllocInputs(plan, map, savingWallets, deposits, wallets) },
+            c.settings.salaryWallet(pid),
+        ) { a, salaryWallet -> a.copy(salaryWallet = salaryWallet) }
+        combine(base, c.settings.monthlyLimit(pid), c.plans.observeGoals(pid), alloc) { (budgets, cats, items), limit, goals, a ->
+            val expenseCats = cats.filter { it.type == TransactionType.EXPENSE }
+            val mapping = BucketMap.effective(expenseCats.map { it.id to it.name }, a.map)
             PlanState(
-                budgets = budgets.map { budgetProgress(it, items, today) },
-                expenseCategories = cats.filter { it.type == TransactionType.EXPENSE },
-                monthSpent = computeStats(items.filter { it.date.toLocalDate() >= monthStart }, monthStart, today).expense,
+                budgets = budgets.map { budgetProgress(it, items, today, cycle) },
+                expenseCategories = expenseCats,
+                monthSpent = computeStats(items.filter { it.date.toLocalDate() in range }, range.start, range.endInclusive).expense,
                 monthlyLimit = limit,
                 goals = goals,
                 bills = detectRecurring(items, today),
+                allocation = AllocationState(
+                    cycle = cycle,
+                    plan = a.plan,
+                    result = a.plan?.let {
+                        computeAllocation(items, range, it, mapping, a.deposits, savingsTransfers(items, range, a.savingWallets))
+                    },
+                    mapping = mapping,
+                    savingsWallets = a.savingWallets,
+                    wallets = a.wallets,
+                    salaryWallet = a.salaryWallet,
+                ),
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState(loading = true))
 
     private suspend fun pid() = c.profiles.activeProfileId.first()
+
+    fun saveAllocation(plan: AllocationPlan?, cycle: PayCycle?, savingWallets: Set<String>?, salaryWallet: String?) = viewModelScope.launch {
+        val p = pid()
+        c.settings.setAllocationPlan(p, plan)
+        cycle?.let { c.settings.setPayCycle(it) }
+        savingWallets?.let { c.settings.setSavingsWallets(p, it) }
+        if (plan != null) c.settings.setSalaryWallet(p, salaryWallet)
+    }
 
     fun saveBudget(id: String?, name: String, cats: List<String>, amount: Long, period: String) =
         viewModelScope.launch { c.plans.saveBudget(pid(), id, name, cats, amount, period) }
@@ -161,91 +222,125 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
 
 private val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", LocaleID)
 
+/**
+ * Rencana dalam satu halaman. Dengan alokasi aktif: kartu gaji lalu tiga kelompok
+ * (Kebutuhan berisi tagihan & batas kategori, Keinginan berisi batas kategori, Tabungan berisi dana darurat & target).
+ * Tanpa alokasi: batas bulanan, batas per kategori, target tabungan, tagihan mendatang.
+ */
 @Composable
-fun PlanScreen(onRecordBill: (RecurringBill) -> Unit, onOpenCalculator: () -> Unit) {
+fun PlanScreen(
+    onRecordBill: (RecurringBill) -> Unit,
+    onOpenCalculator: () -> Unit,
+    onRecordSalary: () -> Unit = {},
+    onOpenCategories: () -> Unit = {},
+) {
     val vm = appViewModel { PlanViewModel(it) }
     val s by vm.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(PlanTab.BUDGET) }
     var budgetDialog by remember { mutableStateOf<BudgetEntity?>(null) }
     var newBudget by remember { mutableStateOf(false) }
     var limitDialog by remember { mutableStateOf(false) }
     var goalDialog by remember { mutableStateOf<GoalWithSaved?>(null) }
     var newGoal by remember { mutableStateOf(false) }
     var openGoal by remember { mutableStateOf<String?>(null) }
+    var allocDialog by remember { mutableStateOf(false) }
     StatusBarIcons(lightIcons = false)
 
+    Crossfade(targetState = s.loading, animationSpec = tween(320), label = "plan") { loading ->
+    if (loading) {
+        ListSkeleton(listOf(130, 160, 140, 90))
+        return@Crossfade
+    }
+    val a = s.allocation
+    val plan = a.plan
+    val result = a.result
     LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomBarSpace()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text("Rencana", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                if (tab != PlanTab.BILLS) {
-                    NeuCircleButton(Icons.Outlined.Add, if (tab == PlanTab.BUDGET) "Anggaran baru" else "Target baru", {
-                        if (tab == PlanTab.BUDGET) newBudget = true else newGoal = true
-                    })
+                if (!a.cycle.isCalendar) {
+                    Text("Periode ${a.cycle.label(a.cycle.monthOf(LocalDate.now()))}", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        item { Tabs(tab) { tab = it } }
-        when (tab) {
-            PlanTab.BUDGET -> {
-                item {
-                    MonthlyProgressCard("Batas bulanan", s.monthSpent, s.monthlyLimit, onSetLimit = { limitDialog = true })
-                }
-                if (s.monthlyLimit > 0) {
-                    item {
-                        val today = LocalDate.now()
-                        val daysLeft = today.lengthOfMonth() - today.dayOfMonth + 1
-                        val safe = ((s.monthlyLimit - s.monthSpent) / daysLeft).coerceAtLeast(0)
-                        Text(
-                            "Aman dibelanjakan ${money(safe)} per hari selama $daysLeft hari lagi.",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
-                    }
-                }
-                if (s.budgets.isEmpty()) {
-                    item {
-                        EmptyState("Belum ada anggaran kategori", "Tekan + untuk membuat batas belanja, misalnya makan Rp 1,9 jt per bulan.")
-                    }
-                }
-                items(s.budgets, key = { it.budget.id }) { b ->
-                    BudgetCard(b, s.expenseCategories) { budgetDialog = b.budget }
-                }
+        if (plan == null || result == null) {
+            item { AllocationSetupCard { allocDialog = true } }
+            item { MonthlyProgressCard("Batas bulanan", s.monthSpent, s.monthlyLimit, onSetLimit = { limitDialog = true }) }
+            item { PlanSection("Batas per kategori", "Tambah") { newBudget = true } }
+            if (s.budgets.isEmpty()) {
+                item { PlanHint("Contoh: makan Rp 1,9 jt per bulan. Duitku memberi peringatan di 90%.") }
             }
-            PlanTab.SAVINGS -> {
-                item {
-                    KopiCard(Modifier.fillMaxWidth()) {
-                        Text("Total tabungan terkumpul", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(money(s.goals.sumOf { it.saved }), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    }
-                }
-                if (s.goals.isEmpty()) {
-                    item { EmptyState("Belum ada target tabungan", "Tekan + untuk membuat target, misalnya dana darurat atau liburan.") }
-                }
-                items(s.goals, key = { it.goal.id }) { g -> GoalCard(g) { openGoal = g.goal.id } }
-            }
-            PlanTab.BILLS -> {
-                item {
-                    Text(
-                        "Duitku mengenali pengeluaran yang muncul di tanggal yang mirip setiap bulan (minimal 2 bulan).",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (s.bills.isEmpty()) {
-                    item { EmptyState("Belum ada tagihan rutin terdeteksi", "Catat tagihan seperti listrik atau internet dengan catatan yang sama setiap bulan.") }
-                }
+            items(s.budgets, key = { it.budget.id }) { b -> BudgetCard(b, s.expenseCategories) { budgetDialog = b.budget } }
+            item { PlanSection("Target tabungan", "Tambah") { newGoal = true } }
+            if (s.goals.isEmpty()) item { PlanHint("Misalnya dana darurat atau liburan.") }
+            items(s.goals, key = { it.goal.id }) { g -> GoalCard(g) { openGoal = g.goal.id } }
+            if (s.bills.isNotEmpty()) {
+                item { PlanSection("Tagihan mendatang") }
                 items(s.bills, key = { it.name + it.categoryId }) { bill -> BillCard(bill) { onRecordBill(bill) } }
+            }
+        } else {
+            val today = LocalDate.now()
+            val range = a.cycle.periodOf(today)
+            val daysLeft = (range.endInclusive.toEpochDay() - today.toEpochDay() + 1).coerceAtLeast(1)
+            // Batas kategori ikut kelompok kategori pertamanya; batas tanpa kategori ditaruh di Kebutuhan.
+            val budgetsByGroup = s.budgets.groupBy { b -> b.budget.categoryIdList.firstOrNull()?.let { a.mapping[it] } ?: Bucket.NEEDS }
+            val needsBudgets = budgetsByGroup[Bucket.NEEDS].orEmpty()
+            val wantsBudgets = budgetsByGroup[Bucket.WANTS].orEmpty() + budgetsByGroup[Bucket.SAVINGS].orEmpty()
+            item { SalaryCard(a, onEdit = { allocDialog = true }, onRecordSalary = onRecordSalary) }
+            item {
+                GroupCard(
+                    result.buckets[0], result.breakdown[Bucket.NEEDS].orEmpty(), result.salaryRecorded, daysLeft,
+                    summary = listOfNotNull("Rincian", s.bills.size.takeIf { it > 0 }?.let { "$it tagihan" },
+                        needsBudgets.size.takeIf { it > 0 }?.let { "$it batas" }).joinToString(" · "),
+                ) {
+                    if (s.bills.isNotEmpty()) {
+                        Text("Tagihan mendatang", style = MaterialTheme.typography.labelLarge)
+                        s.bills.forEach { bill -> BillCard(bill) { onRecordBill(bill) } }
+                    }
+                    GroupBudgets(needsBudgets, s.expenseCategories, onOpen = { budgetDialog = it }, onAdd = { newBudget = true })
+                }
+            }
+            item {
+                GroupCard(
+                    result.buckets[1], result.breakdown[Bucket.WANTS].orEmpty(), result.salaryRecorded, daysLeft,
+                    summary = listOfNotNull("Rincian", wantsBudgets.size.takeIf { it > 0 }?.let { "$it batas" }).joinToString(" · "),
+                ) {
+                    if (result.unmapped > 0) {
+                        Text("${formatRupiah(result.unmapped)} tanpa kategori ikut dihitung di sini.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    GroupBudgets(wantsBudgets, s.expenseCategories, onOpen = { budgetDialog = it }, onAdd = { newBudget = true })
+                }
+            }
+            item {
+                GroupCard(
+                    result.buckets[2], result.breakdown[Bucket.SAVINGS].orEmpty(), result.salaryRecorded, daysLeft,
+                    summary = "Dana darurat & ${s.goals.size} target",
+                ) {
+                    EmergencyLine(plan, result.salary, s.goals.firstOrNull { it.goal.id == plan.emergencyGoalId }) { allocDialog = true }
+                    s.goals.filter { it.goal.id != plan.emergencyGoalId }.forEach { g -> GoalCard(g) { openGoal = g.goal.id } }
+                    TextButton(onClick = { newGoal = true }) { Text("+ Target tabungan") }
+                }
+            }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenCategories).padding(vertical = 6.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Kelompok tiap kategori diatur di layar Kategori", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text("Kategori ›", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
         item {
             KopiCard(Modifier.fillMaxWidth().clickable(onClick = onOpenCalculator)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Outlined.Calculate, MaterialTheme.colorScheme.secondary, 44.dp)
+                    IconBadge(Icons.Outlined.Calculate, MaterialTheme.colorScheme.onSurface, 44.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Kalkulator realita", style = MaterialTheme.typography.titleSmall)
@@ -256,7 +351,19 @@ fun PlanScreen(onRecordBill: (RecurringBill) -> Unit, onOpenCalculator: () -> Un
             }
         }
     }
+    }
 
+    if (allocDialog) {
+        AllocationDialog(
+            state = s.allocation,
+            goals = s.goals,
+            onDismiss = { allocDialog = false },
+            onDisable = s.allocation.plan?.let { { vm.saveAllocation(null, null, null, null); allocDialog = false } },
+        ) { plan, cycle, wallets, salaryWallet ->
+            vm.saveAllocation(plan, cycle, wallets, salaryWallet)
+            allocDialog = false
+        }
+    }
     if (limitDialog) {
         LimitDialog(s.monthlyLimit, onDismiss = { limitDialog = false }) { vm.setLimit(it); limitDialog = false }
     }
@@ -291,27 +398,32 @@ fun PlanScreen(onRecordBill: (RecurringBill) -> Unit, onOpenCalculator: () -> Un
 }
 
 @Composable
-private fun Tabs(selected: PlanTab, onSelect: (PlanTab) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp),
-    ) {
-        PlanTab.entries.forEach { t ->
-            val sel = t == selected
-            Text(
-                t.label,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (sel) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent)
-                    .clickable { onSelect(t) }
-                    .padding(vertical = 9.dp),
-            )
-        }
+private fun PlanSection(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        action?.let { TextButton(onClick = onAction) { Text("+ $it") } }
     }
+}
+
+@Composable
+private fun PlanHint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp))
+}
+
+/** Batas per kategori di dalam kartu kelompok. */
+@Composable
+private fun GroupBudgets(
+    budgets: List<BudgetProgress>,
+    categories: List<CategoryEntity>,
+    onOpen: (BudgetEntity) -> Unit,
+    onAdd: () -> Unit,
+) {
+    if (budgets.isNotEmpty()) {
+        Text("Batas per kategori", style = MaterialTheme.typography.labelLarge)
+        budgets.forEach { b -> BudgetCard(b, categories) { onOpen(b.budget) } }
+    }
+    TextButton(onClick = onAdd) { Text("+ Batas kategori") }
 }
 
 @Composable

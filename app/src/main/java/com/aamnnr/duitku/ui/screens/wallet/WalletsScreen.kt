@@ -1,5 +1,22 @@
 package com.aamnnr.duitku.ui.screens.wallet
 
+import com.aamnnr.duitku.domain.transferPeers
+import com.aamnnr.duitku.domain.AdminFee
+import com.aamnnr.duitku.data.repository.AdminFees
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.runtime.mutableIntStateOf
+import com.aamnnr.duitku.domain.isCashflow
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.foundation.layout.width
+import com.aamnnr.duitku.ui.bottomBarSpace
+import com.aamnnr.duitku.ui.components.LocalHideBalance
+import com.aamnnr.duitku.ui.components.WalletsSkeleton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -65,13 +82,13 @@ import com.aamnnr.duitku.ui.components.ColorPicker
 import com.aamnnr.duitku.ui.components.ConfirmDialog
 import com.aamnnr.duitku.ui.components.EmptyState
 import com.aamnnr.duitku.ui.components.IconPicker
-import com.aamnnr.duitku.ui.components.NeuCircleButton
+import com.aamnnr.duitku.ui.components.GlassCircleButton
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.SwipeTransactionRow
 import com.aamnnr.duitku.ui.components.WalletHeroCard
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
-import com.aamnnr.duitku.ui.components.neuSurface
+import com.aamnnr.duitku.ui.components.glassSurface
 import com.aamnnr.duitku.ui.components.signedAmount
 import com.aamnnr.duitku.ui.dayHeader
 import com.aamnnr.duitku.ui.formatRupiah
@@ -93,32 +110,41 @@ data class WalletsState(
     val wallets: List<WalletWithBalance> = emptyList(),
     val ownerName: String = "",
     val monthItems: List<TransactionItem> = emptyList(),
+    val adminFees: Map<String, AdminFee> = emptyMap(),
+    val loading: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WalletsViewModel(private val c: AppContainer) : ViewModel() {
+    private val appContext = c.appContext
+
     val selection = c.walletSelection
 
     val state = c.profiles.activeProfileId.flatMapLatest { pid ->
         val (from, to) = YearMonth.now().millisRange()
         val name = combine(c.profiles.activeProfile, c.settings.displayName) { p, n -> n.ifBlank { p?.name.orEmpty() } }
-        combine(c.wallets.observeWithBalance(pid), name, c.transactions.observeItems(pid, from, to)) { w, n, items ->
-            WalletsState(w, n, items)
+        combine(c.wallets.observeWithBalance(pid), name, c.transactions.observeItems(pid, from, to), c.settings.adminFees(pid)) { w, n, items, fees ->
+            WalletsState(w, n, items, fees)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WalletsState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WalletsState(loading = true))
 
     fun select(id: String) {
         selection.value = id
     }
 
-    fun save(id: String?, form: WalletForm) = viewModelScope.launch {
-        c.wallets.save(
-            c.profiles.activeProfileId.first(), id, form.name, form.icon, form.color, form.initialBalance,
-            form.accountSuffix, form.institution,
-        )
+    fun save(id: String?, form: WalletForm, previousFee: AdminFee?) = viewModelScope.launch {
+        val pid = c.profiles.activeProfileId.first()
+        c.wallets.save(pid, id, form.name, form.icon, form.color, form.initialBalance, form.accountSuffix, form.institution)
+        val walletId = id ?: c.wallets.observeWithBalance(pid).first().lastOrNull { it.name == form.name }?.id ?: return@launch
+        val fee = form.adminFee?.let { f ->
+            // Nominal/tanggal sama → pertahankan tanggal mulai lama; berubah → berlaku mulai hari ini.
+            if (previousFee != null && previousFee.amount == f.amount && previousFee.day == f.day) previousFee else f
+        }
+        c.settings.setAdminFee(pid, walletId, fee)
+        AdminFees.applyDue(c, appContext)
     }
 
-    fun adjust(id: String, actual: Long) = viewModelScope.launch { c.wallets.adjustBalance(id, actual) }
+    suspend fun adjust(id: String, actual: Long, note: String?): String? = c.wallets.adjustBalance(id, actual, note)
 
     suspend fun transactionCount(id: String) = c.wallets.transactionCount(id)
 
@@ -142,6 +168,8 @@ data class WalletForm(
     val initialBalance: Long,
     val accountSuffix: String?,
     val institution: String?,
+    /** Potongan admin bulanan otomatis; null = tidak ada. */
+    val adminFee: AdminFee? = null,
 )
 
 @Composable
@@ -170,21 +198,40 @@ fun WalletsScreen(
     }
     val current = s.wallets.getOrNull(pager.currentPage)
     val items = s.monthItems.filter { it.walletId == current?.id }
-    val moneyIn = items.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
-    val moneyOut = items.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+    // Transfer tetap tercatat di dompet asal & tujuan, dengan nama dompet lawannya ("ke OctoSav" / "dari GoPay").
+    val peers = remember(s.monthItems) { transferPeers(s.monthItems) }
+    val flow = items.filter { it.isCashflow }
+    val moneyIn = flow.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
+    val moneyOut = flow.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+    // Koreksi saldo bulan ini, ditampilkan terpisah (bukan pemasukan/pengeluaran).
+    val corrections = items.filter { it.isAdjustment }
+        .sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
+    val hidden = LocalHideBalance.current
 
+    Crossfade(targetState = s.loading, animationSpec = tween(320), label = "wallets") { loading ->
+    if (loading) {
+        WalletsSkeleton()
+        return@Crossfade
+    }
     LazyColumn(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(bottom = bottomBarSpace()),
     ) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Dompet Saya", style = MaterialTheme.typography.headlineSmall)
-                    Text("${s.wallets.size} dompet · total ${money(s.wallets.sumOf { it.balance })}",
+                    Text("${s.wallets.size} dompet · total ${money(s.wallets.sumOf { it.balance }, hideable = true)}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                NeuCircleButton(Icons.Outlined.Add, "Tambah dompet", { dialog = WalletDialog.Edit(null) })
+                GlassCircleButton(
+                    if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    if (hidden) "Tampilkan saldo" else "Sembunyikan saldo",
+                    { scope.launch { container.settings.setHideBalance(!hidden) } },
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(10.dp))
+                GlassCircleButton(Icons.Outlined.Add, "Tambah dompet", { dialog = WalletDialog.Edit(null) })
             }
         }
         if (s.wallets.isNotEmpty()) {
@@ -219,7 +266,7 @@ fun WalletsScreen(
                 }
             }
             item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).neuSurface().padding(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glassSurface().padding(18.dp)) {
                     Text("Arus ${YearMonth.now().label()}", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(12.dp))
                     Row {
@@ -231,6 +278,20 @@ fun WalletsScreen(
                     Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                         if (moneyIn > 0) Box(Modifier.weight(moneyIn.toFloat() / total).height(8.dp).background(IncomeGreen))
                         if (moneyOut > 0) Box(Modifier.weight(moneyOut.toFloat() / total).height(8.dp).background(ExpenseRed))
+                    }
+                    s.adminFees[w.id]?.let { fee ->
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Biaya admin ${formatRupiah(fee.amount)} otomatis tiap tanggal ${fee.day}",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (corrections != 0L) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "Koreksi saldo ${money(kotlin.math.abs(corrections), if (corrections > 0) "+" else "-")} · tidak dihitung sebagai masuk/keluar",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -249,6 +310,7 @@ fun WalletsScreen(
                 items(list, key = { it.id }) { tx ->
                     SwipeTransactionRow(
                         tx,
+                        peer = peers[tx.id],
                         onClick = { onOpenTransaction(tx) },
                         onDelete = {
                             undo.perform(
@@ -271,15 +333,21 @@ fun WalletsScreen(
             }
         }
     }
+    }
 
     when (val d = dialog) {
-        is WalletDialog.Edit -> WalletEditDialog(d.wallet, onDismiss = { dialog = null }) { form ->
-            vm.save(d.wallet?.id, form)
+        is WalletDialog.Edit -> WalletEditDialog(d.wallet, d.wallet?.let { s.adminFees[it.id] }, onDismiss = { dialog = null }) { form ->
+            vm.save(d.wallet?.id, form, d.wallet?.let { s.adminFees[it.id] })
             dialog = null
         }
-        is WalletDialog.Adjust -> AdjustDialog(d.wallet, onDismiss = { dialog = null }) { actual ->
-            vm.adjust(d.wallet.id, actual)
+        is WalletDialog.Adjust -> AdjustDialog(d.wallet, onDismiss = { dialog = null }) { actual, note ->
             dialog = null
+            var createdId: String? = null
+            undo.perform(
+                message = "Saldo ${d.wallet.name} disesuaikan",
+                action = { createdId = vm.adjust(d.wallet.id, actual, note) },
+                undo = { createdId?.let { container.transactions.delete(it) } },
+            )
         }
         is WalletDialog.Delete -> ConfirmDialog(
             title = "Hapus ${d.wallet.name}?",
@@ -298,7 +366,7 @@ private fun WalletAction(icon: ImageVector, label: String, onClick: () -> Unit) 
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(4.dp),
     ) {
-        NeuCircleButton(icon, label, onClick, size = 52.dp)
+        GlassCircleButton(icon, label, onClick, size = 52.dp)
         Spacer(Modifier.height(6.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -315,9 +383,13 @@ private fun FlowStat(label: String, amount: Long, color: Color, modifier: Modifi
 @Composable
 internal fun WalletEditDialog(
     wallet: WalletWithBalance?,
+    fee: AdminFee?,
     onDismiss: () -> Unit,
     onSave: (WalletForm) -> Unit,
 ) {
+    var feeOn by remember { mutableStateOf(fee != null) }
+    var feeAmount by remember { mutableStateOf(amountFieldValue(fee?.amount ?: 0)) }
+    var feeDay by remember { mutableIntStateOf(fee?.day ?: 1) }
     var name by remember { mutableStateOf(wallet?.name.orEmpty()) }
     var icon by remember { mutableStateOf(wallet?.icon ?: "wallet") }
     var color by remember { mutableStateOf(wallet?.color ?: 0xFF2A2421) }
@@ -343,6 +415,25 @@ internal fun WalletEditDialog(
                 if (wallet == null) {
                     AmountField(initial, { initial = it }, label = "Saldo awal")
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Potongan admin otomatis", style = MaterialTheme.typography.bodyMedium)
+                        Text("Dicatat sebagai pengeluaran tiap bulan", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = feeOn, onCheckedChange = { feeOn = it })
+                }
+                if (feeOn) {
+                    AmountField(feeAmount, { feeAmount = it }, label = "Biaya admin per bulan")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tanggal potongan", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { feeDay = (feeDay - 1).coerceAtLeast(1) }) { Icon(Icons.Outlined.Remove, "Kurangi") }
+                        Text("$feeDay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { feeDay = (feeDay + 1).coerceAtMost(31) }) { Icon(Icons.Outlined.Add, "Tambah") }
+                    }
+                    Text("Bila bulan lebih pendek, dipotong di hari terakhir. Mulai berlaku dari potongan berikutnya.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text("Ikon", style = MaterialTheme.typography.labelLarge)
                 IconPicker(AppIcons.walletKeys, icon, Color(color)) { icon = it }
                 Text("Warna", style = MaterialTheme.typography.labelLarge)
@@ -356,6 +447,9 @@ internal fun WalletEditDialog(
                         WalletForm(
                             name.trim(), icon, color, initial.signedAmount(),
                             suffix.takeIf { it.length == 4 }, institution.trim().ifEmpty { null },
+                            adminFee = if (feeOn && feeAmount.signedAmount() > 0) {
+                                AdminFee(feeAmount.signedAmount(), feeDay, java.time.LocalDate.now())
+                            } else null,
                         ),
                     )
                 },
@@ -366,21 +460,67 @@ internal fun WalletEditDialog(
     )
 }
 
+/**
+ * Penyesuaian saldo dua langkah: (1) isi saldo sebenarnya + alasan, lihat selisihnya;
+ * (2) konfirmasi ulang sebelum disimpan. Koreksi tidak masuk laporan pemasukan/pengeluaran.
+ */
 @Composable
-internal fun AdjustDialog(wallet: WalletWithBalance, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
+internal fun AdjustDialog(wallet: WalletWithBalance, onDismiss: () -> Unit, onSave: (Long, String?) -> Unit) {
     var actual by remember { mutableStateOf(amountFieldValue(wallet.balance)) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Sesuaikan saldo") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Saldo tercatat: ${formatRupiah(wallet.balance)}. Masukkan saldo sebenarnya; " +
-                    "selisihnya dicatat sebagai penyesuaian dan tidak masuk laporan pemasukan/pengeluaran.",
-                    style = MaterialTheme.typography.bodyMedium)
-                AmountField(actual, { actual = it }, label = "Saldo sebenarnya", allowNegative = true)
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(actual.signedAmount()) }) { Text("Simpan") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
-    )
+    var note by remember { mutableStateOf("") }
+    var confirming by remember { mutableStateOf(false) }
+    val target = actual.signedAmount()
+    val diff = target - wallet.balance
+    val diffText = (if (diff > 0) "+" else "-") + formatRupiah(kotlin.math.abs(diff))
+    // Selisih besar biasanya transaksi yang lupa dicatat, bukan salah ketik.
+    val large = kotlin.math.abs(diff) >= 100_000 ||
+        (wallet.balance != 0L && kotlin.math.abs(diff) * 10 > kotlin.math.abs(wallet.balance))
+
+    if (!confirming) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Sesuaikan saldo ${wallet.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Saldo di Duitku ${formatRupiah(wallet.balance)}. Isi saldo yang benar-benar ada di rekening/dompet.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    AmountField(actual, { actual = it }, label = "Saldo sebenarnya", allowNegative = true)
+                    OutlinedTextField(
+                        value = note, onValueChange = { note = it.take(60) },
+                        label = { Text("Alasan (opsional)") }, placeholder = { Text("mis. salah ketik nominal") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (diff != 0L) {
+                        Text(
+                            "Selisih $diffText",
+                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                            color = if (diff > 0) IncomeGreen else ExpenseRed,
+                        )
+                    }
+                    if (large) {
+                        Text("Selisihnya cukup besar. Pastikan bukan transaksi yang belum dicatat; kalau iya, catat sebagai pemasukan/pengeluaran saja.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { confirming = true }, enabled = diff != 0L) { Text("Lanjut") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        )
+    } else {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("Yakin ubah saldo?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${formatRupiah(wallet.balance)} → ${formatRupiah(target)}", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold)
+                    Text("Selisih $diffText dicatat sebagai koreksi saldo di ${wallet.name}. " +
+                        "Koreksi tidak dihitung sebagai pemasukan atau pengeluaran, dan bisa diurungkan sesaat setelah disimpan.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton(onClick = { onSave(target, note) }) { Text("Ya, sesuaikan") } },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Kembali") } },
+        )
+    }
 }

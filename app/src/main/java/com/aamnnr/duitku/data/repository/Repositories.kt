@@ -1,5 +1,10 @@
 package com.aamnnr.duitku.data.repository
 
+import com.aamnnr.duitku.domain.AdminFee
+import com.aamnnr.duitku.domain.PayCycle
+import com.aamnnr.duitku.domain.AllocationPlan
+import com.aamnnr.duitku.domain.Bucket
+import com.aamnnr.duitku.domain.BucketMap
 import androidx.room.withTransaction
 import com.aamnnr.duitku.data.local.AppDatabase
 import com.aamnnr.duitku.data.local.CategoryEntity
@@ -111,17 +116,23 @@ class WalletRepository(private val db: AppDatabase) {
         }
     }
 
-    /** Menyamakan saldo dompet dengan saldo sebenarnya lewat transaksi penyesuaian. */
-    suspend fun adjustBalance(walletId: String, actualBalance: Long) = db.withTransaction {
-        val wallet = walletDao.get(walletId) ?: return@withTransaction
+    /**
+     * Menyamakan saldo dompet dengan saldo sebenarnya lewat transaksi koreksi (isAdjustment).
+     * Koreksi tetap dicatat agar saldo bisa dihitung ulang dari riwayat dan selisihnya bisa dilacak,
+     * tetapi tidak pernah dihitung sebagai pemasukan/pengeluaran. Mengembalikan id koreksi (untuk Urungkan).
+     */
+    suspend fun adjustBalance(walletId: String, actualBalance: Long, note: String? = null): String? = db.withTransaction {
+        val wallet = walletDao.get(walletId) ?: return@withTransaction null
         val diff = actualBalance - walletDao.balanceOf(walletId)
-        if (diff != 0L) insertAdjustment(wallet, diff, "Penyesuaian saldo", System.currentTimeMillis())
+        if (diff == 0L) return@withTransaction null
+        insertAdjustment(wallet, diff, note?.trim()?.takeIf { it.isNotEmpty() } ?: "Penyesuaian saldo", System.currentTimeMillis())
     }
 
-    private suspend fun insertAdjustment(wallet: WalletEntity, diff: Long, note: String, now: Long) {
+    private suspend fun insertAdjustment(wallet: WalletEntity, diff: Long, note: String, now: Long): String {
+        val id = newId()
         txDao.upsert(
             TransactionEntity(
-                id = newId(),
+                id = id,
                 profileId = wallet.profileId,
                 type = if (diff > 0) TransactionType.INCOME else TransactionType.EXPENSE,
                 amount = kotlin.math.abs(diff),
@@ -134,6 +145,7 @@ class WalletRepository(private val db: AppDatabase) {
                 updatedAt = now,
             )
         )
+        return id
     }
 
     suspend fun transactionCount(walletId: String) = txDao.countByWallet(walletId)
@@ -153,12 +165,13 @@ class CategoryRepository(private val db: AppDatabase) {
 
     fun observeAll(profileId: String) = dao.observeAll(profileId)
 
-    suspend fun save(profileId: String, id: String?, name: String, type: TransactionType, icon: String, color: Long?) {
+    /** Simpan kategori baru/lama; mengembalikan id-nya. */
+    suspend fun save(profileId: String, id: String?, name: String, type: TransactionType, icon: String, color: Long?): String {
         val existing = id?.let { dao.get(it) }
-        dao.upsert(
-            existing?.copy(name = name, icon = icon, color = color, updatedAt = System.currentTimeMillis())
-                ?: CategoryEntity(newId(), profileId, name, type, icon, color, isDefault = false, updatedAt = System.currentTimeMillis())
-        )
+        val entity = existing?.copy(name = name, icon = icon, color = color, updatedAt = System.currentTimeMillis())
+            ?: CategoryEntity(newId(), profileId, name, type, icon, color, isDefault = false, updatedAt = System.currentTimeMillis())
+        dao.upsert(entity)
+        return entity.id
     }
 
     suspend fun usageCount(id: String) = dao.usageCount(id)
@@ -270,6 +283,15 @@ object Flags {
     const val BIOMETRIC = "biometric_enabled"
     const val PIN_HASH = "pin_hash"
     const val REMINDER_TIME = "daily_reminder_time"
+    /** Rekap mingguan/bulanan, tagihan rutin, dan streak. */
+    const val SMART_NOTIFS = "smart_notifs_enabled"
+    /** Penanda bahwa notifikasi bawaan sudah dinyalakan sekali saat pertama dipasang. */
+    const val NOTIF_DEFAULTS = "notif_defaults_v1"
+    /** Tanggal gajian (1 = periode kalender) dan apakah digeser ke Jumat bila jatuh akhir pekan. */
+    const val PAYDAY = "payday_day"
+    const val PAYDAY_SHIFT = "payday_shift_weekend"
+    /** "true" = periode dimulai sehari setelah gajian (mis. gajian 5 → periode 6–5). */
+    const val PAYDAY_NEXT_DAY = "payday_period_next_day"
 }
 
 enum class ThemeMode(val label: String) { SYSTEM("Ikuti sistem"), LIGHT("Terang"), DARK("Gelap") }
@@ -295,7 +317,7 @@ class SettingsRepository(db: AppDatabase) {
 
     suspend fun setLastWalletId(id: String) = dao.put(SettingEntity(KEY_LAST_WALLET, id))
 
-    /** Persetujuan mengirim data seperlunya ke layanan AI (Gemini) lewat server Duitku. */
+    /** Persetujuan mengirim data seperlunya ke layanan AI (Gemini) lewat Worker AI Duitku. */
     val aiConsent: Flow<Boolean> = dao.observe(KEY_AI_CONSENT).map { it == "true" }
 
     suspend fun setAiConsent(value: Boolean) = dao.put(SettingEntity(KEY_AI_CONSENT, value.toString()))
@@ -319,6 +341,50 @@ class SettingsRepository(db: AppDatabase) {
     suspend fun text(key: String): String? = dao.get(key)
     fun observeText(key: String): Flow<String?> = dao.observe(key)
     suspend fun setText(key: String, value: String) = dao.put(SettingEntity(key, value))
+
+    /** Periode keuangan mengikuti tanggal gajian. */
+    val payCycle: Flow<PayCycle> = kotlinx.coroutines.flow.combine(
+        dao.observe(Flags.PAYDAY), dao.observe(Flags.PAYDAY_SHIFT), dao.observe(Flags.PAYDAY_NEXT_DAY),
+    ) { d, s, n ->
+        PayCycle(d?.toIntOrNull()?.coerceIn(1, 28) ?: 1, s != "false", n == "true")
+    }
+
+    suspend fun setPayCycle(cycle: PayCycle) {
+        dao.put(SettingEntity(Flags.PAYDAY, cycle.day.coerceIn(1, 28).toString()))
+        dao.put(SettingEntity(Flags.PAYDAY_SHIFT, cycle.shiftWeekend.toString()))
+        dao.put(SettingEntity(Flags.PAYDAY_NEXT_DAY, cycle.startNextDay.toString()))
+    }
+
+    /** Rencana alokasi gaji (mis. 50/30/20) per profil; null = belum diatur. */
+    fun allocationPlan(profileId: String): Flow<AllocationPlan?> = dao.observe("alloc_plan_$profileId").map { AllocationPlan.decode(it) }
+    suspend fun setAllocationPlan(profileId: String, plan: AllocationPlan?) =
+        dao.put(SettingEntity("alloc_plan_$profileId", plan?.encode().orEmpty()))
+
+    /** Kategori pengeluaran → kelompok alokasi, per profil. */
+    fun bucketMap(profileId: String): Flow<Map<String, Bucket>> = dao.observe("alloc_map_$profileId").map { BucketMap.decode(it) }
+    suspend fun setBucketMap(profileId: String, map: Map<String, Bucket>) =
+        dao.put(SettingEntity("alloc_map_$profileId", BucketMap.encode(map)))
+
+    /** Dompet tabungan/investasi: transfer ke dompet ini dihitung sebagai "menyisihkan". */
+    fun savingsWallets(profileId: String): Flow<Set<String>> =
+        dao.observe("alloc_wallets_$profileId").map { it.orEmpty().split(",").filter(String::isNotBlank).toSet() }
+    suspend fun setSavingsWallets(profileId: String, ids: Set<String>) =
+        dao.put(SettingEntity("alloc_wallets_$profileId", ids.joinToString(",")))
+
+    /** Rekening tempat gaji masuk (mis. OctoSav); dipakai form "Catat gaji" dan auto-import. */
+    fun salaryWallet(profileId: String): Flow<String?> = dao.observe("salary_wallet_$profileId").map { it?.takeIf(String::isNotBlank) }
+    suspend fun setSalaryWallet(profileId: String, walletId: String?) =
+        dao.put(SettingEntity("salary_wallet_$profileId", walletId.orEmpty()))
+
+    /** Potongan admin bulanan otomatis per dompet (walletId → potongan). */
+    fun adminFees(profileId: String): Flow<Map<String, AdminFee>> = dao.observe("admin_fees_$profileId").map { AdminFee.decodeAll(it) }
+
+    /** Atur atau hapus ([fee] = null) potongan admin satu dompet. */
+    suspend fun setAdminFee(profileId: String, walletId: String, fee: AdminFee?) {
+        val current = AdminFee.decodeAll(dao.get("admin_fees_$profileId"))
+        val next = if (fee == null) current - walletId else current + (walletId to fee)
+        dao.put(SettingEntity("admin_fees_$profileId", AdminFee.encodeAll(next)))
+    }
 
     /** Batas pengeluaran bulanan per profil (rupiah); 0 = belum diatur. */
     fun monthlyLimit(profileId: String): Flow<Long> = dao.observe(keyMonthlyLimit(profileId)).map { it?.toLongOrNull() ?: 0L }

@@ -49,7 +49,7 @@ import androidx.lifecycle.viewModelScope
 import com.aamnnr.duitku.AppContainer
 import com.aamnnr.duitku.data.local.CategoryEntity
 import com.aamnnr.duitku.data.remote.DraftPayload
-import com.aamnnr.duitku.data.remote.RemoteDraft
+import com.aamnnr.duitku.data.remote.InboxDraft
 import com.aamnnr.duitku.domain.WalletWithBalance
 import com.aamnnr.duitku.ui.LocalUndo
 import com.aamnnr.duitku.ui.appContainer
@@ -69,23 +69,15 @@ import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InboxViewModel(private val c: AppContainer) : ViewModel() {
-    var drafts by mutableStateOf<List<RemoteDraft>>(emptyList())
-        private set
-    var loading by mutableStateOf(true)
-        private set
-    var error by mutableStateOf<String?>(null)
-        private set
-    val signedIn get() = c.cloud.currentAccount() != null
-
     val categories = c.profiles.activeProfileId.flatMapLatest { c.categories.observeAll(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val wallets = c.profiles.activeProfileId.flatMapLatest { c.wallets.observeWithBalance(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Draf dari notifikasi HP (lokal), dibentuk sama dengan draf cloud agar kartunya seragam. */
+    /** Draf dari notifikasi bank/e-wallet di HP ini. */
     val local = c.notificationDrafts.pending.map { list ->
         list.map { d ->
-            RemoteDraft(
+            InboxDraft(
                 id = LOCAL_PREFIX + d.fingerprint,
                 source = "notification",
                 rawText = "${d.sourceName}: ${d.rawText}",
@@ -100,41 +92,15 @@ class InboxViewModel(private val c: AppContainer) : ViewModel() {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    init { refresh() }
+    suspend fun markImported(d: InboxDraft) = c.notificationDrafts.markImported(d.id.removePrefix(LOCAL_PREFIX))
 
-    suspend fun markImported(d: RemoteDraft) {
-        if (d.id.startsWith(LOCAL_PREFIX)) c.notificationDrafts.markImported(d.id.removePrefix(LOCAL_PREFIX))
-        else runCatching { c.cloud.markDraft(d.id, "IMPORTED") }
-    }
-
-    suspend fun markDiscarded(d: RemoteDraft, discarded: Boolean) {
+    suspend fun markDiscarded(d: InboxDraft, discarded: Boolean) {
         val fp = d.id.removePrefix(LOCAL_PREFIX)
-        if (d.id.startsWith(LOCAL_PREFIX)) {
-            if (discarded) c.notificationDrafts.markDiscarded(fp) else c.notificationDrafts.markPending(fp)
-        } else {
-            runCatching { c.cloud.markDraft(d.id, if (discarded) "DISCARDED" else "PENDING") }
-        }
-    }
-
-    fun refresh() = viewModelScope.launch {
-        if (!signedIn) {
-            loading = false
-            return@launch
-        }
-        loading = true
-        error = null
-        try {
-            drafts = c.cloud.pendingDrafts()
-            c.sync.setPendingDrafts(drafts.size)
-        } catch (e: Exception) {
-            error = "Gagal memuat inbox. Periksa koneksi internet."
-        } finally {
-            loading = false
-        }
+        if (discarded) c.notificationDrafts.markDiscarded(fp) else c.notificationDrafts.markPending(fp)
     }
 
     /** Simpan draf yang lengkap. Mengembalikan jumlah yang berhasil. */
-    suspend fun importAll(list: List<RemoteDraft>): Int {
+    suspend fun importAll(list: List<InboxDraft>): Int {
         var ok = 0
         for (d in list) {
             if (c.drafts.import(d.parsed)) {
@@ -142,40 +108,33 @@ class InboxViewModel(private val c: AppContainer) : ViewModel() {
                 ok++
             }
         }
-        removeLocally(list.map { it.id }.toSet())
         return ok
     }
 
-    fun removeLocally(ids: Set<String>) {
-        drafts = drafts.filterNot { it.id in ids }
-        c.sync.setPendingDrafts(drafts.size)
-    }
-
-    fun isComplete(d: RemoteDraft) = c.drafts.isComplete(d.parsed)
-    fun isConfident(d: RemoteDraft) = isComplete(d) && d.parsed.confidence >= 0.6
+    fun isComplete(d: InboxDraft) = c.drafts.isComplete(d.parsed)
+    fun isConfident(d: InboxDraft) = isComplete(d) && d.parsed.confidence >= 0.6
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxScreen(onBack: () -> Unit, onEdit: (RemoteDraft) -> Unit) {
+fun InboxScreen(onBack: () -> Unit, onEdit: (InboxDraft) -> Unit) {
     val vm = appViewModel { InboxViewModel(it) }
     val categories by vm.categories.collectAsStateWithLifecycle()
     val wallets by vm.wallets.collectAsStateWithLifecycle()
     val undo = LocalUndo.current
     val container = appContainer()
     val localDrafts by vm.local.collectAsStateWithLifecycle()
-    val all = localDrafts + vm.drafts
+    val all = localDrafts
     val confident = all.filter(vm::isConfident)
     StatusBarIcons(lightIcons = false)
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Inbox") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                actions = { IconButton(onClick = { vm.refresh() }) { Icon(Icons.Outlined.Refresh, "Muat ulang") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
         bottomBar = {
@@ -192,11 +151,9 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (RemoteDraft) -> Unit) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                all.isEmpty() && vm.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 all.isEmpty() -> EmptyState(
                     "Inbox kosong",
-                    "Draf dari notifikasi bank/e-wallet" + (if (vm.signedIn) " dan bot Telegram" else "") +
-                        " muncul di sini untuk kamu setujui. Nyalakan auto-import di Profil & Pengaturan.",
+                    "Draf dari notifikasi bank/e-wallet muncul di sini untuk kamu setujui. Nyalakan auto-import di Profil & Pengaturan.",
                 )
                 else -> LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -204,7 +161,6 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (RemoteDraft) -> Unit) {
                         Text("${all.size} draf menunggu", style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    vm.error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
                     items(all, key = { it.id }) { d ->
                         DraftCard(
                             draft = d,
@@ -214,22 +170,15 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (RemoteDraft) -> Unit) {
                             confident = vm.isConfident(d),
                             onSave = {
                                 undo.run("Draf disimpan") {
-                                    if (container.drafts.import(d.parsed)) {
-                                        vm.markImported(d)
-                                        vm.removeLocally(setOf(d.id))
-                                    }
+                                    if (container.drafts.import(d.parsed)) vm.markImported(d)
                                 }
                             },
                             onEdit = { onEdit(d) },
                             onDiscard = {
-                                vm.removeLocally(setOf(d.id))
                                 undo.perform(
                                     message = "Draf dibuang",
                                     action = { vm.markDiscarded(d, true) },
-                                    undo = {
-                                        vm.markDiscarded(d, false)
-                                        vm.refresh()
-                                    },
+                                    undo = { vm.markDiscarded(d, false) },
                                 )
                             },
                         )
@@ -242,7 +191,7 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (RemoteDraft) -> Unit) {
 
 @Composable
 private fun DraftCard(
-    draft: RemoteDraft,
+    draft: InboxDraft,
     categories: List<CategoryEntity>,
     wallets: List<WalletWithBalance>,
     complete: Boolean,
@@ -256,7 +205,7 @@ private fun DraftCard(
     KopiCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (draft.source == "telegram") "TG" else "HP",
+                "HP",
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
