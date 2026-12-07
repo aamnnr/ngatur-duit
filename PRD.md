@@ -144,6 +144,7 @@ Anggaran per kategori, target tabungan, deteksi tagihan rutin, dan kalkulator re
 | R-08 | Alokasi gaji | Rencana jadi satu halaman: kartu gaji periode (gaji bersih dicatat sendiri; tombol "Catat gaji" mengisi kategori Gaji & dompet gaji) lalu tiga kelompok Kebutuhan / Keinginan / Dana darurat & tabungan berisi jatah, terpakai, sisa, aman per hari, dan rincian per kategori. Kebutuhan memuat tagihan mendatang & batas per kategori, Keinginan memuat batas per kategori, Tabungan memuat dana darurat (3–6× jatah kebutuhan) & target tabungan. Kelompok tiap kategori diatur di layar Kategori dan tampil di form transaksi ("Masuk ke: …"). Bonus/THR tampil sebagai rezeki tambahan. Batas di Beranda = jatah kebutuhan + keinginan setelah gaji dicatat. Tanpa alokasi: batas bulanan, batas per kategori, target tabungan, tagihan | Dibuat |
 | R-09 | Pengingat gaji | Tanggal gajian dan sehari sesudahnya pukul jam pengingat malam (bawaan 19.30), bila gaji periode itu belum dicatat; ketuk membuka form gaji. Auto-import mengarahkan pemasukan bank rekening gaji (CIMB → OctoSav, dsb.) ke dompet gaji dan menandainya Gaji bila ada kata kunci payroll atau masuk 0–3 hari sejak tanggal gajian | Dibuat |
 | R-10 | Potongan admin otomatis | Per dompet (opsional): nominal per bulan dan tanggal potongan (hari terakhir bila bulan lebih pendek). Dicatat sebagai pengeluaran kategori "Biaya admin" (kelompok Kebutuhan) dengan tanggal potongan, saat aplikasi dibuka atau oleh worker pagi/malam; potongan yang terlewat bulan lalu dikejar, tidak pernah ganda, dan tidak mundur sebelum diatur | Dibuat |
+| R-11 | Bunga dompet | Per dompet (opsional): bunga % p.a., harian atau bulanan (tanggal kredit), pajak 20% opsional. Harian: dihitung dari saldo akhir hari, dicatat otomatis ke satu pemasukan "Bunga" per dompet per bulan (koreksi nominal dipertahankan, hari terlewat dikejar maks. 62 hari, tidak ganda). Bulanan: perkiraan masuk Inbox pada tanggal kredit untuk dikonfirmasi. Dompet menampilkan uang pokok vs bunga terkumpul dan bunga bulan ini. Bunga bukan gaji (tidak jadi dasar alokasi) dan ikut ringkasan AI | Dibuat |
 | R-11 | Transfer satu baris | Di Beranda dan Riwayat (semua dompet) transfer tampil satu baris "Asal → Tujuan"; di tab Dompet dan Riwayat per dompet tetap tercatat di masing-masing dompet dengan keterangan "ke …" / "dari …" | Dibuat |
 | R-05 | Kalkulator realita | 5 alat: realita gaji (per jam/detik), realita umur, hutang tidur, biaya rokok, jebakan langganan (mulai dari satu baris contoh); kartu hasil yang bisa dibagikan | Dibuat |
 
@@ -154,7 +155,7 @@ Semua fitur otomatisasi sudah dibuat: asisten AI, scan struk, ketik cepat, Bagik
 | ID | Fitur | Kebutuhan | Status |
 | --- | --- | --- | --- |
 | O-01 | Lembar tombol + | Pengeluaran/Pemasukan/Transfer + Scan struk, Tanya asisten, Suara; tahan tombol + = langsung form pengeluaran | Dibuat |
-| O-02 | Asisten AI | Chat bahasa sehari-hari → draf transaksi (maks 10 per pesan) atau jawaban analisa dari ringkasan bulan ini & bulan lalu; simpan/ubah per draf; menolak topik di luar keuangan | Dibuat |
+| O-02 | Asisten AI | Chat bahasa sehari-hari → draf transaksi (maks 10 per pesan) atau jawaban analisa: ringkasan, perbandingan, perkiraan "cukup sampai gajian", skor kesehatan (0–100), dan saran. Angka dihitung di HP per periode gajian (periode berjalan + 3 sebelumnya, rencana alokasi, total saldo tanpa nama rekening, target tabungan, tagihan rutin); AI hanya menjelaskan. Persetujuan AI diminta ulang (v2) karena data bertambah; simpan/ubah per draf; menolak topik di luar keuangan | Dibuat |
 | O-03 | Scan struk | Kamera atau galeri; foto diperkecil (sisi ≤ 1.600 px, JPEG 85%); Gemini membaca merchant, barang, total, tanggal, kategori; hasil mengisi form catat | Dibuat |
 | O-04 | Ketik cepat | Kolom di lembar tombol +: kalimat bebas ("bakso 25rb gopay") dibaca di HP tanpa internet (nominal, jenis, dompet, tebakan kategori) lalu membuka form terisi. Menggantikan bot Telegram | Dibuat |
 | O-05 | Inbox draf | Daftar draf dengan teks asli, hasil bacaan, label Yakin/Perlu cek (keyakinan ≥ 0,6 dan berkategori); Simpan, Ubah, Buang (Urungkan); simpan semua yang yakin; lonceng berbadge di Beranda | Dibuat |
@@ -221,7 +222,7 @@ Semua tabel ada di Room (lokal): id UUID teks, nominal Long rupiah, tanggal epoc
 | transactions | id, profile_id, type, amount, category_id, wallet_id, note, transaction_date, is_adjustment, linked_transfer_id, transfer_type (OUT/IN), receipt_path, is_deleted |
 | budgets, saving_goals, saving_logs | anggaran per kategori, target tabungan, setoran/penarikan |
 | notification_drafts | draf auto-import (fingerprint, sumber, nominal, status) |
-| settings | key, value (profil aktif, tema, alokasi gaji, kelompok kategori, potongan admin, folder backup, dll.) |
+| settings | key, value (profil aktif, tema, alokasi gaji, kelompok kategori, potongan admin, bunga dompet, folder backup, dll.) |
 
 Saldo dompet = jumlah pemasukan dikurangi pengeluaran di dompet itu, tidak pernah disimpan.
 

@@ -1,11 +1,14 @@
 package com.aamnnr.duitku.ui.screens.assistant
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 
-/** Persetujuan sekali sebelum fitur AI (asisten, scan struk) pertama kali dipakai. */
+/** Persetujuan sebelum fitur AI (asisten, scan struk) dipakai; diminta ulang bila data yang dikirim bertambah. */
 @Composable
 fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
@@ -13,11 +16,16 @@ fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
         title = { Text("Sebelum memakai AI") },
         text = {
             Text(
-                "Pesan atau foto struk, nama kategori dan dompet, serta ringkasan total bulan ini dan bulan lalu " +
-                    "dikirim ke Google Gemini melalui server AI Duitku (Cloudflare) untuk diproses. Saldo dompet dan isi catatan " +
-                    "transaksi tidak dikirim.\n\n" +
+                "Yang dikirim ke Google Gemini melalui server AI Duitku (Cloudflare):\n" +
+                    "• pesan atau foto struk yang kamu kirim\n" +
+                    "• nama kategori, dompet, dan target tabungan\n" +
+                    "• ringkasan per periode gajian (periode ini dan 3 sebelumnya): total pemasukan, " +
+                    "pengeluaran per kategori, rencana alokasi, perkiraan sampai gajian, skor kesehatan\n" +
+                    "• total saldo dompet harian dan total tabungan (tanpa nama rekening)\n\n" +
+                    "Isi catatan transaksi dan saldo per dompet tidak dikirim. Semua angka dihitung di HP.\n\n" +
                     "Karena memakai layanan gratis, Google dapat memakai data ini untuk meningkatkan layanannya. " +
                     "Hindari mengirim data sensitif seperti nomor rekening atau PIN.",
+                modifier = Modifier.verticalScroll(rememberScrollState()),
             )
         },
         confirmButton = { TextButton(onClick = onAgree) { Text("Setuju") } },

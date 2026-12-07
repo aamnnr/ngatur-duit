@@ -1,6 +1,7 @@
 package com.aamnnr.duitku.data.repository
 
 import com.aamnnr.duitku.domain.AdminFee
+import com.aamnnr.duitku.domain.InterestSetting
 import com.aamnnr.duitku.domain.PayCycle
 import com.aamnnr.duitku.domain.AllocationPlan
 import com.aamnnr.duitku.domain.Bucket
@@ -189,6 +190,9 @@ class TransactionRepository(private val db: AppDatabase) {
     fun observeCategoryTotals(profileId: String, type: TransactionType, from: Long, to: Long) =
         dao.observeCategoryTotals(profileId, type, from, to)
 
+    /** Total bunga yang pernah diterima per dompet. */
+    fun observeInterestTotals(profileId: String) = dao.observeInterestTotals(profileId, TransactionType.INCOME)
+
     suspend fun get(id: String) = dao.get(id)
     suspend fun getTransferPair(linkId: String) = dao.getTransferPair(linkId)
 
@@ -299,6 +303,8 @@ enum class ThemeMode(val label: String) { SYSTEM("Ikuti sistem"), LIGHT("Terang"
 private const val KEY_THEME = "theme_mode"
 private const val KEY_LAST_WALLET = "last_wallet_id"
 private const val KEY_AI_CONSENT = "ai_consent"
+/** Naikkan bila data yang dikirim ke AI bertambah, supaya pengguna menyetujui teks yang baru. */
+private const val AI_CONSENT_VERSION = "v2"
 private const val KEY_DISPLAY_NAME = "display_name"
 private const val KEY_HIDE_BALANCE = "hide_balance"
 private fun keyMonthlyLimit(profileId: String) = "monthly_limit_$profileId"
@@ -318,9 +324,10 @@ class SettingsRepository(db: AppDatabase) {
     suspend fun setLastWalletId(id: String) = dao.put(SettingEntity(KEY_LAST_WALLET, id))
 
     /** Persetujuan mengirim data seperlunya ke layanan AI (Gemini) lewat Worker AI Duitku. */
-    val aiConsent: Flow<Boolean> = dao.observe(KEY_AI_CONSENT).map { it == "true" }
+    val aiConsent: Flow<Boolean> = dao.observe(KEY_AI_CONSENT).map { it == AI_CONSENT_VERSION }
 
-    suspend fun setAiConsent(value: Boolean) = dao.put(SettingEntity(KEY_AI_CONSENT, value.toString()))
+    suspend fun setAiConsent(value: Boolean) =
+        dao.put(SettingEntity(KEY_AI_CONSENT, if (value) AI_CONSENT_VERSION else "false"))
 
     /** Nama pengguna untuk sapaan dan "nama pemilik" di kartu dompet. */
     val displayName: Flow<String> = dao.observe(KEY_DISPLAY_NAME).map { it.orEmpty() }
@@ -384,6 +391,17 @@ class SettingsRepository(db: AppDatabase) {
         val current = AdminFee.decodeAll(dao.get("admin_fees_$profileId"))
         val next = if (fee == null) current - walletId else current + (walletId to fee)
         dao.put(SettingEntity("admin_fees_$profileId", AdminFee.encodeAll(next)))
+    }
+
+    /** Pengaturan bunga per dompet (walletId → bunga). */
+    fun interestSettings(profileId: String): Flow<Map<String, InterestSetting>> =
+        dao.observe("interest_$profileId").map { InterestSetting.decodeAll(it) }
+
+    /** Atur atau hapus ([setting] = null) bunga satu dompet. */
+    suspend fun setInterest(profileId: String, walletId: String, setting: InterestSetting?) {
+        val current = InterestSetting.decodeAll(dao.get("interest_$profileId"))
+        val next = if (setting == null) current - walletId else current + (walletId to setting)
+        dao.put(SettingEntity("interest_$profileId", InterestSetting.encodeAll(next)))
     }
 
     /** Batas pengeluaran bulanan per profil (rupiah); 0 = belum diatur. */

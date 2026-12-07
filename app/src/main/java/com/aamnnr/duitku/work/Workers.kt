@@ -1,6 +1,7 @@
 package com.aamnnr.duitku.work
 
 import com.aamnnr.duitku.data.repository.AdminFees
+import com.aamnnr.duitku.data.repository.Interests
 import com.aamnnr.duitku.domain.PayCycle
 import com.aamnnr.duitku.domain.salaryReminderDigest
 import com.aamnnr.duitku.domain.salaryIn
@@ -158,6 +159,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
             try {
                 runCatching { Scheduler.apply(app) }
                 runCatching { AdminFees.applyDue(app.container, app) }
+                runCatching { Interests.applyDue(app.container, app) }
             } finally {
                 pending.finish()
             }
@@ -200,6 +202,7 @@ private val reminderLines = listOf(
 suspend fun eveningCheck(context: Context) {
     val c = (context.applicationContext as DuitkuApp).container
     runCatching { AdminFees.applyDue(c, context) }
+    runCatching { Interests.applyDue(c, context) }
     // Tanpa izin notifikasi jangan memakai jatah "sekali sehari", agar besok tetap dicoba.
     if (!Notifications.canPost(context)) return
     val reminderOn = c.settings.flagNow(Flags.DAILY_REMINDER)
@@ -244,6 +247,7 @@ suspend fun eveningCheck(context: Context) {
 suspend fun morningCheck(context: Context) {
     val c = (context.applicationContext as DuitkuApp).container
     runCatching { AdminFees.applyDue(c, context) }
+    runCatching { Interests.applyDue(c, context) }
     // Tanpa izin notifikasi jangan memakai jatah "sekali sehari", agar besok tetap dicoba.
     if (!Notifications.canPost(context)) return
     if (c.settings.flagNow(Flags.SMART_NOTIFS) && onceToday(c.settings, "morning")) {

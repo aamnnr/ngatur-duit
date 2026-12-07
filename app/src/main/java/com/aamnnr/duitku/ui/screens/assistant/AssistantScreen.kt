@@ -129,8 +129,11 @@ class AssistantViewModel(private val c: AppContainer) : ViewModel() {
 
 private val suggestions = listOf(
     "Kopi 18rb pakai GoPay, parkir 2rb",
-    "Pengeluaran terbesarku bulan ini apa?",
-    "Bandingkan pengeluaran bulan ini dengan bulan lalu",
+    "Ringkas keuanganku periode ini",
+    "Cek kesehatan keuanganku",
+    "Uangku cukup sampai gajian?",
+    "Kategori apa yang paling bisa kuhemat?",
+    "Bandingkan periode ini dengan periode lalu",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

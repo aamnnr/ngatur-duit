@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import com.aamnnr.duitku.domain.CategoryTotal
+import com.aamnnr.duitku.domain.WalletTotal
 import com.aamnnr.duitku.domain.PeriodSummary
 import com.aamnnr.duitku.domain.TransactionItem
 import com.aamnnr.duitku.domain.TransactionType
@@ -148,6 +149,20 @@ interface TransactionDao {
         from: Long,
         to: Long,
     ): Flow<List<CategoryTotal>>
+
+    /** Total pemasukan berkategori bunga per dompet (semua waktu). */
+    @Query(
+        """
+        SELECT t.wallet_id AS walletId, SUM(t.amount) AS total
+        FROM transactions t
+        JOIN categories c ON c.id = t.category_id
+        WHERE t.profile_id = :profileId AND t.is_deleted = 0 AND t.is_adjustment = 0
+            AND t.transfer_type IS NULL AND t.type = :income
+            AND (LOWER(c.name) LIKE '%bunga%' OR LOWER(c.name) LIKE '%interest%')
+        GROUP BY t.wallet_id
+        """
+    )
+    fun observeInterestTotals(profileId: String, income: TransactionType): Flow<List<WalletTotal>>
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun get(id: String): TransactionEntity?

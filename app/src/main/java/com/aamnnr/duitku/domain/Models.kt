@@ -42,6 +42,9 @@ data class PeriodSummary(val income: Long, val expense: Long) {
     val net: Long get() = income - expense
 }
 
+/** Total per dompet (mis. bunga yang pernah diterima). */
+data class WalletTotal(val walletId: String?, val total: Long)
+
 data class CategoryTotal(
     val categoryId: String?,
     val name: String,

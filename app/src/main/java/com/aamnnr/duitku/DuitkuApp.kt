@@ -55,6 +55,7 @@ class DuitkuApp : Application() {
             // Pastikan pembaca notifikasi bank tersambung (sistem kadang memutusnya diam-diam).
             com.aamnnr.duitku.notif.AutoImport.ensureBound(this@DuitkuApp)
             runCatching { com.aamnnr.duitku.data.repository.AdminFees.applyDue(container, this@DuitkuApp) }
+            runCatching { com.aamnnr.duitku.data.repository.Interests.applyDue(container, this@DuitkuApp) }
             com.aamnnr.duitku.work.Scheduler.apply(this@DuitkuApp)
             container.notificationDrafts.purgeOld()
         }

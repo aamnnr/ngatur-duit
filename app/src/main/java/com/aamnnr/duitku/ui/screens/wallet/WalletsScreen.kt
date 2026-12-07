@@ -2,6 +2,12 @@ package com.aamnnr.duitku.ui.screens.wallet
 
 import com.aamnnr.duitku.domain.transferPeers
 import com.aamnnr.duitku.domain.AdminFee
+import com.aamnnr.duitku.domain.InterestMode
+import com.aamnnr.duitku.domain.InterestSetting
+import com.aamnnr.duitku.domain.isInterestCategory
+import com.aamnnr.duitku.domain.splitBalance
+import com.aamnnr.duitku.data.repository.Interests
+import androidx.compose.material3.FilterChip
 import com.aamnnr.duitku.data.repository.AdminFees
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
@@ -111,6 +117,9 @@ data class WalletsState(
     val ownerName: String = "",
     val monthItems: List<TransactionItem> = emptyList(),
     val adminFees: Map<String, AdminFee> = emptyMap(),
+    val interest: Map<String, InterestSetting> = emptyMap(),
+    /** Total bunga yang pernah diterima per dompet. */
+    val interestTotals: Map<String, Long> = emptyMap(),
     val loading: Boolean = false,
 )
 
@@ -123,8 +132,12 @@ class WalletsViewModel(private val c: AppContainer) : ViewModel() {
     val state = c.profiles.activeProfileId.flatMapLatest { pid ->
         val (from, to) = YearMonth.now().millisRange()
         val name = combine(c.profiles.activeProfile, c.settings.displayName) { p, n -> n.ifBlank { p?.name.orEmpty() } }
-        combine(c.wallets.observeWithBalance(pid), name, c.transactions.observeItems(pid, from, to), c.settings.adminFees(pid)) { w, n, items, fees ->
-            WalletsState(w, n, items, fees)
+        val interest = combine(c.settings.interestSettings(pid), c.transactions.observeInterestTotals(pid)) { settings, totals ->
+            settings to totals.mapNotNull { t -> t.walletId?.let { it to t.total } }.toMap()
+        }
+        combine(c.wallets.observeWithBalance(pid), name, c.transactions.observeItems(pid, from, to), c.settings.adminFees(pid), interest) {
+                w, n, items, fees, (settings, totals) ->
+            WalletsState(w, n, items, fees, settings, totals)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WalletsState(loading = true))
 
@@ -132,7 +145,7 @@ class WalletsViewModel(private val c: AppContainer) : ViewModel() {
         selection.value = id
     }
 
-    fun save(id: String?, form: WalletForm, previousFee: AdminFee?) = viewModelScope.launch {
+    fun save(id: String?, form: WalletForm, previousFee: AdminFee?, previousInterest: InterestSetting?) = viewModelScope.launch {
         val pid = c.profiles.activeProfileId.first()
         c.wallets.save(pid, id, form.name, form.icon, form.color, form.initialBalance, form.accountSuffix, form.institution)
         val walletId = id ?: c.wallets.observeWithBalance(pid).first().lastOrNull { it.name == form.name }?.id ?: return@launch
@@ -141,7 +154,15 @@ class WalletsViewModel(private val c: AppContainer) : ViewModel() {
             if (previousFee != null && previousFee.amount == f.amount && previousFee.day == f.day) previousFee else f
         }
         c.settings.setAdminFee(pid, walletId, fee)
+        // Ketentuan bunga sama → pertahankan tanggal mulai lama; berubah → berlaku mulai hari ini.
+        val interest = form.interest?.let { if (it.sameTerms(previousInterest)) previousInterest else it }
+        if (interest == null || interest != previousInterest) {
+            c.settings.setInterest(pid, walletId, interest)
+            // Mulai baru: hitungan harian dimulai dari tanggal mulai yang baru.
+            if (interest != null && interest != previousInterest) c.settings.setText("interest_last_$walletId", interest.since.minusDays(1).toString())
+        }
         AdminFees.applyDue(c, appContext)
+        Interests.applyDue(c, appContext)
     }
 
     suspend fun adjust(id: String, actual: Long, note: String?): String? = c.wallets.adjustBalance(id, actual, note)
@@ -170,6 +191,8 @@ data class WalletForm(
     val institution: String?,
     /** Potongan admin bulanan otomatis; null = tidak ada. */
     val adminFee: AdminFee? = null,
+    /** Bunga dompet; null = tidak ada. */
+    val interest: InterestSetting? = null,
 )
 
 @Composable
@@ -279,6 +302,32 @@ fun WalletsScreen(
                         if (moneyIn > 0) Box(Modifier.weight(moneyIn.toFloat() / total).height(8.dp).background(IncomeGreen))
                         if (moneyOut > 0) Box(Modifier.weight(moneyOut.toFloat() / total).height(8.dp).background(ExpenseRed))
                     }
+                    val interestSetting = s.interest[w.id]
+                    val interestTotal = s.interestTotals[w.id] ?: 0L
+                    if (interestSetting != null || interestTotal > 0) {
+                        val split = splitBalance(w.balance, interestTotal)
+                        val thisMonth = items.filter { it.type == TransactionType.INCOME && isInterestCategory(it.categoryName) }.sumOf { it.amount }
+                        Spacer(Modifier.height(14.dp))
+                        Row {
+                            Column(Modifier.weight(1f)) {
+                                Text("Uang pokok", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(money(split.principal, hideable = true), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("Bunga terkumpul", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(money(split.interest, hideable = true), style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold, color = IncomeGreen)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            listOfNotNull(
+                                "Bunga bulan ini ${money(thisMonth, "+")}",
+                                interestSetting?.describe(),
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     s.adminFees[w.id]?.let { fee ->
                         Spacer(Modifier.height(10.dp))
                         Text(
@@ -336,8 +385,10 @@ fun WalletsScreen(
     }
 
     when (val d = dialog) {
-        is WalletDialog.Edit -> WalletEditDialog(d.wallet, d.wallet?.let { s.adminFees[it.id] }, onDismiss = { dialog = null }) { form ->
-            vm.save(d.wallet?.id, form, d.wallet?.let { s.adminFees[it.id] })
+        is WalletDialog.Edit -> WalletEditDialog(
+            d.wallet, d.wallet?.let { s.adminFees[it.id] }, d.wallet?.let { s.interest[it.id] }, onDismiss = { dialog = null },
+        ) { form ->
+            vm.save(d.wallet?.id, form, d.wallet?.let { s.adminFees[it.id] }, d.wallet?.let { s.interest[it.id] })
             dialog = null
         }
         is WalletDialog.Adjust -> AdjustDialog(d.wallet, onDismiss = { dialog = null }) { actual, note ->
@@ -384,9 +435,16 @@ private fun FlowStat(label: String, amount: Long, color: Color, modifier: Modifi
 internal fun WalletEditDialog(
     wallet: WalletWithBalance?,
     fee: AdminFee?,
+    interest: InterestSetting?,
     onDismiss: () -> Unit,
     onSave: (WalletForm) -> Unit,
 ) {
+    var interestOn by remember { mutableStateOf(interest != null) }
+    var rateText by remember { mutableStateOf(interest?.let { InterestSetting.formatRate(it.ratePercent) }.orEmpty()) }
+    var interestMode by remember { mutableStateOf(interest?.mode ?: InterestMode.DAILY) }
+    var interestDay by remember { mutableIntStateOf(interest?.day ?: 1) }
+    var taxed by remember { mutableStateOf(interest?.taxed ?: true) }
+    val rate = InterestSetting.parseRate(rateText)
     var feeOn by remember { mutableStateOf(fee != null) }
     var feeAmount by remember { mutableStateOf(amountFieldValue(fee?.amount ?: 0)) }
     var feeDay by remember { mutableIntStateOf(fee?.day ?: 1) }
@@ -434,6 +492,49 @@ internal fun WalletEditDialog(
                     Text("Bila bulan lebih pendek, dipotong di hari terakhir. Mulai berlaku dari potongan berikutnya.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Bunga", style = MaterialTheme.typography.bodyMedium)
+                        Text("Dicatat sebagai pemasukan, terpisah dari uang pokok", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = interestOn, onCheckedChange = { interestOn = it })
+                }
+                if (interestOn) {
+                    OutlinedTextField(
+                        rateText, { v -> rateText = v.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
+                        label = { Text("Bunga per tahun (% p.a.)") }, placeholder = { Text("mis. 4,5") },
+                        suffix = { Text("%") }, singleLine = true, isError = rateText.isNotEmpty() && rate == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        InterestMode.entries.forEach { m ->
+                            FilterChip(selected = interestMode == m, onClick = { interestMode = m }, label = { Text(m.label) })
+                        }
+                    }
+                    if (interestMode == InterestMode.MONTHLY) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tanggal bunga masuk", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { interestDay = (interestDay - 1).coerceAtLeast(1) }) { Icon(Icons.Outlined.Remove, "Kurangi") }
+                            Text("$interestDay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = { interestDay = (interestDay + 1).coerceAtMost(31) }) { Icon(Icons.Outlined.Add, "Tambah") }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Potong pajak bunga 20%", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Switch(checked = taxed, onCheckedChange = { taxed = it })
+                    }
+                    Text(
+                        if (interestMode == InterestMode.DAILY) {
+                            "Dihitung tiap hari dari saldo akhir hari dan dicatat otomatis sebagai satu transaksi per bulan. " +
+                                "Bila angka di bank berbeda, ubah nominal transaksinya; bunga berikutnya ditambahkan ke angka itu."
+                        } else {
+                            "Pada tanggal itu, perkiraan bunga sebulan masuk Inbox. Samakan dengan angka di bank, lalu simpan."
+                        } + " Mulai dihitung hari ini.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text("Ikon", style = MaterialTheme.typography.labelLarge)
                 IconPicker(AppIcons.walletKeys, icon, Color(color)) { icon = it }
                 Text("Warna", style = MaterialTheme.typography.labelLarge)
@@ -450,10 +551,13 @@ internal fun WalletEditDialog(
                             adminFee = if (feeOn && feeAmount.signedAmount() > 0) {
                                 AdminFee(feeAmount.signedAmount(), feeDay, java.time.LocalDate.now())
                             } else null,
+                            interest = if (interestOn && rate != null) {
+                                InterestSetting(rate, interestMode, interestDay, taxed, java.time.LocalDate.now())
+                            } else null,
                         ),
                     )
                 },
-                enabled = name.isNotBlank(),
+                enabled = name.isNotBlank() && (!interestOn || rate != null),
             ) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
