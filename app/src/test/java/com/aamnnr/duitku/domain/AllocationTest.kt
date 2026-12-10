@@ -88,6 +88,34 @@ class AllocationTest {
     }
 
     @Test
+    fun sideIncomeJoinsBaseButIsShownSeparately() {
+        val range = LocalDate.of(2026, 11, 6)..LocalDate.of(2026, 12, 5)
+        val items = listOf(
+            tx(LocalDate.of(2026, 11, 5), 5_000_000, TransactionType.INCOME, "gaji", "Gaji"),
+            tx(LocalDate.of(2026, 11, 20), 1_500_000, TransactionType.INCOME, "usaha", "Usaha sampingan"),
+            tx(LocalDate.of(2026, 11, 2), 900_000, TransactionType.INCOME, "usaha", "Usaha sampingan"), // periode lalu
+        )
+        val r = computeAllocation(items, range, AllocationPlan(50, 30, 20), emptyMap(), zone = zone)
+        assertEquals(6_500_000, r.base)
+        val needs = r.buckets.first { it.bucket == Bucket.NEEDS }
+        assertEquals(3_250_000, needs.allocated)
+        assertEquals(2_500_000, needs.fromSalary)
+        assertEquals(750_000, needs.fromSide)
+        assertEquals(6_500_000, allocationBase(items, range, zone))
+        assertEquals(5_200_000, effectiveSpendingLimit(AllocationPlan(50, 30, 20), r.base, manualLimit = 0))
+    }
+
+    @Test
+    fun sideIncomeAloneStillGivesAllowance() {
+        val range = LocalDate.of(2026, 11, 6)..LocalDate.of(2026, 12, 5)
+        val items = listOf(tx(LocalDate.of(2026, 11, 20), 1_000_000, TransactionType.INCOME, "jasa", "Jasa"))
+        val r = computeAllocation(items, range, AllocationPlan(50, 30, 20), emptyMap(), zone = zone)
+        assertEquals(false, r.salaryRecorded)
+        assertTrue(r.hasBase)
+        assertEquals(300_000, r.buckets.first { it.bucket == Bucket.WANTS }.allocated)
+    }
+
+    @Test
     fun spendingLimitUsesNeedsPlusWantsOnlyWhenSalaryRecorded() {
         val plan = AllocationPlan(50, 30, 20)
         assertEquals(4_800_000, effectiveSpendingLimit(plan, 6_000_000, manualLimit = 3_000_000))

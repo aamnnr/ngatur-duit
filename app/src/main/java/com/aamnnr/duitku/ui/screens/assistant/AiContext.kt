@@ -75,7 +75,7 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
         val deposits = c.plans.observeNetDeposits(pid, current.start.startMillis(), current.endInclusive.endMillis()).first()
         computeAllocation(items, current, it, mapping, deposits, savingsTransfers(items, current, savingsWallets))
     }
-    val limit = effectiveSpendingLimit(plan, currentDigest.salary, c.settings.monthlyLimit(pid).first())
+    val limit = effectiveSpendingLimit(plan, allocation?.base ?: 0, c.settings.monthlyLimit(pid).first())
 
     val bills = detectRecurring(items, today).filter { it.nextDue in today..current.endInclusive }
     val outlook = periodOutlook(currentDigest, today, limit, spendable, bills.sumOf { it.typicalAmount })
@@ -103,13 +103,16 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
                 put("needs_percent", plan.needs)
                 put("wants_percent", plan.wants)
                 put("savings_percent", plan.savings)
-                put("salary_recorded", allocation.salary)
-                put("extra_income", allocation.extraIncome)
+                put("note", "Dasar pembagian = gaji + pemasukan sampingan yang sudah masuk; persentase sama.")
+                put("base", allocation.base)
+                put("from_salary", allocation.salary)
+                put("from_side_income", allocation.extraIncome)
                 putJsonArray("buckets") {
                     allocation.buckets.forEach { b ->
                         addJsonObject {
                             put("name", b.bucket.label)
                             put("allocated", b.allocated)
+                            put("allocated_from_salary", b.fromSalary)
                             put("used", b.used)
                             put("remaining", b.remaining)
                         }

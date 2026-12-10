@@ -137,9 +137,9 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
             combine(c.settings.monthlyLimit(pid), c.settings.allocationPlan(pid), ::Pair),
             c.transactions.observeRecent(pid, 8),
         ) { n, wallets, items, (manualLimit, plan), recent ->
-            val salary = salaryIn(items, range)
-            val limit = effectiveSpendingLimit(plan, salary, manualLimit)
-            HomeState(n, wallets, computeStats(items.filter { it.date.toLocalDate() in range }, range.start, range.endInclusive).expense, limit, recent, cycle = cycle, limitFromAllocation = plan != null && salary > 0)
+            val base = com.aamnnr.duitku.domain.allocationBase(items, range)
+            val limit = effectiveSpendingLimit(plan, base, manualLimit)
+            HomeState(n, wallets, computeStats(items.filter { it.date.toLocalDate() in range }, range.start, range.endInclusive).expense, limit, recent, cycle = cycle, limitFromAllocation = plan != null && base > 0)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState(loading = true))
 

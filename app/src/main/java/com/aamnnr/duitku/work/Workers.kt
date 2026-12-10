@@ -318,9 +318,9 @@ class BudgetCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
 
         val plan = c.settings.allocationPlan(pid).first()
         val range = PayCycle.current.periodOf(today)
-        val salary = salaryIn(items, range, zone)
+        val base = com.aamnnr.duitku.domain.allocationBase(items, range, zone)
         // Jatah "Keinginan" dari rencana alokasi: peringatan di 90% dan saat terlampaui.
-        plan?.takeIf { salary > 0 }?.let { plan ->
+        plan?.takeIf { base > 0 }?.let { plan ->
             val cats = c.categories.observeAll(pid).first().filter { it.type == com.aamnnr.duitku.domain.TransactionType.EXPENSE }
             val stored = c.settings.bucketMap(pid).first()
             val mapping = cats.associate { it.id to (stored[it.id] ?: BucketMap.guess(it.name)) }
@@ -336,7 +336,7 @@ class BudgetCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             }
         }
 
-        val limit = effectiveSpendingLimit(plan, salary, c.settings.monthlyLimit(pid).first())
+        val limit = effectiveSpendingLimit(plan, base, c.settings.monthlyLimit(pid).first())
         if (limit > 0) {
             val monthStart = com.aamnnr.duitku.domain.PayCycle.current.periodOf(today).start
             val spent = computeStats(items.filter {

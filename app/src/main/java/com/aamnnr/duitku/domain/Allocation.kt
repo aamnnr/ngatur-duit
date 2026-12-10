@@ -16,7 +16,8 @@ enum class Bucket(val label: String, val short: String, val code: Char) {
 }
 
 /**
- * Rencana alokasi: persentase tiap kelompok (jumlahnya 100) dari gaji bersih yang dicatat di periode berjalan.
+ * Rencana alokasi: persentase tiap kelompok (jumlahnya 100) dari dasar pembagian periode berjalan
+ * (gaji bersih + pemasukan sampingan yang sudah masuk, lihat [computeAllocation]).
  * [emergencyGoalId] = target tabungan yang dipakai sebagai dana darurat (opsional).
  */
 data class AllocationPlan(
@@ -92,7 +93,9 @@ object BucketMap {
         categories.associate { (id, name) -> id to (stored[id] ?: guess(name)) }
 }
 
-data class BucketProgress(val bucket: Bucket, val allocated: Long, val used: Long) {
+/** [allocated] = jatah total; [fromSalary] = bagian jatah yang berasal dari gaji (sisanya dari sampingan). */
+data class BucketProgress(val bucket: Bucket, val allocated: Long, val used: Long, val fromSalary: Long = allocated) {
+    val fromSide: Long get() = allocated - fromSalary
     val remaining: Long get() = allocated - used
     val ratio: Float get() = if (allocated > 0) used.toFloat() / allocated else 0f
 }
@@ -100,7 +103,7 @@ data class BucketProgress(val bucket: Bucket, val allocated: Long, val used: Lon
 data class AllocationResult(
     /** Gaji bersih yang tercatat di periode ini (0 = belum dicatat). */
     val salary: Long,
-    /** Pemasukan lain di periode ini (bonus, THR, hadiah) — tidak ikut dasar alokasi. */
+    /** Pemasukan sampingan di periode ini (usaha, jasa, bonus, THR, bunga) — ikut dasar pembagian, ditampilkan terpisah. */
     val extraIncome: Long,
     val buckets: List<BucketProgress>,
     /** Rincian terpakai per kelompok: nama kategori → nominal, terbesar dulu. */
@@ -109,11 +112,17 @@ data class AllocationResult(
     val unmapped: Long,
 ) {
     val salaryRecorded: Boolean get() = salary > 0
+    /** Dasar pembagian = gaji + sampingan. */
+    val base: Long get() = salary + extraIncome
+    /** Jatah bisa dihitung (sudah ada gaji atau pemasukan sampingan). */
+    val hasBase: Boolean get() = base > 0
 }
 
 /**
  * Hitung alokasi untuk satu periode gaji.
- * - Dasar = gaji bersih yang kamu catat untuk periode ini (lihat [salaryIn]; boleh dicatat s.d. 3 hari sebelum periode).
+ * - Dasar = gaji bersih periode ini (lihat [salaryIn]; boleh dicatat s.d. 3 hari sebelum periode)
+ *   + pemasukan sampingan yang sudah masuk di periode ini ([extraIncomeIn]), dibagi dengan persentase yang sama.
+ *   Sampingan hanya menambah jatah setelah benar-benar dicatat, jadi bulan sepi kembali ke jatah dari gaji.
  * - Kebutuhan/Keinginan/Tabungan terpakai = pengeluaran kategori yang masuk kelompok itu.
  * - Tabungan juga bertambah dari setoran target tabungan ([goalDeposits]) dan transfer ke dompet
  *   tabungan ([savingsTransfers]); keduanya bukan pengeluaran tapi memang "menyisihkan".
@@ -129,9 +138,8 @@ fun computeAllocation(
     zone: ZoneId = ZoneId.systemDefault(),
 ): AllocationResult {
     val inRange = items.filter { it.isCashflow && Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() in range }
-    val income = inRange.filter { it.type == TransactionType.INCOME }
     val salary = salaryIn(items, range, zone)
-    val extra = income.filterNot { isRoutineIncome(it.categoryName) }.sumOf { it.amount }
+    val extra = extraIncomeIn(items, range, zone)
     val used = mutableMapOf(Bucket.NEEDS to 0L, Bucket.WANTS to 0L, Bucket.SAVINGS to goalDeposits + savingsTransfers)
     val perCategory = mutableMapOf<Bucket, MutableMap<String, Long>>()
     var unmapped = 0L
@@ -143,11 +151,12 @@ fun computeAllocation(
         val name = t.categoryName ?: "Tanpa kategori"
         perCategory.getOrPut(target) { mutableMapOf() }.merge(name, t.amount, Long::plus)
     }
-    val allocation = plan.allocate(salary)
+    val allocation = plan.allocate(salary + extra)
+    val fromSalary = plan.allocate(salary)
     return AllocationResult(
         salary = salary,
         extraIncome = extra,
-        buckets = Bucket.entries.map { BucketProgress(it, allocation.getValue(it), used.getValue(it)) },
+        buckets = Bucket.entries.map { BucketProgress(it, allocation.getValue(it), used.getValue(it), fromSalary.getValue(it)) },
         breakdown = perCategory.mapValues { (_, m) -> m.entries.sortedByDescending { it.value }.map { it.key to it.value } },
         unmapped = unmapped,
     )
@@ -198,12 +207,23 @@ fun salaryIn(items: List<TransactionItem>, range: ClosedRange<LocalDate>, zone: 
     }.sumOf { it.amount }
 }
 
+/** Pemasukan sampingan (semua pemasukan selain gaji: usaha, jasa, bonus, THR, bunga) yang masuk di [range]. */
+fun extraIncomeIn(items: List<TransactionItem>, range: ClosedRange<LocalDate>, zone: ZoneId = ZoneId.systemDefault()): Long =
+    items.filter {
+        it.isCashflow && it.type == TransactionType.INCOME && !isRoutineIncome(it.categoryName) &&
+            Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() in range
+    }.sumOf { it.amount }
+
+/** Dasar pembagian periode [range] = gaji + pemasukan sampingan. */
+fun allocationBase(items: List<TransactionItem>, range: ClosedRange<LocalDate>, zone: ZoneId = ZoneId.systemDefault()): Long =
+    salaryIn(items, range, zone) + extraIncomeIn(items, range, zone)
+
 /**
- * Batas belanja periode: bila alokasi aktif dan gaji sudah dicatat = jatah kebutuhan + keinginan,
+ * Batas belanja periode: bila alokasi aktif dan sudah ada dasar pembagian (gaji/sampingan) = jatah kebutuhan + keinginan,
  * selain itu batas bulanan manual dari pengaturan.
  */
-fun effectiveSpendingLimit(plan: AllocationPlan?, salary: Long, manualLimit: Long): Long =
-    if (plan != null && salary > 0) plan.spendingLimit(salary) else manualLimit
+fun effectiveSpendingLimit(plan: AllocationPlan?, base: Long, manualLimit: Long): Long =
+    if (plan != null && base > 0) plan.spendingLimit(base) else manualLimit
 
 /** Pemasukan berkategori gaji (gaji, salary, upah, honor). Bonus/THR sengaja tidak termasuk. */
 fun isRoutineIncome(categoryName: String?): Boolean {
@@ -211,13 +231,6 @@ fun isRoutineIncome(categoryName: String?): Boolean {
     if (listOf("bonus", "thr", "hadiah", "jual", "investasi", "dividen", "bunga").any { it in n }) return false
     return listOf("gaji", "salary", "upah", "honor").any { it in n }
 }
-
-/** Saran pembagian rezeki tambahan (bonus/THR): utamakan dana darurat & tabungan. */
-fun windfallSplit(amount: Long): Map<Bucket, Long> = mapOf(
-    Bucket.SAVINGS to amount * 50 / 100,
-    Bucket.WANTS to amount * 30 / 100,
-    Bucket.NEEDS to amount - amount * 50 / 100 - amount * 30 / 100,
-)
 
 /** Target dana darurat yang disarankan dari gaji [salary]: 3× (minimal) dan 6× (ideal) jatah kebutuhan. */
 fun emergencyTarget(plan: AllocationPlan, salary: Long): Pair<Long, Long> {

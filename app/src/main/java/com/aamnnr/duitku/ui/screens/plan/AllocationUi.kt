@@ -65,7 +65,6 @@ import com.aamnnr.duitku.domain.PayCycle
 import com.aamnnr.duitku.domain.WalletWithBalance
 import com.aamnnr.duitku.domain.allocationPresets
 import com.aamnnr.duitku.domain.emergencyTarget
-import com.aamnnr.duitku.domain.windfallSplit
 import com.aamnnr.duitku.ui.components.EmphasizedEasing
 import com.aamnnr.duitku.ui.components.KokoCard
 import com.aamnnr.duitku.ui.components.Mood
@@ -118,16 +117,22 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
     Column(Modifier.fillMaxWidth().glassSurface().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Gaji periode ${a.cycle.label(a.cycle.monthOf(today))}", style = MaterialTheme.typography.labelLarge,
+                Text("Dasar pembagian ${a.cycle.label(a.cycle.monthOf(today))}", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (result.salaryRecorded) {
-                    Text(formatRupiah(result.salary), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (result.hasBase) {
+                    Text(formatRupiah(result.base), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 } else {
-                    Text("Belum dicatat", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                    Text("Belum ada gaji", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Ubah alokasi", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (result.hasBase) {
+            Spacer(Modifier.height(6.dp))
+            SourceRow("Gaji", if (result.salaryRecorded) formatRupiah(result.salary) else "belum dicatat")
+            SourceRow("Pemasukan sampingan", formatRupiah(result.extraIncome))
+            Spacer(Modifier.height(4.dp))
         }
         if (result.salaryRecorded) {
             Text("Sisa $daysLeft hari sampai gajian berikutnya", style = MaterialTheme.typography.bodySmall,
@@ -147,16 +152,20 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
         Spacer(Modifier.height(6.dp))
         Text(Bucket.entries.joinToString("  ·  ") { "${it.short} ${plan.percent(it)}%" },
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (result.extraIncome > 0) {
-            val split = windfallSplit(result.extraIncome)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Rezeki tambahan ${formatRupiah(result.extraIncome)} (bonus/lainnya) tidak ikut dibagi. Saran: tabungan " +
-                    "${formatCompact(split.getValue(Bucket.SAVINGS))}, keinginan ${formatCompact(split.getValue(Bucket.WANTS))}, " +
-                    "kebutuhan ${formatCompact(split.getValue(Bucket.NEEDS))}.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Pemasukan selain gaji (usaha, jasa, bonus, bunga) ikut dibagi setelah masuk. Untuk jual beli, catat keuntungannya saja.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SourceRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text("• $label", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -186,7 +195,7 @@ internal fun GroupCard(
     val b = progress
     val over = salaryRecorded && b.used > b.allocated
     val status: Pair<String, Color> = when {
-        !salaryRecorded -> "Terpakai ${formatRupiah(b.used)} · jatah muncul setelah gaji dicatat" to MaterialTheme.colorScheme.onSurfaceVariant
+        !salaryRecorded -> "Terpakai ${formatRupiah(b.used)} · jatah muncul setelah gaji atau pemasukan dicatat" to MaterialTheme.colorScheme.onSurfaceVariant
         b.bucket == Bucket.SAVINGS -> when {
             b.used >= b.allocated -> "Target periode ini tercapai" to IncomeGreen
             else -> "Kurang ${formatRupiah(b.remaining)} · sisihkan di awal periode" to WarnAmber
@@ -215,6 +224,11 @@ internal fun GroupCard(
                 Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                     Box(Modifier.fillMaxWidth(b.ratio.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(50)).background(barColor))
                 }
+            }
+            if (salaryRecorded && b.fromSide > 0) {
+                Spacer(Modifier.height(6.dp))
+                Text("Jatah: gaji ${formatCompact(b.fromSalary)} + sampingan ${formatCompact(b.fromSide)}",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(8.dp))
             Text(status.first, style = MaterialTheme.typography.labelMedium, color = status.second)

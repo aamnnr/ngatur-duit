@@ -293,7 +293,7 @@ fun PlanScreen(
             item { SalaryCard(a, onEdit = { allocDialog = true }, onRecordSalary = onRecordSalary) }
             item {
                 GroupCard(
-                    result.buckets[0], result.breakdown[Bucket.NEEDS].orEmpty(), result.salaryRecorded, daysLeft,
+                    result.buckets[0], result.breakdown[Bucket.NEEDS].orEmpty(), result.hasBase, daysLeft,
                     summary = listOfNotNull("Rincian", s.bills.size.takeIf { it > 0 }?.let { "$it tagihan" },
                         needsBudgets.size.takeIf { it > 0 }?.let { "$it batas" }).joinToString(" · "),
                 ) {
@@ -306,7 +306,7 @@ fun PlanScreen(
             }
             item {
                 GroupCard(
-                    result.buckets[1], result.breakdown[Bucket.WANTS].orEmpty(), result.salaryRecorded, daysLeft,
+                    result.buckets[1], result.breakdown[Bucket.WANTS].orEmpty(), result.hasBase, daysLeft,
                     summary = listOfNotNull("Rincian", wantsBudgets.size.takeIf { it > 0 }?.let { "$it batas" }).joinToString(" · "),
                 ) {
                     if (result.unmapped > 0) {
@@ -318,7 +318,7 @@ fun PlanScreen(
             }
             item {
                 GroupCard(
-                    result.buckets[2], result.breakdown[Bucket.SAVINGS].orEmpty(), result.salaryRecorded, daysLeft,
+                    result.buckets[2], result.breakdown[Bucket.SAVINGS].orEmpty(), result.hasBase, daysLeft,
                     summary = "Dana darurat & ${s.goals.size} target",
                 ) {
                     EmergencyLine(plan, result.salary, s.goals.firstOrNull { it.goal.id == plan.emergencyGoalId }) { allocDialog = true }
