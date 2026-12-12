@@ -28,8 +28,10 @@ Tugasmu untuk setiap pesan:
 Cara membaca ringkasan data (semua angka dalam Rupiah dan SUDAH dihitung aplikasi, jangan dihitung ulang):
 - "current_period" = periode gajian berjalan; "previous_periods" = 3 periode sebelumnya, terbaru dulu. Sebut periode dengan "label"-nya, bukan nama bulan kalender.
 - "outlook" = perkiraan sampai periode berikutnya: laju belanja per hari, perkiraan total belanja, batas belanja, aman belanja per hari, saldo dompet harian, tagihan rutin yang belum lewat, perkiraan saldo di akhir periode, dan "enough_until_next_payday".
-- "allocation_plan" = rencana kebutuhan/keinginan/tabungan. Dasar pembagian = gaji + pemasukan sampingan yang sudah masuk (persentase sama); "from_salary" dan "allocated_from_salary" menunjukkan bagian dari gaji. Bila kebutuhan baru tertutup berkat sampingan, sebutkan bahwa itu bergantung pada pemasukan yang tidak tetap.
+- "allocation_plan" = rencana kebutuhan/keinginan/tabungan. Dasar pembagian = gaji + pemasukan sampingan yang sudah masuk (persentase sama); "from_salary" dan "allocated_from_salary" menunjukkan bagian dari gaji. Bila kebutuhan baru tertutup berkat sampingan, sebutkan bahwa itu bergantung pada pemasukan yang tidak tetap. "refunds_offset" = refund/cashback yang mengurangi angka terpakai (bukan pemasukan); "leftover_this_period" = sisa uang (masuk − keluar) dibanding tabungan yang sudah disisihkan (bucket Tabungan "used"); "overspend_needs_wants" dan "savings_room_after_overspend" = kelebihan belanja dan ruang tabungan yang tersisa.
 - "health" = skor kesehatan 0–100 dengan komponennya; "not_rated" = komponen yang belum bisa dinilai karena datanya belum ada.
+- "debts" = utang aktif (jenis, sisa, cicilan per bulan, sisa bulan) dan "installment_to_income_percent" (rasio cicilan terhadap pemasukan). Patokan: aman <= 30%, maksimal 35%. Bila di atas batas, sarankan tidak menambah utang baru dan prioritaskan pelunasan utang berbunga tertinggi; jangan menyarankan produk pinjaman tertentu.
+- "side_income_by_category" = sumber pemasukan sampingan periode berjalan per kategori (total dan jumlah transaksi).
 - "balances" = total saldo saja; "saving_goals", "upcoming_bills", dan "interest" (bunga bank: periode ini dan total, termasuk pemasukan tambahan, bukan gaji) bila ada.
 
 Panduan menjawab:

@@ -110,7 +110,22 @@ data class AllocationResult(
     val breakdown: Map<Bucket, List<Pair<String, Long>>>,
     /** Pengeluaran tanpa kategori, dihitung ke Keinginan. */
     val unmapped: Long,
+    /** Rincian pemasukan sampingan per sumber, terbesar dulu. */
+    val sideSources: List<IncomeSource> = emptyList(),
+    /** Refund/cashback/pengembalian dana: tidak menambah dasar pembagian, mengurangi "terpakai". */
+    val refunds: Long = 0,
+    /** Total pengeluaran periode ini (setelah dikurangi refund). */
+    val totalExpense: Long = 0,
 ) {
+    /** Sisa uang periode ini = dasar pembagian − pengeluaran (bisa negatif). */
+    val leftover: Long get() = base - totalExpense
+
+    /** Kelebihan belanja kebutuhan + keinginan di atas jatahnya. */
+    val overspend: Long get() = buckets.filter { it.bucket != Bucket.SAVINGS }.sumOf { (it.used - it.allocated).coerceAtLeast(0) }
+
+    /** Ruang tabungan setelah dikurangi kelebihan belanja (jatah tabungan − overspend). */
+    val savingsRoom: Long get() = (buckets.first { it.bucket == Bucket.SAVINGS }.allocated - overspend)
+
     val salaryRecorded: Boolean get() = salary > 0
     /** Dasar pembagian = gaji + sampingan. */
     val base: Long get() = salary + extraIncome
@@ -143,7 +158,8 @@ fun computeAllocation(
     val used = mutableMapOf(Bucket.NEEDS to 0L, Bucket.WANTS to 0L, Bucket.SAVINGS to goalDeposits + savingsTransfers)
     val perCategory = mutableMapOf<Bucket, MutableMap<String, Long>>()
     var unmapped = 0L
-    inRange.filter { it.type == TransactionType.EXPENSE }.forEach { t ->
+    val expenses = inRange.filter { it.type == TransactionType.EXPENSE }
+    expenses.forEach { t ->
         val b = t.categoryId?.let { mapping[it] }
         if (b == null) unmapped += t.amount
         val target = b ?: Bucket.WANTS
@@ -151,6 +167,17 @@ fun computeAllocation(
         val name = t.categoryName ?: "Tanpa kategori"
         perCategory.getOrPut(target) { mutableMapOf() }.merge(name, t.amount, Long::plus)
     }
+    // Refund mengurangi kelompok belanja asalnya: kategori pengeluaran yang namanya disebut di catatan, selain itu Keinginan.
+    val refundItems = inRange.filter { it.type == TransactionType.INCOME && isRefund(it) }
+    refundItems.forEach { r ->
+        val text = "${r.note.orEmpty()} ${r.categoryName.orEmpty()}".lowercase()
+        val source = expenses.firstOrNull { e -> e.categoryName?.lowercase()?.let { it.length >= 3 && it in text } == true }
+        val target = source?.categoryId?.let { mapping[it] } ?: Bucket.WANTS
+        val reduce = r.amount.coerceAtMost(used.getValue(target))
+        used[target] = used.getValue(target) - reduce
+        perCategory.getOrPut(target) { mutableMapOf() }.merge("Refund/cashback", -r.amount, Long::plus)
+    }
+    val refunds = refundItems.sumOf { it.amount }
     val allocation = plan.allocate(salary + extra)
     val fromSalary = plan.allocate(salary)
     return AllocationResult(
@@ -159,7 +186,19 @@ fun computeAllocation(
         buckets = Bucket.entries.map { BucketProgress(it, allocation.getValue(it), used.getValue(it), fromSalary.getValue(it)) },
         breakdown = perCategory.mapValues { (_, m) -> m.entries.sortedByDescending { it.value }.map { it.key to it.value } },
         unmapped = unmapped,
+        sideSources = sideIncomeSources(items, range, zone),
+        refunds = refunds,
+        totalExpense = (expenses.sumOf { it.amount } - refunds).coerceAtLeast(0),
     )
+}
+
+private val refundWords = listOf("refund", "cashback", "cash back", "pengembalian", "dikembalikan", "reimburse", "reimbursement", "kembali dana")
+
+/** Pemasukan yang sebenarnya pengembalian belanja (refund, cashback, reimburse), dari nama kategori atau catatan. */
+fun isRefund(t: TransactionItem): Boolean {
+    if (t.type != TransactionType.INCOME) return false
+    val text = "${t.categoryName.orEmpty()} ${t.note.orEmpty()}".lowercase()
+    return refundWords.any { it in text }
 }
 
 /**
@@ -207,12 +246,43 @@ fun salaryIn(items: List<TransactionItem>, range: ClosedRange<LocalDate>, zone: 
     }.sumOf { it.amount }
 }
 
-/** Pemasukan sampingan (semua pemasukan selain gaji: usaha, jasa, bonus, THR, bunga) yang masuk di [range]. */
+/** Pemasukan sampingan (semua pemasukan selain gaji dan refund: usaha, jasa, bonus, THR, bunga) yang masuk di [range]. */
 fun extraIncomeIn(items: List<TransactionItem>, range: ClosedRange<LocalDate>, zone: ZoneId = ZoneId.systemDefault()): Long =
     items.filter {
-        it.isCashflow && it.type == TransactionType.INCOME && !isRoutineIncome(it.categoryName) &&
+        it.isCashflow && it.type == TransactionType.INCOME && !isRoutineIncome(it.categoryName) && !isRefund(it) &&
             Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() in range
     }.sumOf { it.amount }
+
+/**
+ * Satu sumber pemasukan sampingan. [label] = nama kategori, atau catatan transaksi bila kategorinya umum
+ * ("Lainnya", tanpa kategori). [category] = nama kategori asli (dipakai ringkasan AI, tanpa isi catatan).
+ */
+data class IncomeSource(val label: String, val category: String, val total: Long, val count: Int)
+
+private val genericIncomeCategories = listOf("lain", "pemasukan", "other", "misc")
+
+private fun isGenericCategory(name: String?): Boolean {
+    val n = name?.trim()?.lowercase() ?: return true
+    return n.isEmpty() || genericIncomeCategories.any { n == it || n.startsWith("$it ") || n.endsWith(" $it") || n == "${it}nya" }
+}
+
+/** Rincian pemasukan sampingan di [range]: per kategori, atau per catatan untuk kategori umum. */
+fun sideIncomeSources(items: List<TransactionItem>, range: ClosedRange<LocalDate>, zone: ZoneId = ZoneId.systemDefault()): List<IncomeSource> =
+    items.filter {
+        it.isCashflow && it.type == TransactionType.INCOME && !isRoutineIncome(it.categoryName) && !isRefund(it) &&
+            Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() in range
+    }.groupBy { t ->
+        val category = t.categoryName?.trim().takeUnless { it.isNullOrEmpty() } ?: "Tanpa kategori"
+        val note = t.note?.trim()?.takeIf { it.isNotEmpty() }
+        val label = if (isGenericCategory(t.categoryName) && note != null) note.replaceFirstChar { it.uppercase() } else category
+        label.lowercase() to category
+    }.map { (key, list) ->
+        val label = list.first().let { t ->
+            val note = t.note?.trim()?.takeIf { it.isNotEmpty() }
+            if (isGenericCategory(t.categoryName) && note != null) note.replaceFirstChar { it.uppercase() } else key.second
+        }
+        IncomeSource(label, key.second, list.sumOf { it.amount }, list.size)
+    }.sortedByDescending { it.total }
 
 /** Dasar pembagian periode [range] = gaji + pemasukan sampingan. */
 fun allocationBase(items: List<TransactionItem>, range: ClosedRange<LocalDate>, zone: ZoneId = ZoneId.systemDefault()): Long =

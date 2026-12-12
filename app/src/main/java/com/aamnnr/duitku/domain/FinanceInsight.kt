@@ -109,6 +109,8 @@ fun financialHealth(
     lastPeriod: PeriodDigest?,
     olderPeriods: List<PeriodDigest>,
     savingsBalance: Long,
+    /** Ringkasan utang; null = tidak dinilai. */
+    debts: DebtSummary? = null,
 ): FinancialHealth {
     val parts = mutableListOf<HealthPart>()
     val missing = mutableListOf<String>()
@@ -152,6 +154,22 @@ fun financialHealth(
         val word = if (change <= 0) "turun ${-change}%" else "naik $change%"
         parts += HealthPart("Tren belanja", pts, 20, "Belanja periode lalu $word dibanding rata-rata sebelumnya")
     } else missing += "Tren belanja: riwayat kurang dari 2 periode"
+
+    if (debts != null) {
+        val dsr = debts.dsrPercent
+        when {
+            debts.active.isEmpty() -> parts += HealthPart("Cicilan", 20, 20, "Tidak ada utang aktif")
+            dsr == null -> missing += "Cicilan: belum ada pemasukan untuk menghitung rasio cicilan"
+            else -> {
+                val pts = when {
+                    dsr <= DebtSummary.DSR_SAFE -> 20
+                    dsr >= 50 -> 0
+                    else -> (20 * (50 - dsr)) / (50 - DebtSummary.DSR_SAFE)
+                }
+                parts += HealthPart("Cicilan", pts, 20, "Cicilan $dsr% dari pemasukan (aman ≤ ${DebtSummary.DSR_SAFE}%, maks ${DebtSummary.DSR_MAX}%)")
+            }
+        }
+    }
 
     val max = parts.sumOf { it.max }
     val score = if (max > 0) (parts.sumOf { it.points } * 100) / max else 0

@@ -28,6 +28,7 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val settings = SettingsRepository(db)
     val plans = com.aamnnr.duitku.data.repository.PlanRepository(db)
     val notificationDrafts = com.aamnnr.duitku.data.repository.NotificationDraftRepository(db)
+    val debts = com.aamnnr.duitku.data.repository.DebtRepository(db, transactions)
     val database: AppDatabase get() = db
     /** Asisten AI & scan struk lewat Worker AI di Cloudflare Workers (tanpa akun, tanpa database). */
     val ai = com.aamnnr.duitku.data.remote.AiService()

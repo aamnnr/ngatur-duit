@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -131,7 +132,7 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
         if (result.hasBase) {
             Spacer(Modifier.height(6.dp))
             SourceRow("Gaji", if (result.salaryRecorded) formatRupiah(result.salary) else "belum dicatat")
-            SourceRow("Pemasukan sampingan", formatRupiah(result.extraIncome))
+            SideIncomeRows(result.extraIncome, result.sideSources)
             Spacer(Modifier.height(4.dp))
         }
         if (result.salaryRecorded) {
@@ -157,6 +158,42 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
             "Pemasukan selain gaji (usaha, jasa, bonus, bunga) ikut dibagi setelah masuk. Untuk jual beli, catat keuntungannya saja.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Baris "Pemasukan sampingan" yang bisa diketuk untuk melihat rincian sumbernya. */
+@Composable
+private fun SideIncomeRows(total: Long, sources: List<com.aamnnr.duitku.domain.IncomeSource>) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val rotation by animateFloatAsState(if (open) 180f else 0f, tween(260), label = "side")
+    val canOpen = sources.isNotEmpty()
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .then(if (canOpen) Modifier.clickable { open = !open } else Modifier)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("• Pemasukan sampingan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f))
+        Text(formatRupiah(total), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        if (canOpen) {
+            Icon(Icons.Outlined.KeyboardArrowDown, if (open) "Tutup rincian sampingan" else "Lihat rincian sampingan",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp).size(18.dp).graphicsLayer { rotationZ = rotation })
+        }
+    }
+    AnimatedVisibility(open && canOpen, enter = fadeIn(tween(200)) + expandVertically(tween(280, easing = EmphasizedEasing)),
+        exit = fadeOut(tween(120)) + shrinkVertically(tween(220, easing = EmphasizedEasing))) {
+        Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 2.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            sources.forEach { src ->
+                Row(Modifier.fillMaxWidth()) {
+                    Text(src.label + if (src.count > 1) " (${src.count}×)" else "",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f))
+                    Text(formatRupiah(src.total), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }
 
@@ -200,7 +237,7 @@ internal fun GroupCard(
             b.used >= b.allocated -> "Target periode ini tercapai" to IncomeGreen
             else -> "Kurang ${formatRupiah(b.remaining)} · sisihkan di awal periode" to WarnAmber
         }
-        over -> "Lebih ${formatRupiah(-b.remaining)} dari jatah" to ExpenseRed
+        over -> "Lebih ${formatRupiah(-b.remaining)} dari jatah · mengurangi ruang tabungan" to ExpenseRed
         b.ratio >= 0.85f -> "Sisa ${formatRupiah(b.remaining)} · aman ${formatCompact(b.remaining / daysLeft)}/hari" to WarnAmber
         else -> "Sisa ${formatRupiah(b.remaining)} · aman ${formatCompact(b.remaining / daysLeft)}/hari" to IncomeGreen
     }
@@ -443,5 +480,41 @@ fun PaydayFields(
         val c = PayCycle(day, shift, nextDay)
         Text("Periode sekarang: ${c.label(c.monthOf(LocalDate.now()))}", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Kenyataan di kartu Tabungan: sisa uang periode ini (masuk − keluar) dibanding yang sudah disisihkan,
+ * dan dampak belanja yang melebihi jatah terhadap ruang tabungan.
+ */
+@Composable
+internal fun SavingsReality(result: com.aamnnr.duitku.domain.AllocationResult) {
+    val saved = result.buckets.first { it.bucket == Bucket.SAVINGS }.used
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row {
+            Text("Sisa uang periode ini", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            Text(formatRupiah(result.leftover), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                color = if (result.leftover >= 0) IncomeGreen else ExpenseRed)
+        }
+        Row {
+            Text("Sudah disisihkan", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            Text(formatRupiah(saved), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        }
+        val note = when {
+            result.leftover < 0 -> "Pengeluaran sudah melebihi pemasukan periode ini; selisihnya terambil dari saldo/tabungan lama."
+            result.leftover > saved -> "${formatRupiah(result.leftover - saved)} masih mengendap di dompet harian. Pindahkan ke dompet tabungan agar tidak terpakai."
+            else -> "Sisa uang sudah disisihkan semua."
+        }
+        Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (result.overspend > 0) {
+            Text(
+                "Belanja kebutuhan/keinginan lebih ${formatRupiah(result.overspend)} dari jatah, jadi ruang tabungan periode ini tinggal " +
+                    "${formatRupiah(result.savingsRoom.coerceAtLeast(0))}" + if (result.savingsRoom < 0) " (sudah habis)." else ".",
+                style = MaterialTheme.typography.labelSmall, color = ExpenseRed,
+            )
+        }
     }
 }

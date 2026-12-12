@@ -77,15 +77,24 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
     }
     val limit = effectiveSpendingLimit(plan, allocation?.base ?: 0, c.settings.monthlyLimit(pid).first())
 
-    val bills = detectRecurring(items, today).filter { it.nextDue in today..current.endInclusive }
-    val outlook = periodOutlook(currentDigest, today, limit, spendable, bills.sumOf { it.typicalAmount })
+    val debtList = c.debts.observeDebts(pid).first()
+    val debtPayments = c.debts.observePayments(pid).first()
+    val debtProgress = debtList.map { com.aamnnr.duitku.domain.debtProgress(it, debtPayments, current, today) }
+    val debtSummary = com.aamnnr.duitku.domain.debtSummary(
+        debtProgress, com.aamnnr.duitku.ui.screens.plan.monthlyIncomeFor(items, cycle, today),
+    )
+    val debtNames = debtList.map { it.name.lowercase() }.toSet()
+    // Tagihan rutin yang ternyata cicilan utang tidak dihitung dua kali.
+    val bills = detectRecurring(items, today).filter { it.nextDue in today..current.endInclusive && it.name.lowercase() !in debtNames }
+    val unpaidInstallments = debtProgress.filter { it.dueUnpaid }.sumOf { (it.debt.monthly - it.paidThisPeriod).coerceIn(0, it.remaining) }
+    val outlook = periodOutlook(currentDigest, today, limit, spendable, bills.sumOf { it.typicalAmount } + unpaidInstallments)
     val interestSettings = c.settings.interestSettings(pid).first()
     val interestTotal = c.transactions.observeInterestTotals(pid).first().sumOf { it.total }
     val interestThisPeriod = items.filter {
         it.isCashflow && it.type == TransactionType.INCOME && isInterestCategory(it.categoryName) &&
             java.time.Instant.ofEpochMilli(it.date).atZone(java.time.ZoneId.systemDefault()).toLocalDate() in current
     }.sumOf { it.amount }
-    val health = financialHealth(outlook, pastDigests.firstOrNull(), pastDigests.drop(1), savingsBalance)
+    val health = financialHealth(outlook, pastDigests.firstOrNull(), pastDigests.drop(1), savingsBalance, debtSummary)
 
     return buildJsonObject {
         put("today", today.toString())
@@ -98,6 +107,16 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
             }
         }
         put("outlook", outlookJson(outlook))
+        // Sumber pemasukan sampingan per kategori (tanpa isi catatan transaksi).
+        val sideByCategory = com.aamnnr.duitku.domain.sideIncomeSources(items, current)
+            .groupBy { it.category }
+            .map { (cat, list) -> Triple(cat, list.sumOf { it.total }, list.sumOf { it.count }) }
+            .sortedByDescending { it.second }
+        putJsonArray("side_income_by_category") {
+            sideByCategory.take(8).forEach { (cat, total, count) ->
+                addJsonObject { put("category", cat); put("total", total); put("count", count) }
+            }
+        }
         if (plan != null && allocation != null) {
             putJsonObject("allocation_plan") {
                 put("needs_percent", plan.needs)
@@ -119,6 +138,10 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
                     }
                 }
                 put("uncategorized_expense", allocation.unmapped)
+                put("refunds_offset", allocation.refunds)
+                put("leftover_this_period", allocation.leftover)
+                put("overspend_needs_wants", allocation.overspend)
+                put("savings_room_after_overspend", allocation.savingsRoom)
             }
         } else {
             put("allocation_plan", "belum diatur")
@@ -155,6 +178,27 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
                 put("total_received_all_time", interestTotal)
                 put("wallets_earning_interest", interestSettings.size)
                 putJsonArray("rates_percent_per_year") { interestSettings.values.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.ratePercent)) } }
+            }
+        }
+        // Utang: jenis & nominal saja, tanpa nama.
+        putJsonObject("debts") {
+            put("active_count", debtSummary.active.size)
+            put("total_remaining", debtSummary.totalRemaining)
+            put("monthly_installments", debtSummary.monthlyObligation)
+            debtSummary.dsrPercent?.let { put("installment_to_income_percent", it) }
+            put("level", debtSummary.level)
+            put("guideline", "aman <= ${com.aamnnr.duitku.domain.DebtSummary.DSR_SAFE}%, maksimal ${com.aamnnr.duitku.domain.DebtSummary.DSR_MAX}% dari pemasukan")
+            putJsonArray("items") {
+                debtSummary.active.take(8).forEach { d ->
+                    addJsonObject {
+                        put("kind", d.debt.kind.label)
+                        put("remaining", d.remaining)
+                        if (d.debt.monthly > 0) put("monthly", d.debt.monthly)
+                        if (d.debt.rateBp > 0) put("rate_percent_per_year", d.debt.rateBp / 100.0)
+                        d.monthsLeft?.let { put("months_left", it) }
+                        put("unpaid_this_period", d.dueUnpaid)
+                    }
+                }
             }
         }
         put("health", healthJson(health))

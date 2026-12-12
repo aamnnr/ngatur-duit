@@ -21,7 +21,8 @@ fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
                     "• nama kategori, dompet, dan target tabungan\n" +
                     "• ringkasan per periode gajian (periode ini dan 3 sebelumnya): total pemasukan, " +
                     "pengeluaran per kategori, rencana alokasi, perkiraan sampai gajian, skor kesehatan\n" +
-                    "• total saldo dompet harian dan total tabungan (tanpa nama rekening)\n\n" +
+                    "• total saldo dompet harian dan total tabungan (tanpa nama rekening)\n" +
+                    "• utang & cicilan: jenis, sisa, cicilan per bulan, dan rasio cicilan (tanpa nama utang)\n\n" +
                     "Isi catatan transaksi dan saldo per dompet tidak dikirim. Semua angka dihitung di HP.\n\n" +
                     "Karena memakai layanan gratis, Google dapat memakai data ini untuk meningkatkan layanannya. " +
                     "Hindari mengirim data sensitif seperti nomor rekening atau PIN.",

@@ -106,6 +106,62 @@ class AllocationTest {
     }
 
     @Test
+    fun sideSourcesGroupByCategoryOrNote() {
+        val range = LocalDate.of(2026, 11, 6)..LocalDate.of(2026, 12, 5)
+        fun income(day: Int, amount: Long, cat: String?, note: String?) =
+            tx(LocalDate.of(2026, 11, day), amount, TransactionType.INCOME, cat, cat).copy(note = note, id = "$day-$amount")
+        val items = listOf(
+            income(10, 500_000, "Jasa", "desain logo"),
+            income(15, 500_000, "Jasa", "desain poster"),
+            income(12, 300_000, "Lainnya", "jual sepatu"),
+            income(13, 100_000, "Lainnya", "Jual sepatu"),
+            income(14, 50_000, null, "kembalian"),
+            income(7, 5_000_000, "Gaji", null), // gaji tidak masuk rincian
+        )
+        val src = sideIncomeSources(items, range, zone)
+        assertEquals(listOf("Jasa", "Jual sepatu", "Kembalian"), src.map { it.label })
+        assertEquals(2, src[0].count)
+        assertEquals(400_000, src[1].total)
+        assertEquals("Lainnya", src[1].category)
+        assertEquals(1_450_000, src.sumOf { it.total })
+    }
+
+    @Test
+    fun refundReducesUsedAndIsNotIncome() {
+        val range = LocalDate.of(2026, 11, 6)..LocalDate.of(2026, 12, 5)
+        val items = listOf(
+            tx(LocalDate.of(2026, 11, 5), 5_000_000, TransactionType.INCOME, "gaji", "Gaji"),
+            tx(LocalDate.of(2026, 11, 8), 400_000, TransactionType.EXPENSE, "belanja", "Belanja online"),
+            tx(LocalDate.of(2026, 11, 9), 150_000, TransactionType.EXPENSE, "makan", "Makan"),
+            tx(LocalDate.of(2026, 11, 12), 100_000, TransactionType.INCOME, "lain", "Lainnya")
+                .copy(note = "refund belanja online", id = "r1"),
+            tx(LocalDate.of(2026, 11, 13), 20_000, TransactionType.INCOME, "cb", "Cashback"),
+        )
+        val mapping = mapOf("belanja" to Bucket.WANTS, "makan" to Bucket.NEEDS)
+        val r = computeAllocation(items, range, AllocationPlan(50, 30, 20), mapping, zone = zone)
+        assertEquals(0, r.extraIncome) // refund & cashback bukan pemasukan sampingan
+        assertEquals(5_000_000, r.base)
+        assertEquals(120_000, r.refunds)
+        assertEquals(280_000, r.buckets.first { it.bucket == Bucket.WANTS }.used) // 400rb − 120rb
+        assertEquals(150_000, r.buckets.first { it.bucket == Bucket.NEEDS }.used)
+        assertEquals(430_000, r.totalExpense)
+        assertEquals(4_570_000, r.leftover)
+        assertTrue(r.sideSources.isEmpty())
+    }
+
+    @Test
+    fun overspendEatsSavingsRoom() {
+        val range = LocalDate.of(2026, 11, 6)..LocalDate.of(2026, 12, 5)
+        val items = listOf(
+            tx(LocalDate.of(2026, 11, 5), 5_000_000, TransactionType.INCOME, "gaji", "Gaji"),
+            tx(LocalDate.of(2026, 11, 8), 1_800_000, TransactionType.EXPENSE, "hobi", "Hobi"), // jatah keinginan 1,5jt
+        )
+        val r = computeAllocation(items, range, AllocationPlan(50, 30, 20), mapOf("hobi" to Bucket.WANTS), zone = zone)
+        assertEquals(300_000, r.overspend)
+        assertEquals(700_000, r.savingsRoom) // 1jt − 300rb
+    }
+
+    @Test
     fun sideIncomeAloneStillGivesAllowance() {
         val range = LocalDate.of(2026, 11, 6)..LocalDate.of(2026, 12, 5)
         val items = listOf(tx(LocalDate.of(2026, 11, 20), 1_000_000, TransactionType.INCOME, "jasa", "Jasa"))

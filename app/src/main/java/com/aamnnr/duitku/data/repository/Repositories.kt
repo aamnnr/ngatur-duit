@@ -304,7 +304,7 @@ private const val KEY_THEME = "theme_mode"
 private const val KEY_LAST_WALLET = "last_wallet_id"
 private const val KEY_AI_CONSENT = "ai_consent"
 /** Naikkan bila data yang dikirim ke AI bertambah, supaya pengguna menyetujui teks yang baru. */
-private const val AI_CONSENT_VERSION = "v2"
+private const val AI_CONSENT_VERSION = "v3"
 private const val KEY_DISPLAY_NAME = "display_name"
 private const val KEY_HIDE_BALANCE = "hide_balance"
 private fun keyMonthlyLimit(profileId: String) = "monthly_limit_$profileId"

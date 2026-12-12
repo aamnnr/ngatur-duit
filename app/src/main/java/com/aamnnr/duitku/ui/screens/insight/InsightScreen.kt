@@ -84,6 +84,9 @@ import kotlinx.coroutines.withContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
+import com.aamnnr.duitku.domain.isRoutineIncome
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -148,6 +151,8 @@ data class InsightState(
     val series: List<Long> = emptyList(),
     val seriesLabels: List<String> = emptyList(),
     val categories: List<CategoryTotal> = emptyList(),
+    /** Pemasukan per kategori di periode ini. */
+    val incomeCategories: List<CategoryTotal> = emptyList(),
     val notes: List<InsightNote> = emptyList(),
     val items: List<TransactionItem> = emptyList(),
     val loading: Boolean = false,
@@ -180,7 +185,8 @@ class InsightViewModel(c: AppContainer) : ViewModel() {
             c.transactions.observeItems(pid, p.start.startMillis(), p.end.endMillis()),
             c.transactions.observeSummary(pid, prev.start.startMillis(), prev.end.endMillis()),
             c.transactions.observeCategoryTotals(pid, TransactionType.EXPENSE, p.start.startMillis(), p.end.endMillis()),
-        ) { items, prevSummary, categories ->
+            c.transactions.observeCategoryTotals(pid, TransactionType.INCOME, p.start.startMillis(), p.end.endMillis()),
+        ) { items, prevSummary, categories, incomeCategories ->
             val stats = computeStats(items, p.start, p.end)
             val (series, labels) = if (p.type == PeriodType.MONTH) {
                 dailyExpenses(items, p.start, p.end) to
@@ -191,7 +197,7 @@ class InsightViewModel(c: AppContainer) : ViewModel() {
                     p.start.plusMonths(it.toLong()).month.getDisplayName(TextStyle.SHORT, LocaleID)
                 }
             }
-            InsightState(p, stats, prevSummary.expense, series, labels, categories, buildNotes(items, stats, categories), items)
+            InsightState(p, stats, prevSummary.expense, series, labels, categories, incomeCategories, buildNotes(items, stats, categories), items)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightState(loading = true))
 
@@ -316,13 +322,28 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
             }
         }
         item {
+            var showIncome by rememberSaveable { mutableStateOf(false) }
             KopiCard(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("Rincian kategori", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (s.categories.isEmpty()) {
-                    EmptyState("Belum ada pengeluaran", "Rincian muncul setelah kamu mencatat pengeluaran di periode ini.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Rincian kategori", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f))
+                    FilterChip(selected = !showIncome, onClick = { showIncome = false }, label = { Text("Keluar") })
+                    Spacer(Modifier.width(6.dp))
+                    FilterChip(selected = showIncome, onClick = { showIncome = true }, label = { Text("Masuk") })
                 }
-                val max = s.categories.maxOfOrNull { it.total } ?: 1L
-                s.categories.forEach { c -> BreakdownRow(c, max) { onOpenCategory(c.categoryId, month) } }
+                val list = if (showIncome) s.incomeCategories else s.categories
+                if (list.isEmpty()) {
+                    if (showIncome) EmptyState("Belum ada pemasukan", "Rincian muncul setelah kamu mencatat pemasukan di periode ini.")
+                    else EmptyState("Belum ada pengeluaran", "Rincian muncul setelah kamu mencatat pengeluaran di periode ini.")
+                }
+                if (showIncome && list.isNotEmpty()) {
+                    val side = list.filterNot { isRoutineIncome(it.name) }.sumOf { it.total }
+                    val salary = list.sumOf { it.total } - side
+                    Text("Gaji ${formatCompact(salary)} · sampingan ${formatCompact(side)}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val max = list.maxOfOrNull { it.total } ?: 1L
+                list.forEach { c -> BreakdownRow(c, max) { onOpenCategory(c.categoryId, month) } }
             }
         }
         if (s.notes.isNotEmpty()) {

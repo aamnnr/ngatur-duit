@@ -88,6 +88,7 @@ import com.aamnnr.duitku.domain.RecurringBill
 import com.aamnnr.duitku.domain.TransactionType
 import com.aamnnr.duitku.domain.budgetProgress
 import com.aamnnr.duitku.domain.computeStats
+import com.aamnnr.duitku.domain.isCashflow
 import com.aamnnr.duitku.domain.detectRecurring
 import com.aamnnr.duitku.ui.AppIcons
 import com.aamnnr.duitku.ui.LocaleID
@@ -133,6 +134,11 @@ data class PlanState(
     val goals: List<GoalWithSaved> = emptyList(),
     val bills: List<RecurringBill> = emptyList(),
     val allocation: AllocationState = AllocationState(),
+    val debts: com.aamnnr.duitku.domain.DebtSummary = com.aamnnr.duitku.domain.debtSummary(emptyList(), 0),
+    /** Pembayaran tertaut per utang (id transaksi). */
+    val debtLinks: Map<String, Set<String>> = emptyMap(),
+    /** Pengeluaran ±4 bulan (untuk menautkan pembayaran lama). */
+    val recentExpenses: List<com.aamnnr.duitku.domain.TransactionItem> = emptyList(),
     val loading: Boolean = false,
 )
 
@@ -168,16 +174,22 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
             ) { plan, map, savingWallets, deposits, wallets -> AllocInputs(plan, map, savingWallets, deposits, wallets) },
             c.settings.salaryWallet(pid),
         ) { a, salaryWallet -> a.copy(salaryWallet = salaryWallet) }
-        combine(base, c.settings.monthlyLimit(pid), c.plans.observeGoals(pid), alloc) { (budgets, cats, items), limit, goals, a ->
+        val debtFlow = combine(c.debts.observeDebts(pid), c.debts.observePayments(pid), ::Pair)
+        combine(base, c.settings.monthlyLimit(pid), c.plans.observeGoals(pid), alloc, debtFlow) { (budgets, cats, items), limit, goals, a, (debts, payments) ->
             val expenseCats = cats.filter { it.type == TransactionType.EXPENSE }
             val mapping = BucketMap.effective(expenseCats.map { it.id to it.name }, a.map)
+            val debtProgress = debts.map { com.aamnnr.duitku.domain.debtProgress(it, payments, range, today) }
             PlanState(
+                debts = com.aamnnr.duitku.domain.debtSummary(debtProgress, monthlyIncomeFor(items, cycle, today)),
+                debtLinks = payments.groupBy { it.debtId }.mapValues { (_, l) -> l.map { it.transactionId }.toSet() },
+                recentExpenses = items.filter { it.type == TransactionType.EXPENSE && !it.isTransfer && !it.isAdjustment },
                 budgets = budgets.map { budgetProgress(it, items, today, cycle) },
                 expenseCategories = expenseCats,
                 monthSpent = computeStats(items.filter { it.date.toLocalDate() in range }, range.start, range.endInclusive).expense,
                 monthlyLimit = limit,
                 goals = goals,
-                bills = detectRecurring(items, today),
+                // Cicilan yang sudah dicatat sebagai utang tampil di kartu utang, bukan di tagihan.
+                bills = detectRecurring(items, today).filter { b -> debts.none { it.name.equals(b.name, true) } },
                 allocation = AllocationState(
                     cycle = cycle,
                     plan = a.plan,
@@ -194,6 +206,15 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState(loading = true))
 
     private suspend fun pid() = c.profiles.activeProfileId.first()
+
+    fun saveDebt(id: String?, f: DebtForm) = viewModelScope.launch {
+        c.debts.save(pid(), id, f.name, f.kind, f.total, f.paidBefore, f.monthly, f.dueDay, f.rateBp, null)
+    }
+    fun deleteDebt(id: String) = viewModelScope.launch { c.debts.delete(id) }
+    fun payDebt(id: String, walletId: String, amount: Long) =
+        viewModelScope.launch { c.debts.pay(id, walletId, amount, System.currentTimeMillis(), null) }
+    fun linkDebt(id: String, txIds: Set<String>) = viewModelScope.launch { c.debts.linkExisting(id, txIds) }
+    fun unlinkDebt(id: String, txId: String) = viewModelScope.launch { c.debts.unlink(id, txId) }
 
     fun saveAllocation(plan: AllocationPlan?, cycle: PayCycle?, savingWallets: Set<String>?, salaryWallet: String?) = viewModelScope.launch {
         val p = pid()
@@ -243,6 +264,9 @@ fun PlanScreen(
     var newGoal by remember { mutableStateOf(false) }
     var openGoal by remember { mutableStateOf<String?>(null) }
     var allocDialog by remember { mutableStateOf(false) }
+    var debtEdit by remember { mutableStateOf<com.aamnnr.duitku.domain.DebtProgress?>(null) }
+    var newDebt by remember { mutableStateOf(false) }
+    var openDebt by remember { mutableStateOf<String?>(null) }
     StatusBarIcons(lightIcons = false)
 
     Crossfade(targetState = s.loading, animationSpec = tween(320), label = "plan") { loading ->
@@ -309,6 +333,10 @@ fun PlanScreen(
                     result.buckets[1], result.breakdown[Bucket.WANTS].orEmpty(), result.hasBase, daysLeft,
                     summary = listOfNotNull("Rincian", wantsBudgets.size.takeIf { it > 0 }?.let { "$it batas" }).joinToString(" · "),
                 ) {
+                    if (result.refunds > 0) {
+                        Text("Refund/cashback ${formatRupiah(result.refunds)} mengurangi angka terpakai, tidak ikut dasar pembagian.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (result.unmapped > 0) {
                         Text("${formatRupiah(result.unmapped)} tanpa kategori ikut dihitung di sini.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -321,6 +349,7 @@ fun PlanScreen(
                     result.buckets[2], result.breakdown[Bucket.SAVINGS].orEmpty(), result.hasBase, daysLeft,
                     summary = "Dana darurat & ${s.goals.size} target",
                 ) {
+                    if (result.hasBase) SavingsReality(result)
                     EmergencyLine(plan, result.salary, s.goals.firstOrNull { it.goal.id == plan.emergencyGoalId }) { allocDialog = true }
                     s.goals.filter { it.goal.id != plan.emergencyGoalId }.forEach { g -> GoalCard(g) { openGoal = g.goal.id } }
                     TextButton(onClick = { newGoal = true }) { Text("+ Target tabungan") }
@@ -337,6 +366,7 @@ fun PlanScreen(
                 }
             }
         }
+        item { DebtCard(s.debts, onAdd = { newDebt = true }, onOpen = { openDebt = it.debt.id }) }
         item {
             KopiCard(Modifier.fillMaxWidth().clickable(onClick = onOpenCalculator)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -384,6 +414,35 @@ fun PlanScreen(
             vm.saveGoal(goalDialog?.goal?.id, name, target, date, icon, color)
             newGoal = false
             goalDialog = null
+        }
+    }
+    if (newDebt || debtEdit != null) {
+        val editing = debtEdit
+        DebtDialog(
+            editing,
+            onDismiss = { newDebt = false; debtEdit = null },
+            onDelete = editing?.let { e -> { vm.deleteDebt(e.debt.id); debtEdit = null } },
+        ) { form ->
+            vm.saveDebt(editing?.debt?.id, form)
+            newDebt = false
+            debtEdit = null
+        }
+    }
+    openDebt?.let { id ->
+        s.debts.items.firstOrNull { it.debt.id == id }?.let { d ->
+            val links = s.debtLinks[id].orEmpty()
+            val allLinked = s.debtLinks.values.flatten().toSet()
+            DebtDetailDialog(
+                d,
+                wallets = s.allocation.wallets,
+                candidates = com.aamnnr.duitku.domain.likelyPayments(d.debt, s.recentExpenses, allLinked),
+                linked = s.recentExpenses.filter { it.id in links }.sortedByDescending { it.date },
+                onDismiss = { openDebt = null },
+                onEdit = { debtEdit = d; openDebt = null },
+                onPay = { w, amt -> vm.payDebt(id, w, amt); openDebt = null },
+                onLink = { ids -> vm.linkDebt(id, ids); openDebt = null },
+                onUnlink = { tx -> vm.unlinkDebt(id, tx) },
+            )
         }
     }
     openGoal?.let { id ->
@@ -707,4 +766,14 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
             dismissButton = { TextButton(onClick = { amountDialog = null }) { Text("Batal") } },
         )
     }
+}
+
+/** Penghasilan per bulan untuk rasio cicilan: pemasukan periode ini, atau periode lalu bila belum ada (tanpa refund). */
+internal fun monthlyIncomeFor(items: List<com.aamnnr.duitku.domain.TransactionItem>, cycle: PayCycle, today: LocalDate): Long {
+    fun incomeIn(range: ClosedRange<LocalDate>) = items.filter {
+        it.isCashflow && it.type == TransactionType.INCOME && !com.aamnnr.duitku.domain.isRefund(it) && it.date.toLocalDate() in range
+    }.sumOf { it.amount }
+    val now = cycle.periodOf(today)
+    val current = incomeIn(now)
+    return if (current > 0) current else incomeIn(cycle.periodOf(now.start.minusDays(1)))
 }
