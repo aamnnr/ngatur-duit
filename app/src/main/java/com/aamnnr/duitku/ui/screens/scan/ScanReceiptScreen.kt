@@ -1,5 +1,8 @@
 package com.aamnnr.duitku.ui.screens.scan
 
+import com.aamnnr.duitku.ui.components.RevealValue
+import com.aamnnr.duitku.ui.components.Reveal
+import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import android.content.Context
@@ -209,21 +212,21 @@ fun ScanReceiptScreen(
                     }
                 }
             }
-            vm.preview?.let { bmp ->
+            RevealValue(vm.preview) { bmp ->
                 Image(
                     bmp.asImageBitmap(), contentDescription = "Foto struk",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(MaterialTheme.shapes.medium),
                 )
             }
-            if (vm.busy) {
+            Reveal(vm.busy) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Text("  Membaca struk…", style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            vm.result?.takeIf { it.draft != null }?.let { r ->
+            RevealValue(vm.error) { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            RevealValue(vm.result?.takeIf { it.draft != null }) { r ->
                 val d = r.draft!!
                 KopiCard(Modifier.fillMaxWidth()) {
                     Text(r.merchant ?: "Struk", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -242,7 +245,7 @@ fun ScanReceiptScreen(
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth()) {
                         Text("Total", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Text(formatRupiah(d.amount), fontWeight = FontWeight.Bold)
+                        AnimatedRupiah(d.amount, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
                     }
                     Spacer(Modifier.height(12.dp))
                     Button(

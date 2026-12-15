@@ -8,6 +8,8 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+data class GoalDeposit(val goalId: String, val net: Long)
+
 data class GoalWithSaved(
     @Embedded val goal: SavingGoalEntity,
     val saved: Long,
@@ -53,6 +55,16 @@ interface PlanDao {
         """
     )
     fun observeNetDeposits(profileId: String, from: Long, to: Long): Flow<Long>
+
+    /** Setoran bersih per target dalam rentang waktu. */
+    @Query(
+        """
+        SELECT goal_id AS goalId, COALESCE(SUM(CASE WHEN type = 'DEPOSIT' THEN amount ELSE -amount END), 0) AS net
+        FROM saving_logs WHERE profile_id = :profileId AND is_deleted = 0 AND log_date BETWEEN :from AND :to
+        GROUP BY goal_id
+        """
+    )
+    fun observeGoalDeposits(profileId: String, from: Long, to: Long): Flow<List<GoalDeposit>>
 
     @Query("SELECT * FROM saving_logs WHERE goal_id = :goalId AND is_deleted = 0 ORDER BY log_date DESC")
     fun observeLogs(goalId: String): Flow<List<SavingLogEntity>>

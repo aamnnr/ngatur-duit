@@ -111,6 +111,10 @@ fun financialHealth(
     savingsBalance: Long,
     /** Ringkasan utang; null = tidak dinilai. */
     debts: DebtSummary? = null,
+    /** Kekayaan bersih; null = tidak dinilai. */
+    netWorth: NetWorth? = null,
+    /** Dana darurat ideal dalam kelipatan pengeluaran: 6, atau 12 untuk penghasilan tidak tetap. */
+    emergencyIdeal: Int = 6,
 ): FinancialHealth {
     val parts = mutableListOf<HealthPart>()
     val missing = mutableListOf<String>()
@@ -135,10 +139,11 @@ fun financialHealth(
     val avgExpense = history.map { it.expense }.filter { it > 0 }.takeIf { it.isNotEmpty() }?.average()?.toLong()
     if (avgExpense != null && avgExpense > 0) {
         val months10 = ((savingsBalance * 10) / avgExpense).toInt() // dalam persepuluhan bulan
-        val pts = (months10.coerceIn(0, 60) * 25) / 60
+        val full = emergencyIdeal * 10
+        val pts = (months10.coerceIn(0, full) * 25) / full
         parts += HealthPart(
             "Dana darurat", pts, 25,
-            "Tabungan setara ${months10 / 10},${months10 % 10}× pengeluaran per periode (ideal 6×)",
+            "Tabungan setara ${months10 / 10},${months10 % 10}× pengeluaran per periode (ideal $emergencyIdeal×)",
         )
     } else missing += "Dana darurat: belum ada riwayat pengeluaran"
 
@@ -169,6 +174,20 @@ fun financialHealth(
                 parts += HealthPart("Cicilan", pts, 20, "Cicilan $dsr% dari pemasukan (aman ≤ ${DebtSummary.DSR_SAFE}%, maks ${DebtSummary.DSR_MAX}%)")
             }
         }
+    }
+
+    if (netWorth != null && netWorth.assets + netWorth.debts > 0) {
+        val dta = netWorth.debtToAssetPercent
+        val pts = when {
+            netWorth.debts <= 0 -> 15
+            netWorth.net < 0 || dta == null -> 0
+            dta <= 50 -> 15
+            dta >= 100 -> 0
+            else -> (15 * (100 - dta)) / 50
+        }
+        val detail = if (netWorth.debts <= 0) "Tidak ada utang; kekayaan bersih = total aset"
+        else "Utang $dta% dari aset (sehat ≤ 50%)"
+        parts += HealthPart("Kekayaan bersih", pts, 15, detail)
     }
 
     val max = parts.sumOf { it.max }

@@ -146,6 +146,7 @@ data class RemoteGoal(
     @SerialName("created_at") val createdAt: Long,
     @SerialName("is_deleted") val isDeleted: Boolean,
     @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("updated_at") val updatedAt: String? = null,
+    val recurrence: String? = null,
 )
 
 @Serializable
@@ -170,10 +171,10 @@ fun RemoteBudget.toEntity() = com.aamnnr.duitku.data.local.BudgetEntity(
 )
 
 fun com.aamnnr.duitku.data.local.SavingGoalEntity.toRemote() =
-    RemoteGoal(id, profileId, name, targetAmount, targetDate, icon, color, status, createdAt, isDeleted)
+    RemoteGoal(id, profileId, name, targetAmount, targetDate, icon, color, status, createdAt, isDeleted, recurrence = recurrence)
 
 fun RemoteGoal.toEntity() = com.aamnnr.duitku.data.local.SavingGoalEntity(
-    id, profileId, name, targetAmount, targetDate, icon, color, status, createdAt, isDeleted, updatedAt = 0,
+    id, profileId, name, targetAmount, targetDate, icon, color, status, createdAt, isDeleted, updatedAt = 0, recurrence = recurrence,
 )
 
 fun com.aamnnr.duitku.data.local.SavingLogEntity.toRemote() =

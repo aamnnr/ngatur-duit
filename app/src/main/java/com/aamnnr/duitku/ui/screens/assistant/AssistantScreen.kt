@@ -1,5 +1,12 @@
 package com.aamnnr.duitku.ui.screens.assistant
 
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.popIn
+import com.aamnnr.duitku.ui.components.motionItem
+import com.aamnnr.duitku.ui.components.SwapContent
+import com.aamnnr.duitku.ui.components.BouncingDots
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +32,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -203,23 +209,25 @@ fun AssistantScreen(onBack: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
                     item { Intro(onPick = { vm.send(it) }) }
                 }
                 items(vm.messages, key = { it.id }) { m ->
-                    Bubble(m)
-                    m.drafts.forEachIndexed { i, d ->
-                        val key = "${m.id}-$i"
-                        DraftRow(
-                            d,
-                            categoryName = categories.firstOrNull { it.id == d.categoryId }?.name,
-                            saved = key in vm.savedDrafts,
-                            complete = vm.isComplete(d),
-                            onSave = { vm.save(key, d) },
-                            onEdit = { onEditDraft(d) },
-                        )
+                    Column(motionItem(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Bubble(m)
+                        m.drafts.forEachIndexed { i, d ->
+                            val key = "${m.id}-$i"
+                            DraftRow(
+                                d,
+                                categoryName = categories.firstOrNull { it.id == d.categoryId }?.name,
+                                saved = key in vm.savedDrafts,
+                                complete = vm.isComplete(d),
+                                onSave = { vm.save(key, d) },
+                                onEdit = { onEditDraft(d) },
+                            )
+                        }
                     }
                 }
                 if (vm.sending) {
-                    item {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    item(key = "sending") {
+                        Row(motionItem().popIn(TransformOrigin(0f, 1f)), verticalAlignment = Alignment.CenterVertically) {
+                            BouncingDots(MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("  Asisten sedang berpikir…", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -236,6 +244,7 @@ fun AssistantScreen(onBack: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
 
 @Composable
 private fun Intro(onPick: (String) -> Unit) {
+    val stagger = rememberStagger()
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         IconBadge(Icons.Outlined.SmartToy, MaterialTheme.colorScheme.primary, 56.dp)
         Spacer(Modifier.height(12.dp))
@@ -249,6 +258,7 @@ private fun Intro(onPick: (String) -> Unit) {
                 s,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
+                    .staggerIn(stagger)
                     .padding(vertical = 4.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLowest)
@@ -261,7 +271,8 @@ private fun Intro(onPick: (String) -> Unit) {
 
 @Composable
 private fun Bubble(m: ChatMessage) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (m.fromUser) Alignment.CenterEnd else Alignment.CenterStart) {
+    // Gelembung muncul dari sudut pengirimnya.
+    Box(Modifier.fillMaxWidth().popIn(TransformOrigin(if (m.fromUser) 1f else 0f, 1f)), contentAlignment = if (m.fromUser) Alignment.CenterEnd else Alignment.CenterStart) {
         Text(
             m.text,
             style = MaterialTheme.typography.bodyMedium,
@@ -295,7 +306,7 @@ private fun DraftRow(
     onEdit: () -> Unit,
 ) {
     val income = d.type == "INCOME"
-    KopiCard(Modifier.fillMaxWidth().padding(end = 32.dp)) {
+    KopiCard(Modifier.fillMaxWidth().padding(end = 32.dp).popIn(TransformOrigin(0f, 0f))) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(d.note ?: "Transaksi", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -306,12 +317,14 @@ private fun DraftRow(
                 color = if (income) IncomeGreen else MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(8.dp))
-        if (saved) {
-            Text("Tersimpan", color = IncomeGreen, style = MaterialTheme.typography.labelLarge)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Ubah") }
-                Button(onClick = onSave, enabled = complete, modifier = Modifier.weight(1f)) { Text("Simpan") }
+        SwapContent(saved, Modifier.fillMaxWidth()) { done ->
+            if (done) {
+                Text("Tersimpan", color = IncomeGreen, style = MaterialTheme.typography.labelLarge)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Ubah") }
+                    Button(onClick = onSave, enabled = complete, modifier = Modifier.weight(1f)) { Text("Simpan") }
+                }
             }
         }
     }

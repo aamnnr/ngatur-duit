@@ -119,6 +119,8 @@ fun TransactionRow(
         modifier = modifier
             .then(if (inset) Modifier.padding(horizontal = 16.dp, vertical = 5.dp) else Modifier)
             .fillMaxWidth()
+            // Kartu membesar menjadi form saat dibuka, dan kembali ke barisnya saat ditutup.
+            .sharedContainer(transactionKey(LocalScreenRoute.current, item.id))
             .glassClickable(onClick, RoundedCornerShape(18.dp), elevation = 3.dp, pressedScale = 0.98f)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -145,7 +147,7 @@ fun TransactionRow(
 @Composable
 fun EmptyState(title: String, message: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp).popIn(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Koko(Mood.CALM, size = 84.dp)
@@ -242,7 +244,7 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     destructive: Boolean = true,
 ) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(message) },

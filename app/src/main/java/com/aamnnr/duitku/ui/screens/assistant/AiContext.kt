@@ -64,16 +64,23 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
     val wallets = c.wallets.observeWithBalance(pid).first()
     val savingsWallets = c.settings.savingsWallets(pid).first()
     val goals = c.plans.observeGoals(pid).first().filter { it.goal.status == "ACTIVE" }
-    val savingsBalance = wallets.filter { it.id in savingsWallets }.sumOf { it.balance }
-        .let { if (savingsWallets.isEmpty()) goals.sumOf { g -> g.saved } else it }
-    val spendable = wallets.filter { it.id !in savingsWallets }.sumOf { it.balance }
+    val investmentWallets = c.settings.investmentWallets(pid).first()
+    // Dana darurat hanya dari tabungan likuid; dompet investasi tidak dihitung.
+    val savingsBalance = wallets.filter { it.id in savingsWallets && it.id !in investmentWallets }.sumOf { it.balance }
+        .let { if (savingsWallets.isEmpty()) goals.filterNot { g -> g.goal.isSinkingFund }.sumOf { g -> g.saved } else it }
+    val spendable = wallets.filter { it.id !in savingsWallets && it.id !in investmentWallets }.sumOf { it.balance }
 
     val plan = c.settings.allocationPlan(pid).first()
     val allocation: AllocationResult? = plan?.let {
         val cats = c.categories.observeAll(pid).first().filter { cat -> cat.type == TransactionType.EXPENSE }
         val mapping = BucketMap.effective(cats.map { cat -> cat.id to cat.name }, c.settings.bucketMap(pid).first())
-        val deposits = c.plans.observeNetDeposits(pid, current.start.startMillis(), current.endInclusive.endMillis()).first()
-        computeAllocation(items, current, it, mapping, deposits, savingsTransfers(items, current, savingsWallets))
+        val perGoal = c.plans.observeGoalDeposits(pid, current.start.startMillis(), current.endInclusive.endMillis()).first()
+        val sinkingIds = goals.filter { g -> g.goal.isSinkingFund }.map { g -> g.goal.id }.toSet()
+        computeAllocation(
+            items, current, it, mapping, perGoal.filter { d -> d.goalId !in sinkingIds }.sumOf { d -> d.net },
+            savingsTransfers(items, current, savingsWallets),
+            sinkingDeposits = perGoal.filter { d -> d.goalId in sinkingIds }.sumOf { d -> d.net },
+        )
     }
     val limit = effectiveSpendingLimit(plan, allocation?.base ?: 0, c.settings.monthlyLimit(pid).first())
 
@@ -94,7 +101,15 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
         it.isCashflow && it.type == TransactionType.INCOME && isInterestCategory(it.categoryName) &&
             java.time.Instant.ofEpochMilli(it.date).atZone(java.time.ZoneId.systemDefault()).toLocalDate() in current
     }.sumOf { it.amount }
-    val health = financialHealth(outlook, pastDigests.firstOrNull(), pastDigests.drop(1), savingsBalance, debtSummary)
+    val worth = com.aamnnr.duitku.domain.netWorth(wallets, savingsWallets, investmentWallets, debtSummary.totalRemaining)
+    val worthHistory = com.aamnnr.duitku.domain.NetWorthHistory.decode(c.settings.netWorthHistory(pid).first())
+    val emergencyIdeal = com.aamnnr.duitku.domain.emergencyMultipliers(
+        allocation?.salary ?: com.aamnnr.duitku.domain.salaryIn(items, current), allocation?.extraIncome ?: com.aamnnr.duitku.domain.extraIncomeIn(items, current),
+    ).second
+    val health = financialHealth(outlook, pastDigests.firstOrNull(), pastDigests.drop(1), savingsBalance, debtSummary, worth, emergencyIdeal)
+    val sinkingFunds = goals.filter { it.goal.isSinkingFund }.map {
+        com.aamnnr.duitku.domain.SinkingFund.status(it.goal.id, it.goal.name, it.goal.targetAmount, it.saved, it.goal.targetDate, today)
+    }
 
     return buildJsonObject {
         put("today", today.toString())
@@ -149,10 +164,11 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
         putJsonObject("balances") {
             put("everyday_wallets_total", spendable)
             put("savings_total", savingsBalance)
+            put("investments_total", worth.investments)
             put("wallet_count", wallets.size)
         }
         putJsonArray("saving_goals") {
-            goals.take(5).forEach { g ->
+            goals.filterNot { it.goal.isSinkingFund }.take(5).forEach { g ->
                 addJsonObject {
                     put("name", g.goal.name)
                     put("target", g.goal.targetAmount)
@@ -178,6 +194,36 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
                 put("total_received_all_time", interestTotal)
                 put("wallets_earning_interest", interestSettings.size)
                 putJsonArray("rates_percent_per_year") { interestSettings.values.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.ratePercent)) } }
+            }
+        }
+        putJsonObject("sinking_funds") {
+            put("note", "biaya tahunan yang dicicil tiap bulan; setorannya dihitung ke Kebutuhan")
+            put("monthly_set_aside_needed", sinkingFunds.sumOf { it.monthlyNeeded })
+            put("emergency_fund_ideal_months", emergencyIdeal)
+            putJsonArray("items") {
+                sinkingFunds.take(8).forEach { f ->
+                    addJsonObject {
+                        put("name", f.name)
+                        put("target", f.target)
+                        put("saved", f.saved)
+                        f.due?.let { put("due", it.toString()) }
+                        put("monthly_needed", f.monthlyNeeded)
+                    }
+                }
+            }
+        }
+        putJsonObject("net_worth") {
+            put("assets", worth.assets)
+            put("liquid_assets", worth.liquid)
+            put("debts", worth.debts)
+            put("net", worth.net)
+            worth.debtToAssetPercent?.takeIf { worth.debts > 0 }?.let { put("debt_to_asset_percent", it) }
+            com.aamnnr.duitku.domain.NetWorthHistory.change(worthHistory, java.time.YearMonth.from(today), worth.net)
+                ?.let { put("change_vs_last_month", it) }
+            putJsonArray("monthly_history") {
+                worthHistory.entries.sortedBy { it.key }.takeLast(6).forEach { (m, v) ->
+                    addJsonObject { put("month", m.toString()); put("net", v) }
+                }
             }
         }
         // Utang: jenis & nominal saja, tanpa nama.

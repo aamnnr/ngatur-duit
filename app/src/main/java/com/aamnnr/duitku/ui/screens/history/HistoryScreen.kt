@@ -1,5 +1,11 @@
 package com.aamnnr.duitku.ui.screens.history
 
+import com.aamnnr.duitku.ui.components.staggerItem
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.motionItem
+import com.aamnnr.duitku.ui.components.RollingNumber
+import com.aamnnr.duitku.ui.components.MorphChip
 import com.aamnnr.duitku.domain.mergeTransfers
 import com.aamnnr.duitku.ui.components.SkeletonTransactionRow
 import androidx.compose.foundation.horizontalScroll
@@ -20,8 +26,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -180,8 +184,9 @@ fun HistoryScreen(
             )
         },
     ) { padding ->
+        val stagger = rememberStagger()
         LazyColumn(Modifier.padding(padding)) {
-            item {
+            staggerItem(stagger) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     PeriodPill(
                         label = s.filter.month.label(),
@@ -193,7 +198,7 @@ fun HistoryScreen(
                     )
                 }
             }
-            item {
+            staggerItem(stagger) {
                 OutlinedTextField(
                     value = s.filter.query,
                     onValueChange = vm::setQuery,
@@ -207,27 +212,26 @@ fun HistoryScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
-            item {
+            staggerItem(stagger) {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val categoryName = s.categories.firstOrNull { it.id == s.filter.categoryId }?.name
                     if (categoryName != null) {
-                        FilterChip(
+                        MorphChip(
                             selected = true,
                             onClick = { vm.setCategory(null) },
                             label = { Text(categoryName) },
                             trailingIcon = { Icon(Icons.Filled.Close, "Hapus filter", Modifier.padding(start = 2.dp)) },
-                            colors = FilterChipDefaults.filterChipColors(),
                         )
                     }
                     TypeFilter.entries.forEach { t ->
-                        FilterChip(selected = s.filter.type == t, onClick = { vm.setType(t) }, label = { Text(t.label) })
+                        MorphChip(selected = s.filter.type == t, onClick = { vm.setType(t) }, label = { Text(t.label) })
                     }
                     Box {
                         val walletName = s.wallets.firstOrNull { it.id == s.filter.walletId }?.name
-                        FilterChip(selected = walletName != null, onClick = { walletMenu = true },
+                        MorphChip(selected = walletName != null, onClick = { walletMenu = true },
                             label = { Text(walletName ?: "Semua dompet") })
                         DropdownMenu(expanded = walletMenu, onDismissRequest = { walletMenu = false }) {
                             DropdownMenuItem(text = { Text("Semua dompet") }, onClick = { vm.setWallet(null); walletMenu = false })
@@ -238,26 +242,26 @@ fun HistoryScreen(
                     }
                 }
             }
-            item {
+            staggerItem(stagger) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text("Masuk ${formatRupiah(s.totalIncome)}", color = IncomeGreen, style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f))
-                    Text("Keluar ${formatRupiah(s.totalExpense)}", color = ExpenseRed, style = MaterialTheme.typography.bodyMedium)
+                    RollingNumber("Masuk ${formatRupiah(s.totalIncome)}", s.totalIncome, MaterialTheme.typography.bodyMedium, color = IncomeGreen)
+                    Spacer(Modifier.weight(1f))
+                    RollingNumber("Keluar ${formatRupiah(s.totalExpense)}", s.totalExpense, MaterialTheme.typography.bodyMedium, color = ExpenseRed)
                 }
             }
             if (s.loading) {
                 items(5) { SkeletonTransactionRow() }
             } else if (s.days.isEmpty()) {
-                item { EmptyState("Tidak ada transaksi", "Coba pilih bulan lain atau ubah filter.") }
+                staggerItem(stagger) { EmptyState("Tidak ada transaksi", "Coba pilih bulan lain atau ubah filter.") }
             } else {
-                item {
+                staggerItem(stagger) {
                     Text("Geser ke kiri untuk hapus, ke kanan untuk ubah", style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
                 }
             }
             s.days.forEach { day ->
                 item(key = "day-${day.date}") {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
+                    Row(motionItem().staggerIn(stagger).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
                         Text(day.date.dayHeader(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         if (day.net != 0L) {
@@ -281,7 +285,7 @@ fun HistoryScreen(
                                 undo = { container.transactions.restore(tx.id) },
                             )
                         },
-                        modifier = Modifier.animateItem(),
+                        modifier = motionItem().staggerIn(stagger),
                     )
                 }
             }

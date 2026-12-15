@@ -57,6 +57,7 @@ class DuitkuApp : Application() {
             com.aamnnr.duitku.notif.AutoImport.ensureBound(this@DuitkuApp)
             runCatching { com.aamnnr.duitku.data.repository.AdminFees.applyDue(container, this@DuitkuApp) }
             runCatching { com.aamnnr.duitku.data.repository.Interests.applyDue(container, this@DuitkuApp) }
+            runCatching { com.aamnnr.duitku.data.repository.NetWorths.record(container) }
             com.aamnnr.duitku.work.Scheduler.apply(this@DuitkuApp)
             container.notificationDrafts.purgeOld()
         }

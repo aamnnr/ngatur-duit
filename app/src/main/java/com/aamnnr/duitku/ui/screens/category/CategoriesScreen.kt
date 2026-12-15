@@ -1,9 +1,13 @@
 package com.aamnnr.duitku.ui.screens.category
 
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.motionItem
+import com.aamnnr.duitku.ui.components.MorphChip
+import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.domain.Bucket
 import com.aamnnr.duitku.domain.BucketMap
 import kotlinx.coroutines.flow.combine
-import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -121,10 +124,11 @@ fun CategoriesScreen(onBack: () -> Unit) {
                 Tab(selected = tab == TransactionType.INCOME, onClick = { tab = TransactionType.INCOME },
                     text = { Text("Pemasukan") })
             }
+            val stagger = rememberStagger()
             LazyColumn {
                 items(all.filter { it.type == tab }, key = { it.id }) { cat ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { editing = cat }.padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
+                        motionItem().staggerIn(stagger).fillMaxWidth().clickable { editing = cat }.padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconBadge(AppIcons.get(cat.icon), cat.color.toColor(MaterialTheme.colorScheme.primary))
@@ -180,7 +184,7 @@ private fun CategoryEditDialog(
     var name by remember { mutableStateOf(category?.name.orEmpty()) }
     var icon by remember { mutableStateOf(category?.icon ?: "more") }
     var color by remember { mutableStateOf(category?.color ?: 0xFF3B2F2A) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (category == null) "Kategori baru" else "Ubah kategori") },
         text = {
@@ -193,7 +197,7 @@ private fun CategoryEditDialog(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Bucket.entries.forEach { b ->
-                            FilterChip(selected = group == b, onClick = { group = b }, label = { Text(b.short) })
+                            MorphChip(selected = group == b, onClick = { group = b }, label = { Text(b.short) })
                         }
                     }
                 }

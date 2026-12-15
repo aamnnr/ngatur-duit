@@ -1,5 +1,12 @@
 package com.aamnnr.duitku.ui.screens.home
 
+import com.aamnnr.duitku.ui.components.staggerItem
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.sharedContainer
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.motionItem
+import com.aamnnr.duitku.ui.components.AVATAR_KEY
+import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.data.backup.AutoBackup
 import com.aamnnr.duitku.domain.mergeTransfers
 import com.aamnnr.duitku.domain.salaryIn
@@ -46,7 +53,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -204,11 +210,12 @@ fun HomeScreen(
         HomeSkeleton()
         return@Crossfade
     }
+    val stagger = rememberStagger()
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(bottom = bottomBarSpace()),
     ) {
-        item {
+        staggerItem(stagger) {
             Header(
                 name = s.userName,
                 synced = syncStatus == SyncStatus.SYNCED,
@@ -217,7 +224,7 @@ fun HomeScreen(
                 onOpenInbox = onOpenInbox,
             )
         }
-        item {
+        staggerItem(stagger) {
             BalanceBlock(
                 total = s.totalBalance,
                 hidden = hidden,
@@ -227,7 +234,7 @@ fun HomeScreen(
             )
         }
         if (s.wallets.isNotEmpty()) {
-            item {
+            staggerItem(stagger) {
                 WalletDeck(
                     s.wallets, s.userName,
                     onOpen = { onOpenWallet(it.id) },
@@ -235,7 +242,7 @@ fun HomeScreen(
                 )
             }
         }
-        item {
+        staggerItem(stagger) {
             MonthlyProgressCard(
                 title = when {
                     s.limitFromAllocation -> "Kebutuhan + Keinginan"
@@ -248,12 +255,12 @@ fun HomeScreen(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
             )
         }
-        item {
+        staggerItem(stagger) {
             val (mood, message) = kokoSays(s.monthExpense, s.monthlyLimit)
             KokoCard(mood, message, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp))
         }
-        item { SectionHeader("Aksi Cepat", "Lainnya", onPlan) }
-        item {
+        staggerItem(stagger) { SectionHeader("Aksi Cepat", "Lainnya", onPlan) }
+        staggerItem(stagger) {
             val neutral = MaterialTheme.colorScheme.onSurface
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -267,14 +274,14 @@ fun HomeScreen(
                 }
             }
         }
-        item { SectionHeader("Riwayat Transaksi", "Lihat Semua", onSeeAll) }
+        staggerItem(stagger) { SectionHeader("Riwayat Transaksi", "Lihat Semua", onSeeAll) }
         if (days.isEmpty()) {
-            item { EmptyState("Belum ada catatan", "Tekan + di bawah untuk mulai mencatat.") }
+            staggerItem(stagger) { EmptyState("Belum ada catatan", "Tekan + di bawah untuk mulai mencatat.") }
         }
         days.forEach { (date, list) ->
             item(key = "day-$date") {
                 val net = list.map { it.first }.filter { it.isCashflow }.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)) {
+                Row(motionItem().staggerIn(stagger).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)) {
                     Text(dayLabel(date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f))
                     if (net != 0L) {
@@ -285,7 +292,7 @@ fun HomeScreen(
                 }
             }
             items(list, key = { "tx-${it.first.id}" }) { (tx, peer) ->
-                TransactionRow(tx, onClick = { onOpenTransaction(tx) }, modifier = Modifier.animateItem(), peer = peer, merged = true)
+                TransactionRow(tx, onClick = { onOpenTransaction(tx) }, modifier = motionItem().staggerIn(stagger), peer = peer, merged = true)
             }
         }
     }
@@ -338,6 +345,7 @@ private fun Header(name: String, synced: Boolean, hasDrafts: Boolean, onOpenProf
         Box(Modifier.size(50.dp)) {
             Box(
                 Modifier
+                    .sharedContainer(AVATAR_KEY, CircleShape)
                     .size(48.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onOpenProfile)
@@ -417,7 +425,7 @@ private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
 @Composable
 fun LimitDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     var value by remember { mutableStateOf(amountFieldValue(current)) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Batas pengeluaran bulanan") },
         text = {

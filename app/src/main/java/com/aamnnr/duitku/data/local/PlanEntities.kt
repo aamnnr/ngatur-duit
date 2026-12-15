@@ -48,7 +48,11 @@ data class SavingGoalEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "is_deleted") val isDeleted: Boolean = false,
     @ColumnInfo(name = "updated_at", defaultValue = "0") val updatedAt: Long = 0,
-)
+    /** "YEARLY" = dana cadangan biaya tahunan (berulang); null = target tabungan biasa. */
+    @ColumnInfo(name = "recurrence", defaultValue = "NULL") val recurrence: String? = null,
+) {
+    val isSinkingFund: Boolean get() = recurrence == "YEARLY"
+}
 
 @Entity(
     tableName = "saving_logs",

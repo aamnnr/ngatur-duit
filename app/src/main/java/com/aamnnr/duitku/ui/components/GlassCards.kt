@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -84,12 +85,15 @@ fun GlassCircleButton(
                 .size(size)
                 .glassClickable(onClick, CircleShape, elevation = 4.dp, pressedScale = 0.9f),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(size * 0.48f)) }
-        if (badge) {
+        ) { MorphIcon(icon, contentDescription, Modifier.size(size * 0.48f), tint) }
+        // Titik merah muncul dan hilang dengan pegas.
+        val dot by animateFloatAsState(if (badge) 1f else 0f, softSpring(damping = 0.45f), label = "badge")
+        if (dot > 0.01f) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = size * 0.18f, end = size * 0.18f)
+                    .graphicsLayer { scaleX = dot; scaleY = dot }
                     .size(9.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerLowest)
@@ -236,7 +240,6 @@ fun MonthlyProgressCard(
     modifier: Modifier = Modifier,
 ) {
     val ratio = if (limit > 0) spent.toFloat() / limit else 0f
-    val progress by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(800), label = "progress")
     val (status, color) = when {
         limit <= 0 -> "Ketuk untuk mengatur batas bulanan" to MaterialTheme.colorScheme.onSurfaceVariant
         ratio >= 1f -> "Melewati batas" to ExpenseRed
@@ -247,7 +250,7 @@ fun MonthlyProgressCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             if (limit > 0) {
-                Text(money(spent), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                RollingNumber(money(spent), spent, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                 Text(" / ${formatCompact(limit).removePrefix("Rp ")}", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -259,11 +262,7 @@ fun MonthlyProgressCard(
             Text("Terpakai bulan ini ${money(spent)}", style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            if (limit > 0) {
-                Box(Modifier.fillMaxWidth(progress).height(10.dp).clip(RoundedCornerShape(50)).background(color))
-            }
-        }
+        ProgressTrack(if (limit > 0) ratio else 0f, color, height = 10.dp)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.AutoMirrored.Outlined.TrendingFlat, null, tint = color, modifier = Modifier.size(14.dp))

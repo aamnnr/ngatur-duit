@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "3cb7505e706c3bf7221bf84a08405613",
+    "identityHash": "e8f02894b0a59b5ec21af69455bdc418",
     "entities": [
       {
         "tableName": "profiles",
@@ -517,7 +517,7 @@
       },
       {
         "tableName": "saving_goals",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `name` TEXT NOT NULL, `target_amount` INTEGER NOT NULL, `target_date` INTEGER, `icon` TEXT NOT NULL, `color` INTEGER, `status` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `is_deleted` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`), FOREIGN KEY(`profile_id`) REFERENCES `profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `name` TEXT NOT NULL, `target_amount` INTEGER NOT NULL, `target_date` INTEGER, `icon` TEXT NOT NULL, `color` INTEGER, `status` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `is_deleted` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL DEFAULT 0, `recurrence` TEXT DEFAULT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`profile_id`) REFERENCES `profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -583,6 +583,12 @@
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
+          },
+          {
+            "fieldPath": "recurrence",
+            "columnName": "recurrence",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
           }
         ],
         "primaryKey": {
@@ -1032,7 +1038,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3cb7505e706c3bf7221bf84a08405613')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e8f02894b0a59b5ec21af69455bdc418')"
     ]
   }
 }

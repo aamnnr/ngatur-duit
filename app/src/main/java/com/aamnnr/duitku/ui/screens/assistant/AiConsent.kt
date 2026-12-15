@@ -1,8 +1,8 @@
 package com.aamnnr.duitku.ui.screens.assistant
 
+import com.aamnnr.duitku.ui.components.AppDialog
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 /** Persetujuan sebelum fitur AI (asisten, scan struk) dipakai; diminta ulang bila data yang dikirim bertambah. */
 @Composable
 fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onCancel,
         title = { Text("Sebelum memakai AI") },
         text = {
@@ -22,7 +22,8 @@ fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
                     "• ringkasan per periode gajian (periode ini dan 3 sebelumnya): total pemasukan, " +
                     "pengeluaran per kategori, rencana alokasi, perkiraan sampai gajian, skor kesehatan\n" +
                     "• total saldo dompet harian dan total tabungan (tanpa nama rekening)\n" +
-                    "• utang & cicilan: jenis, sisa, cicilan per bulan, dan rasio cicilan (tanpa nama utang)\n\n" +
+                    "• utang & cicilan: jenis, sisa, cicilan per bulan, dan rasio cicilan (tanpa nama utang)\n" +
+                    "• kekayaan bersih: total aset, investasi, utang, dan riwayat 6 bulan\n\n" +
                     "Isi catatan transaksi dan saldo per dompet tidak dikirim. Semua angka dihitung di HP.\n\n" +
                     "Karena memakai layanan gratis, Google dapat memakai data ini untuk meningkatkan layanannya. " +
                     "Hindari mengirim data sensitif seperti nomor rekening atau PIN.",

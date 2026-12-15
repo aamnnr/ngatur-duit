@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.components
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.spring
 import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -42,7 +46,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,7 +86,7 @@ fun StatusBarIcons(lightIcons: Boolean) {
 }
 
 /**
- * Nominal rupiah yang beranimasi dari nilai lama ke nilai baru. Nilai akhir selalu tepat.
+ * Nominal rupiah yang digitnya berputar dari nilai lama ke nilai baru ([RollingNumber]). Nilai akhir selalu tepat.
  * [hideable] = ikut disembunyikan oleh tombol mata (hanya untuk saldo utama & dompet).
  */
 @Composable
@@ -93,39 +96,36 @@ fun AnimatedRupiah(
     color: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     hideable: Boolean = false,
+    prefix: String = "",
 ) {
-    // Mulai dari 0 agar angka "meluncur" saat layar pertama dimuat (count-up).
-    var from by remember { mutableLongStateOf(0L) }
-    val lastShown = remember { longArrayOf(0L) } // nilai terakhir yang tampil, bukan state
-    val progress = remember { Animatable(if (amount == 0L) 1f else 0f) }
-    LaunchedEffect(amount) {
-        if (amount == lastShown[0]) return@LaunchedEffect
-        from = lastShown[0]
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(durationMillis = 600))
-    }
-    val shown = if (progress.value >= 1f) amount else from + ((amount - from) * progress.value).toLong()
-    lastShown[0] = shown
+    val reduce = LocalReduceMotion.current
     val hidden = hideable && LocalHideBalance.current
     // Saat disembunyikan/ditampilkan, teks bergeser dan memudar alih-alih berganti mendadak.
     AnimatedContent(
         targetState = hidden,
         transitionSpec = {
-            (fadeIn(tween(220)) + slideInVertically(tween(260, easing = EmphasizedEasing)) { it / 3 })
+            if (reduce) fadeIn(tween(REDUCED_FADE_MS)) togetherWith fadeOut(tween(REDUCED_FADE_MS))
+            else (fadeIn(tween(220)) + slideInVertically(tween(260, easing = EmphasizedEasing)) { it / 3 })
                 .togetherWith(fadeOut(tween(140)) + slideOutVertically(tween(200)) { -it / 3 })
         },
         modifier = modifier,
         label = "hideBalance",
     ) { isHidden ->
-        Text(if (isHidden) "Rp ••••••" else formatRupiah(shown), style = style, color = color)
+        if (isHidden) Text("${prefix}Rp ••••••", style = style, color = color)
+        else RollingNumber(prefix + formatRupiah(amount), amount, style, color = color)
     }
 }
 
 @Composable
-fun KopiCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun KopiCard(
+    modifier: Modifier = Modifier,
+    /** Bila diisi, kartu bisa diketuk dan memantul saat ditekan. */
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier = modifier
-            .glassSurface()
+            .then(if (onClick != null) Modifier.glassClickable(onClick) else Modifier.glassSurface())
             .padding(16.dp),
         content = content,
     )
@@ -156,6 +156,10 @@ fun PeriodPill(
     containerColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    // Arah pergeseran label mengikuti tombol/usapan terakhir.
+    var forward by remember { mutableStateOf(true) }
+    val goPrev by rememberUpdatedState { forward = false; onPrev() }
+    val goNext by rememberUpdatedState { forward = true; onNext() }
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -165,17 +169,17 @@ fun PeriodPill(
                 detectHorizontalDragGestures(
                     onDragStart = { total = 0f },
                     onDragEnd = {
-                        if (total > 80f) onPrev() else if (total < -80f && canNext) onNext()
+                        if (total > 80f) goPrev() else if (total < -80f && canNext) goNext()
                     },
                 ) { _, delta -> total += delta }
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onPrev, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = { goPrev() }, modifier = Modifier.size(36.dp)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Sebelumnya", tint = contentColor)
         }
-        Text(label, color = contentColor, style = MaterialTheme.typography.labelLarge)
-        IconButton(onClick = onNext, enabled = canNext, modifier = Modifier.size(36.dp)) {
+        SwapContent(label, forward = forward) { Text(it, color = contentColor, style = MaterialTheme.typography.labelLarge) }
+        IconButton(onClick = { goNext() }, enabled = canNext, modifier = Modifier.size(36.dp)) {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight, "Berikutnya",
                 tint = if (canNext) contentColor else contentColor.copy(alpha = 0.3f),
@@ -197,6 +201,22 @@ fun TrendChart(
     height: Int = 96,
 ) {
     var selected by remember(values) { mutableIntStateOf(-1) }
+    // Morph: garis tumbuh dari dasar saat pertama tampil, lalu berubah bentuk dari data lama ke data baru.
+    val reduce = LocalReduceMotion.current
+    val shownOnce = rememberSaveable { booleanArrayOf(false) }
+    val from = remember { arrayOf(if (shownOnce[0]) values else emptyList()) }
+    val current = remember { arrayOf(values) }
+    val morph = remember { Animatable(if (reduce || shownOnce[0]) 1f else 0f) }
+    LaunchedEffect(values) {
+        val changed = current[0] != values
+        if (changed) {
+            from[0] = current[0]
+            current[0] = values
+            morph.snapTo(if (reduce) 1f else 0f)
+        }
+        shownOnce[0] = true
+        if (morph.value < 1f) morph.animateTo(1f, spring(0.8f, 120f))
+    }
     val haptic = LocalHapticFeedback.current
     val fill = lineColor.copy(alpha = 0.14f)
     val gridColor = MaterialTheme.colorScheme.outlineVariant
@@ -222,11 +242,23 @@ fun TrendChart(
                 },
         ) {
             Canvas(Modifier.fillMaxSize()) {
+                val old = from[0]
+                val oldMax = (old.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
+                // Data baru sudah terbaca tetapi animasinya belum mulai: tampilkan bentuk lama satu frame.
+                val p = if (current[0] != values) (if (reduce) 1f else 0f) else morph.value
+                val before = if (current[0] != values) current[0] else old
+                val beforeMax = if (current[0] != values) (before.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat() else oldMax
                 val max = (values.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
                 drawLine(gridColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
                 if (values.size < 2) return@Canvas
                 val step = size.width / (values.size - 1)
-                val pts = values.mapIndexed { i, v -> Offset(i * step, size.height - v / max * size.height * 0.92f) }
+                val pts = values.mapIndexed { i, v ->
+                    // Titik lama diambil menurut posisi relatif, karena jumlah titik bisa berbeda (7 hari vs 31 hari).
+                    val start = if (before.isEmpty()) 0f
+                        else before[(i * before.lastIndex.toFloat() / values.lastIndex).roundToInt()] / beforeMax
+                    val level = start + (v / max - start) * p
+                    Offset(i * step, size.height - level * size.height * 0.92f)
+                }
                 val line = Path().apply {
                     moveTo(pts[0].x, pts[0].y)
                     for (i in 1 until pts.size) {
@@ -243,10 +275,10 @@ fun TrendChart(
                 drawPath(area, fill)
                 drawPath(line, lineColor, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 if (selected in pts.indices) {
-                    val p = pts[selected]
-                    drawLine(lineColor.copy(alpha = 0.4f), Offset(p.x, 0f), Offset(p.x, size.height), 1.dp.toPx())
-                    drawCircle(Color.White, 5.dp.toPx(), p)
-                    drawCircle(lineColor, 3.5.dp.toPx(), p)
+                    val dot = pts[selected]
+                    drawLine(lineColor.copy(alpha = 0.4f), Offset(dot.x, 0f), Offset(dot.x, size.height), 1.dp.toPx())
+                    drawCircle(Color.White, 5.dp.toPx(), dot)
+                    drawCircle(lineColor, 3.5.dp.toPx(), dot)
                 }
             }
         }

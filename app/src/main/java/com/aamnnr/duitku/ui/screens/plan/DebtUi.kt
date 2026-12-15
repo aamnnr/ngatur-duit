@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.ui.components.ProgressTrack
+import com.aamnnr.duitku.ui.components.AnimatedRupiah
+import com.aamnnr.duitku.ui.components.MorphChip
+import com.aamnnr.duitku.ui.components.AppDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,10 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -91,11 +92,11 @@ internal fun DebtCard(summary: DebtSummary, onAdd: () -> Unit, onOpen: (DebtProg
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Sisa utang", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatRupiah(summary.totalRemaining), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                AnimatedRupiah(summary.totalRemaining, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
             }
             Column(Modifier.weight(1f)) {
                 Text("Cicilan / bulan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatRupiah(summary.monthlyObligation), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                AnimatedRupiah(summary.monthlyObligation, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
             }
         }
         Text(
@@ -122,13 +123,7 @@ private fun DebtRow(d: DebtProgress, onClick: () -> Unit) {
             Text(if (d.settled) "Lunas" else formatRupiah(d.remaining), style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold, color = if (d.settled) IncomeGreen else MaterialTheme.colorScheme.onSurface)
         }
-        LinearProgressIndicator(
-            progress = { d.progress },
-            color = IncomeGreen,
-            trackColor = IncomeGreen.copy(alpha = 0.12f),
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-            drawStopIndicator = {},
-        )
+        ProgressTrack(d.progress, IncomeGreen, height = 6.dp, track = IncomeGreen.copy(alpha = 0.12f))
         if (!d.settled) {
             val parts = listOfNotNull(
                 d.debt.monthly.takeIf { it > 0 }?.let { "Cicilan ${formatCompact(it)}" },
@@ -163,7 +158,7 @@ internal fun DebtDialog(
     var dueDay by remember { mutableStateOf(d?.dueDay?.takeIf { it > 0 }?.toString().orEmpty()) }
     var rate by remember { mutableStateOf(d?.rateBp?.takeIf { it > 0 }?.let { formatRate(it) }.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (d == null) "Utang baru" else "Ubah utang") },
         text = {
@@ -171,7 +166,7 @@ internal fun DebtDialog(
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nama (mis. Cicilan motor)") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DebtKind.entries.forEach { k -> FilterChip(kind == k, { kind = k }, label = { Text(k.label) }) }
+                    DebtKind.entries.forEach { k -> MorphChip(kind == k, { kind = k }, label = { Text(k.label) }) }
                 }
                 AmountField(total, { total = it }, label = if (kind == DebtKind.CREDIT_CARD || kind == DebtKind.PAYLATER) "Tagihan saat ini" else "Total utang (pokok + bunga)")
                 AmountField(paidBefore, { paidBefore = it }, label = "Sudah dibayar sebelum dicatat")
@@ -207,7 +202,7 @@ internal fun DebtDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
     if (confirmDelete && onDelete != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Hapus utang ini?") },
             text = { Text("Transaksi pembayarannya tetap ada di riwayat, hanya tautannya yang hilang.") },
@@ -236,7 +231,7 @@ internal fun DebtDetailDialog(
     var wallet by remember { mutableStateOf(wallets.firstOrNull { it.isDefault }?.id ?: wallets.firstOrNull()?.id) }
     // Yang catatannya memuat nama utang dicentang otomatis.
     var picked by remember { mutableStateOf(candidates.filter { it.note?.contains(d.debt.name, true) == true }.map { it.id }.toSet()) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(d.debt.name) },
         text = {
@@ -246,7 +241,7 @@ internal fun DebtDetailDialog(
                         AmountField(amount, { amount = it }, label = "Nominal pembayaran")
                         Text("Dari dompet", style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            wallets.forEach { w -> FilterChip(wallet == w.id, { wallet = w.id }, label = { Text("${w.name} · ${formatCompact(w.balance)}") }) }
+                            wallets.forEach { w -> MorphChip(wallet == w.id, { wallet = w.id }, label = { Text("${w.name} · ${formatCompact(w.balance)}") }) }
                         }
                     }
                     2 -> {

@@ -1,5 +1,12 @@
 package com.aamnnr.duitku.ui.screens.more
 
+import com.aamnnr.duitku.ui.components.systemReduceMotion
+import com.aamnnr.duitku.ui.components.sharedContainer
+import com.aamnnr.duitku.ui.components.AVATAR_KEY
+import com.aamnnr.duitku.data.repository.Flags
+import androidx.compose.material.icons.outlined.Animation
+import com.aamnnr.duitku.ui.components.MorphChip
+import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.domain.PayCycle
 import com.aamnnr.duitku.ui.screens.plan.PaydayFields
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -38,8 +45,6 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Widgets
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +96,7 @@ data class MoreState(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val displayName: String = "",
     val hideBalance: Boolean = false,
+    val reduceMotion: Boolean = false,
     val monthlyLimit: Long = 0,
     val cycle: PayCycle = PayCycle(),
 ) {
@@ -106,10 +112,12 @@ class MoreViewModel(private val c: AppContainer) : ViewModel() {
 
     val state = combine(base, c.settings.displayName, c.settings.hideBalance, limit, c.settings.payCycle) { b, n, h, l, cy ->
         b.copy(displayName = n, hideBalance = h, monthlyLimit = l, cycle = cy)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoreState())
+    }.combine(c.settings.flag(Flags.REDUCE_MOTION)) { st, reduce -> st.copy(reduceMotion = reduce) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoreState())
 
     fun setName(name: String) = viewModelScope.launch { c.settings.setDisplayName(name) }
     fun setHide(hide: Boolean) = viewModelScope.launch { c.settings.setHideBalance(hide) }
+    fun setReduceMotion(on: Boolean) = viewModelScope.launch { c.settings.setFlag(Flags.REDUCE_MOTION, on) }
     fun setCycle(cycle: PayCycle) = viewModelScope.launch { c.settings.setPayCycle(cycle) }
     fun setLimit(amount: Long) = viewModelScope.launch { c.settings.setMonthlyLimit(c.profiles.activeProfileId.first(), amount) }
 
@@ -164,7 +172,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                Modifier.sharedContainer(AVATAR_KEY, CircleShape).size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -228,6 +236,16 @@ fun SettingsScreen(
                 value = if (s.hideBalance) "Aktif" else "Mati",
                 onClick = { vm.setHide(!s.hideBalance) },
             )
+            // Pengaturan "Hapus animasi" di Android selalu dihormati, jadi sakelarnya ikut menyala dan terkunci.
+            val systemReduced = systemReduceMotion()
+            SettingRow(
+                Icons.Outlined.Animation,
+                "Kurangi animasi",
+                value = if (systemReduced) "Aktif mengikuti pengaturan aksesibilitas HP"
+                else "Gerak dan pantulan diganti pudar singkat",
+                checked = s.reduceMotion || systemReduced,
+                onClick = if (systemReduced) null else ({ vm.setReduceMotion(!s.reduceMotion) }),
+            )
         }
         Group("Tentang") {
             SettingRow(Icons.Outlined.Info, "Duitku ${BuildConfig.VERSION_NAME}", value = "Data tersimpan di perangkat ini")
@@ -236,7 +254,7 @@ fun SettingsScreen(
     }
 
     if (profileDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { profileDialog = false },
             title = { Text("Profil keuangan") },
             text = {
@@ -276,7 +294,7 @@ fun SettingsScreen(
     }
     if (nameDialog) {
         var name by remember { mutableStateOf(s.displayName) }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { nameDialog = false },
             title = { Text("Nama kamu") },
             text = {
@@ -290,7 +308,7 @@ fun SettingsScreen(
         var day by remember { mutableIntStateOf(s.cycle.day) }
         var shift by remember { mutableStateOf(s.cycle.shiftWeekend) }
         var nextDay by remember { mutableStateOf(s.cycle.startNextDay) }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { paydayDialog = false },
             title = { Text("Tanggal gajian") },
             text = {
@@ -311,7 +329,7 @@ fun SettingsScreen(
         }
     }
     if (themeDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { themeDialog = false },
             title = { Text("Tema") },
             text = {
@@ -383,7 +401,7 @@ internal fun SettingRow(
                 )
             }
             if (checked != null) {
-                androidx.compose.material3.Switch(checked = checked, onCheckedChange = { onClick?.invoke() })
+                androidx.compose.material3.Switch(checked = checked, onCheckedChange = { onClick?.invoke() }, enabled = onClick != null)
             } else if (onClick != null) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -402,7 +420,7 @@ private fun ProfileDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
     var type by remember { mutableStateOf(ProfileType.PERSONAL) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -411,7 +429,7 @@ private fun ProfileDialog(
                 if (showType) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProfileType.entries.forEach { t ->
-                            FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t.label()) })
+                            MorphChip(selected = type == t, onClick = { type = t }, label = { Text(t.label()) })
                         }
                     }
                     Text("Profil baru mendapat dompet utama dan kategori bawaan sesuai jenisnya.",

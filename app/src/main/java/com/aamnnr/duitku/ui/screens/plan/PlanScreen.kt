@@ -1,5 +1,16 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.ui.components.staggerItem
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.sharedContainer
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.motionItem
+import com.aamnnr.duitku.ui.components.RollingNumber
+import com.aamnnr.duitku.ui.components.REALITY_KEY
+import com.aamnnr.duitku.ui.components.ProgressTrack
+import androidx.compose.runtime.rememberCoroutineScope
+import com.aamnnr.duitku.ui.components.MorphChip
+import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.domain.AllocationPlan
 import com.aamnnr.duitku.domain.Bucket
 import com.aamnnr.duitku.domain.BucketMap
@@ -47,12 +58,10 @@ import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.TrackChanges
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -146,7 +155,7 @@ private data class AllocInputs(
     val plan: AllocationPlan?,
     val map: Map<String, Bucket>,
     val savingWallets: Set<String>,
-    val deposits: Long,
+    val deposits: List<com.aamnnr.duitku.data.local.GoalDeposit>,
     val wallets: List<com.aamnnr.duitku.domain.WalletWithBalance>,
     val salaryWallet: String? = null,
 )
@@ -169,7 +178,7 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
                 c.settings.allocationPlan(pid),
                 c.settings.bucketMap(pid),
                 c.settings.savingsWallets(pid),
-                c.plans.observeNetDeposits(pid, range.start.startMillis(), range.endInclusive.endMillis()),
+                c.plans.observeGoalDeposits(pid, range.start.startMillis(), range.endInclusive.endMillis()),
                 c.wallets.observeWithBalance(pid),
             ) { plan, map, savingWallets, deposits, wallets -> AllocInputs(plan, map, savingWallets, deposits, wallets) },
             c.settings.salaryWallet(pid),
@@ -179,6 +188,9 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
             val expenseCats = cats.filter { it.type == TransactionType.EXPENSE }
             val mapping = BucketMap.effective(expenseCats.map { it.id to it.name }, a.map)
             val debtProgress = debts.map { com.aamnnr.duitku.domain.debtProgress(it, payments, range, today) }
+            val sinkingIds = goals.filter { it.goal.isSinkingFund }.map { it.goal.id }.toSet()
+            val sinkingDeposits = a.deposits.filter { it.goalId in sinkingIds }.sumOf { it.net }
+            val goalDeposits = a.deposits.filter { it.goalId !in sinkingIds }.sumOf { it.net }
             PlanState(
                 debts = com.aamnnr.duitku.domain.debtSummary(debtProgress, monthlyIncomeFor(items, cycle, today)),
                 debtLinks = payments.groupBy { it.debtId }.mapValues { (_, l) -> l.map { it.transactionId }.toSet() },
@@ -194,7 +206,8 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
                     cycle = cycle,
                     plan = a.plan,
                     result = a.plan?.let {
-                        computeAllocation(items, range, it, mapping, a.deposits, savingsTransfers(items, range, a.savingWallets))
+                        computeAllocation(items, range, it, mapping, goalDeposits, savingsTransfers(items, range, a.savingWallets),
+                            sinkingDeposits = sinkingDeposits)
                     },
                     mapping = mapping,
                     savingsWallets = a.savingWallets,
@@ -230,8 +243,11 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
     fun deleteBudget(id: String) = viewModelScope.launch { c.plans.deleteBudget(id) }
     fun setLimit(amount: Long) = viewModelScope.launch { c.settings.setMonthlyLimit(pid(), amount) }
 
-    fun saveGoal(id: String?, name: String, target: Long, date: Long?, icon: String, color: Long) =
-        viewModelScope.launch { c.plans.saveGoal(pid(), id, name, target, date, icon, color) }
+    fun saveGoal(id: String?, name: String, target: Long, date: Long?, icon: String, color: Long, recurrence: String? = null) =
+        viewModelScope.launch { c.plans.saveGoal(pid(), id, name, target, date, icon, color, recurrence) }
+
+    fun useSinkingFund(g: GoalWithSaved, amount: Long) =
+        viewModelScope.launch { c.plans.useSinkingFund(g.goal, amount, System.currentTimeMillis()) }
 
     fun deleteGoal(id: String) = viewModelScope.launch { c.plans.deleteGoal(id) }
     fun setGoalStatus(id: String, status: String) = viewModelScope.launch { c.plans.setGoalStatus(id, status) }
@@ -253,6 +269,8 @@ fun PlanScreen(
     onRecordBill: (RecurringBill) -> Unit,
     onOpenCalculator: () -> Unit,
     onRecordSalary: () -> Unit = {},
+    /** Buka form pengeluaran terisi (dipakai setelah dana cadangan dipakai). */
+    onRecordExpense: (amount: Long, note: String) -> Unit = { _, _ -> },
     onOpenCategories: () -> Unit = {},
 ) {
     val vm = appViewModel { PlanViewModel(it) }
@@ -263,6 +281,7 @@ fun PlanScreen(
     var goalDialog by remember { mutableStateOf<GoalWithSaved?>(null) }
     var newGoal by remember { mutableStateOf(false) }
     var openGoal by remember { mutableStateOf<String?>(null) }
+    var newSinking by remember { mutableStateOf(false) }
     var allocDialog by remember { mutableStateOf(false) }
     var debtEdit by remember { mutableStateOf<com.aamnnr.duitku.domain.DebtProgress?>(null) }
     var newDebt by remember { mutableStateOf(false) }
@@ -274,6 +293,7 @@ fun PlanScreen(
         ListSkeleton(listOf(130, 160, 140, 90))
         return@Crossfade
     }
+    val stagger = rememberStagger()
     val a = s.allocation
     val plan = a.plan
     val result = a.result
@@ -282,7 +302,7 @@ fun PlanScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomBarSpace()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        staggerItem(stagger) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("Rencana", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 if (!a.cycle.isCalendar) {
@@ -292,19 +312,24 @@ fun PlanScreen(
             }
         }
         if (plan == null || result == null) {
-            item { AllocationSetupCard { allocDialog = true } }
-            item { MonthlyProgressCard("Batas bulanan", s.monthSpent, s.monthlyLimit, onSetLimit = { limitDialog = true }) }
-            item { PlanSection("Batas per kategori", "Tambah") { newBudget = true } }
+            staggerItem(stagger) { AllocationSetupCard { allocDialog = true } }
+            staggerItem(stagger) { MonthlyProgressCard("Batas bulanan", s.monthSpent, s.monthlyLimit, onSetLimit = { limitDialog = true }) }
+            staggerItem(stagger) { PlanSection("Batas per kategori", "Tambah") { newBudget = true } }
             if (s.budgets.isEmpty()) {
-                item { PlanHint("Contoh: makan Rp 1,9 jt per bulan. Duitku memberi peringatan di 90%.") }
+                staggerItem(stagger) { PlanHint("Contoh: makan Rp 1,9 jt per bulan. Duitku memberi peringatan di 90%.") }
             }
-            items(s.budgets, key = { it.budget.id }) { b -> BudgetCard(b, s.expenseCategories) { budgetDialog = b.budget } }
-            item { PlanSection("Target tabungan", "Tambah") { newGoal = true } }
-            if (s.goals.isEmpty()) item { PlanHint("Misalnya dana darurat atau liburan.") }
-            items(s.goals, key = { it.goal.id }) { g -> GoalCard(g) { openGoal = g.goal.id } }
+            items(s.budgets, key = { it.budget.id }) { b -> Box(motionItem().staggerIn(stagger)) { BudgetCard(b, s.expenseCategories) { budgetDialog = b.budget } } }
+            staggerItem(stagger) { PlanSection("Target tabungan", "Tambah") { newGoal = true } }
+            val regular = s.goals.filterNot { it.goal.isSinkingFund }
+            if (regular.isEmpty()) staggerItem(stagger) { PlanHint("Misalnya dana darurat atau liburan.") }
+            items(regular, key = { it.goal.id }) { g -> Box(motionItem().staggerIn(stagger)) { GoalCard(g) { openGoal = g.goal.id } } }
+            staggerItem(stagger) { PlanSection("Dana cadangan tahunan", "Tambah") { newSinking = true } }
+            val sinking = s.goals.filter { it.goal.isSinkingFund }
+            if (sinking.isEmpty()) staggerItem(stagger) { PlanHint("Biaya tahunan seperti pajak kendaraan atau premi asuransi, dicicil tiap bulan.") }
+            items(sinking, key = { it.goal.id }) { g -> Box(motionItem().staggerIn(stagger)) { GoalCard(g) { openGoal = g.goal.id } } }
             if (s.bills.isNotEmpty()) {
-                item { PlanSection("Tagihan mendatang") }
-                items(s.bills, key = { it.name + it.categoryId }) { bill -> BillCard(bill) { onRecordBill(bill) } }
+                staggerItem(stagger) { PlanSection("Tagihan mendatang") }
+                items(s.bills, key = { it.name + it.categoryId }) { bill -> Box(motionItem().staggerIn(stagger)) { BillCard(bill) { onRecordBill(bill) } } }
             }
         } else {
             val today = LocalDate.now()
@@ -314,8 +339,8 @@ fun PlanScreen(
             val budgetsByGroup = s.budgets.groupBy { b -> b.budget.categoryIdList.firstOrNull()?.let { a.mapping[it] } ?: Bucket.NEEDS }
             val needsBudgets = budgetsByGroup[Bucket.NEEDS].orEmpty()
             val wantsBudgets = budgetsByGroup[Bucket.WANTS].orEmpty() + budgetsByGroup[Bucket.SAVINGS].orEmpty()
-            item { SalaryCard(a, onEdit = { allocDialog = true }, onRecordSalary = onRecordSalary) }
-            item {
+            staggerItem(stagger) { SalaryCard(a, onEdit = { allocDialog = true }, onRecordSalary = onRecordSalary) }
+            staggerItem(stagger) {
                 GroupCard(
                     result.buckets[0], result.breakdown[Bucket.NEEDS].orEmpty(), result.hasBase, daysLeft,
                     summary = listOfNotNull("Rincian", s.bills.size.takeIf { it > 0 }?.let { "$it tagihan" },
@@ -326,9 +351,10 @@ fun PlanScreen(
                         s.bills.forEach { bill -> BillCard(bill) { onRecordBill(bill) } }
                     }
                     GroupBudgets(needsBudgets, s.expenseCategories, onOpen = { budgetDialog = it }, onAdd = { newBudget = true })
+                    SinkingFunds(s.goals.filter { it.goal.isSinkingFund }, onOpen = { openGoal = it }, onAdd = { newSinking = true })
                 }
             }
-            item {
+            staggerItem(stagger) {
                 GroupCard(
                     result.buckets[1], result.breakdown[Bucket.WANTS].orEmpty(), result.hasBase, daysLeft,
                     summary = listOfNotNull("Rincian", wantsBudgets.size.takeIf { it > 0 }?.let { "$it batas" }).joinToString(" · "),
@@ -344,18 +370,18 @@ fun PlanScreen(
                     GroupBudgets(wantsBudgets, s.expenseCategories, onOpen = { budgetDialog = it }, onAdd = { newBudget = true })
                 }
             }
-            item {
+            staggerItem(stagger) {
                 GroupCard(
                     result.buckets[2], result.breakdown[Bucket.SAVINGS].orEmpty(), result.hasBase, daysLeft,
                     summary = "Dana darurat & ${s.goals.size} target",
                 ) {
                     if (result.hasBase) SavingsReality(result)
-                    EmergencyLine(plan, result.salary, s.goals.firstOrNull { it.goal.id == plan.emergencyGoalId }) { allocDialog = true }
-                    s.goals.filter { it.goal.id != plan.emergencyGoalId }.forEach { g -> GoalCard(g) { openGoal = g.goal.id } }
+                    EmergencyLine(plan, result.salary, s.goals.firstOrNull { it.goal.id == plan.emergencyGoalId }, result.extraIncome) { allocDialog = true }
+                    s.goals.filter { it.goal.id != plan.emergencyGoalId && !it.goal.isSinkingFund }.forEach { g -> GoalCard(g) { openGoal = g.goal.id } }
                     TextButton(onClick = { newGoal = true }) { Text("+ Target tabungan") }
                 }
             }
-            item {
+            staggerItem(stagger) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenCategories).padding(vertical = 6.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -366,9 +392,9 @@ fun PlanScreen(
                 }
             }
         }
-        item { DebtCard(s.debts, onAdd = { newDebt = true }, onOpen = { openDebt = it.debt.id }) }
-        item {
-            KopiCard(Modifier.fillMaxWidth().clickable(onClick = onOpenCalculator)) {
+        staggerItem(stagger) { DebtCard(s.debts, onAdd = { newDebt = true }, onOpen = { openDebt = it.debt.id }) }
+        staggerItem(stagger) {
+            KopiCard(Modifier.fillMaxWidth().sharedContainer(REALITY_KEY), onClick = onOpenCalculator) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Outlined.Calculate, MaterialTheme.colorScheme.onSurface, 44.dp)
                     Spacer(Modifier.width(12.dp))
@@ -409,10 +435,12 @@ fun PlanScreen(
             budgetDialog = null
         }
     }
-    if (newGoal || goalDialog != null) {
-        GoalDialog(goalDialog, onDismiss = { newGoal = false; goalDialog = null }) { name, target, date, icon, color ->
-            vm.saveGoal(goalDialog?.goal?.id, name, target, date, icon, color)
+    if (newGoal || newSinking || goalDialog != null) {
+        GoalDialog(goalDialog, sinkingDefault = newSinking, onDismiss = { newGoal = false; newSinking = false; goalDialog = null }) {
+                name, target, date, icon, color, recurrence ->
+            vm.saveGoal(goalDialog?.goal?.id, name, target, date, icon, color, recurrence)
             newGoal = false
+            newSinking = false
             goalDialog = null
         }
     }
@@ -451,6 +479,7 @@ fun PlanScreen(
                 g, vm,
                 onDismiss = { openGoal = null },
                 onEdit = { goalDialog = g; openGoal = null },
+                onUsed = { amount -> openGoal = null; onRecordExpense(amount, g.goal.name) },
             )
         }
     }
@@ -487,9 +516,7 @@ private fun GroupBudgets(
 
 @Composable
 private fun ProgressLine(ratio: Float, color: Color) {
-    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        Box(Modifier.fillMaxWidth(ratio.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(50)).background(color))
-    }
+    ProgressTrack(ratio, color)
 }
 
 @Composable
@@ -501,7 +528,7 @@ private fun BudgetCard(b: BudgetProgress, categories: List<CategoryEntity>, onCl
     }
     val names = b.budget.categoryIdList.mapNotNull { id -> categories.firstOrNull { it.id == id }?.name }
     val firstCat = categories.firstOrNull { it.id == b.budget.categoryIdList.firstOrNull() }
-    KopiCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    KopiCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(AppIcons.get(firstCat?.icon ?: "more"), firstCat?.color.toColor(MaterialTheme.colorScheme.primary), 40.dp)
             Spacer(Modifier.width(12.dp))
@@ -540,7 +567,7 @@ private fun BudgetCard(b: BudgetProgress, categories: List<CategoryEntity>, onCl
 private fun GoalCard(g: GoalWithSaved, onClick: () -> Unit) {
     val color = g.goal.color.toColor(MaterialTheme.colorScheme.primary)
     val ratio = if (g.goal.targetAmount > 0) g.saved.toFloat() / g.goal.targetAmount else 0f
-    KopiCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    KopiCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(AppIcons.get(g.goal.icon), color, 44.dp)
             Spacer(Modifier.width(12.dp))
@@ -558,6 +585,15 @@ private fun GoalCard(g: GoalWithSaved, onClick: () -> Unit) {
 }
 
 private fun goalSubtitle(g: GoalWithSaved): String {
+    if (g.goal.isSinkingFund) {
+        val st = com.aamnnr.duitku.domain.SinkingFund.status(g.goal.id, g.goal.name, g.goal.targetAmount, g.saved, g.goal.targetDate, LocalDate.now())
+        val due = st.due?.format(dateFmt) ?: "-"
+        return when {
+            st.overdue -> "Jatuh tempo $due lewat · ketuk Pakai dana bila sudah dibayar"
+            st.ready -> "Siap dipakai · jatuh tempo $due"
+            else -> "Sisihkan ${formatCompact(st.monthlyNeeded)}/bulan · jatuh tempo $due"
+        }
+    }
     if (g.goal.status == "DONE") return "Tercapai"
     val date = g.goal.targetDate?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
         ?: return "Tanpa tenggat"
@@ -605,7 +641,7 @@ private fun BudgetDialog(
     var amount by remember { mutableStateOf(amountFieldValue(budget?.amount ?: 0)) }
     var period by remember { mutableStateOf(budget?.period ?: "MONTHLY") }
     var cats by remember { mutableStateOf(budget?.categoryIdList?.toSet() ?: emptySet()) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (budget == null) "Anggaran baru" else "Ubah anggaran") },
         text = {
@@ -614,13 +650,13 @@ private fun BudgetDialog(
                     modifier = Modifier.fillMaxWidth())
                 AmountField(amount, { amount = it }, label = "Batas")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(period == "MONTHLY", { period = "MONTHLY" }, label = { Text("Bulanan") })
-                    FilterChip(period == "WEEKLY", { period = "WEEKLY" }, label = { Text("Mingguan") })
+                    MorphChip(period == "MONTHLY", { period = "MONTHLY" }, label = { Text("Bulanan") })
+                    MorphChip(period == "WEEKLY", { period = "WEEKLY" }, label = { Text("Mingguan") })
                 }
                 Text("Kategori (kosong = semua pengeluaran)", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     categories.forEach { c ->
-                        FilterChip(
+                        MorphChip(
                             selected = c.id in cats,
                             onClick = { cats = if (c.id in cats) cats - c.id else cats + c.id },
                             label = { Text(c.name) },
@@ -647,26 +683,43 @@ private fun BudgetDialog(
 @Composable
 private fun GoalDialog(
     goal: GoalWithSaved?,
+    sinkingDefault: Boolean = false,
     onDismiss: () -> Unit,
-    onSave: (String, Long, Long?, String, Long) -> Unit,
+    onSave: (String, Long, Long?, String, Long, String?) -> Unit,
 ) {
+    var sinking by remember { mutableStateOf(goal?.goal?.isSinkingFund ?: sinkingDefault) }
     var name by remember { mutableStateOf(goal?.goal?.name.orEmpty()) }
     var target by remember { mutableStateOf(amountFieldValue(goal?.goal?.targetAmount ?: 0)) }
     var date by remember { mutableStateOf(goal?.goal?.targetDate) }
     var icon by remember { mutableStateOf(goal?.goal?.icon ?: "savings") }
     var color by remember { mutableStateOf(goal?.goal?.color ?: 0xFFC08A5B) }
     var pickDate by remember { mutableStateOf(false) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (goal == null) "Target tabungan baru" else "Ubah target") },
+        title = { Text(if (goal == null) (if (sinking) "Dana cadangan baru" else "Target tabungan baru") else "Ubah target") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nama (mis. Dana darurat)") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth())
-                AmountField(target, { target = it }, label = "Target")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Dana cadangan tahunan", style = MaterialTheme.typography.bodyMedium)
+                        Text("Biaya yang datang tiap tahun; disisihkan per bulan dan dihitung ke Kebutuhan",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.Switch(checked = sinking, onCheckedChange = { sinking = it })
+                }
+                if (sinking && goal == null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.aamnnr.duitku.domain.SinkingFund.suggestions.forEach { sug ->
+                            MorphChip(name == sug, { name = sug }, label = { Text(sug) })
+                        }
+                    }
+                }
+                OutlinedTextField(name, { name = it.take(40) }, label = { Text(if (sinking) "Nama (mis. Pajak motor)" else "Nama (mis. Dana darurat)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                AmountField(target, { target = it }, label = if (sinking) "Perkiraan biaya per tahun" else "Target")
                 OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(date?.let { "Tenggat: " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFmt) }
-                        ?: "Pilih tenggat (opsional)")
+                    Text(date?.let { (if (sinking) "Jatuh tempo: " else "Tenggat: ") + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFmt) }
+                        ?: if (sinking) "Pilih tanggal jatuh tempo" else "Pilih tenggat (opsional)")
                 }
                 Text("Ikon", style = MaterialTheme.typography.labelLarge)
                 IconPicker(listOf("savings", "home", "car", "flight", "school", "health", "gift", "phone", "child", "star"), icon, Color(color)) { icon = it }
@@ -676,7 +729,13 @@ private fun GoalDialog(
         },
         confirmButton = {
             val value = target.signedAmount()
-            TextButton(onClick = { onSave(name.trim().ifEmpty { "Tabungan" }, value, date, icon, color) }, enabled = value > 0) { Text("Simpan") }
+            TextButton(
+                onClick = {
+                    onSave(name.trim().ifEmpty { if (sinking) "Dana cadangan" else "Tabungan" }, value, date, icon, color,
+                        if (sinking) com.aamnnr.duitku.domain.SinkingFund.YEARLY else null)
+                },
+                enabled = value > 0 && (!sinking || date != null),
+            ) { Text("Simpan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
@@ -699,29 +758,55 @@ private fun GoalDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit, onEdit: () -> Unit) {
+private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit, onEdit: () -> Unit, onUsed: (Long) -> Unit = {}) {
     val logs by vm.logs(g.goal.id).collectAsStateWithLifecycle(initialValue = emptyList())
     var amountDialog by remember { mutableStateOf<Boolean?>(null) } // true = setor, false = tarik
+    var useDialog by remember { mutableStateOf(false) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Lembar turun dulu dengan animasi keluar, baru [action] dijalankan.
+    var leaving by remember { mutableStateOf(false) }
+    val leave: (() -> Unit) -> Unit = { action ->
+        if (!leaving) {
+            leaving = true
+            scope.launch { sheet.hide() }.invokeOnCompletion { action() }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(g.goal.name, style = MaterialTheme.typography.titleLarge)
-            Text("${money(g.saved)} dari ${formatCompact(g.goal.targetAmount)}", style = MaterialTheme.typography.bodyMedium,
+            RollingNumber("${money(g.saved)} dari ${formatCompact(g.goal.targetAmount)}", g.saved, MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            ProgressLine(if (g.goal.targetAmount > 0) g.saved.toFloat() / g.goal.targetAmount else 0f,
+                if (g.goal.status == "DONE") IncomeGreen else g.goal.color.toColor(MaterialTheme.colorScheme.primary))
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { amountDialog = true }, modifier = Modifier.weight(1f)) { Text("Setor") }
-                OutlinedButton(onClick = { amountDialog = false }, modifier = Modifier.weight(1f)) { Text("Tarik") }
+                if (g.goal.isSinkingFund) {
+                    OutlinedButton(onClick = { useDialog = true }, modifier = Modifier.weight(1f), enabled = g.saved > 0) { Text("Pakai dana") }
+                } else {
+                    OutlinedButton(onClick = { amountDialog = false }, modifier = Modifier.weight(1f)) { Text("Tarik") }
+                }
+            }
+            if (g.goal.isSinkingFund) {
+                Text(
+                    "Saat biayanya dibayar, ketuk Pakai dana: saldo dana berkurang, jatuh tempo bergeser ke tahun depan, " +
+                        "lalu form pengeluaran terbuka untuk mencatat pembayarannya. Pengeluaran itu tidak membuat Kebutuhan jebol.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
             Row {
-                TextButton(onClick = onEdit) { Text("Ubah") }
+                TextButton(onClick = { leave(onEdit) }) { Text("Ubah") }
                 TextButton(onClick = { vm.setGoalStatus(g.goal.id, if (g.goal.status == "DONE") "ACTIVE" else "DONE") }) {
                     Text(if (g.goal.status == "DONE") "Tandai belum tercapai" else "Tandai tercapai")
                 }
-                TextButton(onClick = { vm.deleteGoal(g.goal.id); onDismiss() }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { leave { vm.deleteGoal(g.goal.id); onDismiss() } }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("Riwayat mutasi", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 8.dp))
@@ -744,10 +829,33 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
             }
         }
     }
+    if (useDialog) {
+        var value by remember { mutableStateOf(amountFieldValue(minOf(g.saved, g.goal.targetAmount))) }
+        AppDialog(
+            onDismissRequest = { useDialog = false },
+            title = { Text("Pakai ${g.goal.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AmountField(value, { value = it }, label = "Biaya yang dibayar")
+                    Text("Terkumpul ${money(g.saved)}.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                val v = value.signedAmount()
+                TextButton(onClick = {
+                    vm.useSinkingFund(g, minOf(v, g.saved))
+                    useDialog = false
+                    onUsed(v)
+                }, enabled = v > 0) { Text("Pakai & catat pengeluaran") }
+            },
+            dismissButton = { TextButton(onClick = { useDialog = false }) { Text("Batal") } },
+        )
+    }
     amountDialog?.let { deposit ->
         var value by remember { mutableStateOf(amountFieldValue(0)) }
         var note by remember { mutableStateOf("") }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { amountDialog = null },
             title = { Text(if (deposit) "Setor tabungan" else "Tarik tabungan") },
             text = {
@@ -776,4 +884,21 @@ internal fun monthlyIncomeFor(items: List<com.aamnnr.duitku.domain.TransactionIt
     val now = cycle.periodOf(today)
     val current = incomeIn(now)
     return if (current > 0) current else incomeIn(cycle.periodOf(now.start.minusDays(1)))
+}
+
+/** Dana cadangan tahunan di dalam kartu Kebutuhan. */
+@Composable
+private fun SinkingFunds(funds: List<GoalWithSaved>, onOpen: (String) -> Unit, onAdd: () -> Unit) {
+    val today = LocalDate.now()
+    val monthly = funds.sumOf {
+        com.aamnnr.duitku.domain.SinkingFund.status(it.goal.id, it.goal.name, it.goal.targetAmount, it.saved, it.goal.targetDate, today).monthlyNeeded
+    }
+    Text("Dana cadangan tahunan" + if (monthly > 0) " · sisihkan ${formatCompact(monthly)}/bulan" else "",
+        style = MaterialTheme.typography.labelLarge)
+    if (funds.isEmpty()) {
+        Text("Pajak kendaraan, premi asuransi, atau Lebaran dicicil tiap bulan supaya tidak menjebol satu periode.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    funds.forEach { g -> GoalCard(g) { onOpen(g.goal.id) } }
+    TextButton(onClick = onAdd) { Text("+ Dana cadangan") }
 }

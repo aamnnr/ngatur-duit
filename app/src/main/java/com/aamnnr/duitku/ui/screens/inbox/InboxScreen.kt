@@ -1,5 +1,15 @@
 package com.aamnnr.duitku.ui.screens.inbox
 
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.sharedContainer
+import com.aamnnr.duitku.ui.components.revealExit
+import com.aamnnr.duitku.ui.components.revealEnter
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.motionItem
+import com.aamnnr.duitku.ui.components.draftKey
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,7 +148,7 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (InboxDraft) -> Unit) {
             )
         },
         bottomBar = {
-            if (confident.size > 1) {
+            AnimatedVisibility(confident.size > 1, enter = revealEnter(), exit = revealExit()) {
                 Button(
                     onClick = {
                         val list = confident
@@ -150,12 +160,13 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (InboxDraft) -> Unit) {
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                all.isEmpty() -> EmptyState(
+            Crossfade(all.isEmpty(), animationSpec = tween(260), label = "inbox") { empty ->
+                val stagger = rememberStagger()
+                if (empty) EmptyState(
                     "Inbox kosong",
                     "Draf dari notifikasi bank/e-wallet muncul di sini untuk kamu setujui. Nyalakan auto-import di Profil & Pengaturan.",
                 )
-                else -> LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                else LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item {
                         Text("${all.size} draf menunggu", style = MaterialTheme.typography.bodyMedium,
@@ -181,6 +192,7 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (InboxDraft) -> Unit) {
                                     undo = { vm.markDiscarded(d, false) },
                                 )
                             },
+                            modifier = motionItem().staggerIn(stagger).sharedContainer(draftKey(d.id)),
                         )
                     }
                 }
@@ -199,10 +211,11 @@ private fun DraftCard(
     onSave: () -> Unit,
     onEdit: () -> Unit,
     onDiscard: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val p: DraftPayload = draft.parsed
     val income = p.type == "INCOME"
-    KopiCard(Modifier.fillMaxWidth()) {
+    KopiCard(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "HP",

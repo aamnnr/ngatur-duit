@@ -160,6 +160,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
                 runCatching { Scheduler.apply(app) }
                 runCatching { AdminFees.applyDue(app.container, app) }
                 runCatching { Interests.applyDue(app.container, app) }
+                runCatching { com.aamnnr.duitku.data.repository.NetWorths.record(app.container) }
             } finally {
                 pending.finish()
             }
@@ -203,6 +204,7 @@ suspend fun eveningCheck(context: Context) {
     val c = (context.applicationContext as DuitkuApp).container
     runCatching { AdminFees.applyDue(c, context) }
     runCatching { Interests.applyDue(c, context) }
+    runCatching { com.aamnnr.duitku.data.repository.NetWorths.record(c) }
     // Tanpa izin notifikasi jangan memakai jatah "sekali sehari", agar besok tetap dicoba.
     if (!Notifications.canPost(context)) return
     val reminderOn = c.settings.flagNow(Flags.DAILY_REMINDER)
@@ -248,6 +250,7 @@ suspend fun morningCheck(context: Context) {
     val c = (context.applicationContext as DuitkuApp).container
     runCatching { AdminFees.applyDue(c, context) }
     runCatching { Interests.applyDue(c, context) }
+    runCatching { com.aamnnr.duitku.data.repository.NetWorths.record(c) }
     // Tanpa izin notifikasi jangan memakai jatah "sekali sehari", agar besok tetap dicoba.
     if (!Notifications.canPost(context)) return
     if (c.settings.flagNow(Flags.SMART_NOTIFS) && onceToday(c.settings, "morning")) {

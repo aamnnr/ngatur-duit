@@ -20,6 +20,7 @@ import com.aamnnr.duitku.domain.TransferType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -280,6 +281,7 @@ class TransactionRepository(private val db: AppDatabase) {
 }
 
 object Flags {
+    const val REDUCE_MOTION = "reduce_motion"
     const val AUTO_IMPORT = "auto_import_enabled"
     const val DAILY_REMINDER = "daily_reminder_enabled"
     const val BUDGET_ALERTS = "budget_alerts_enabled"
@@ -377,6 +379,18 @@ class SettingsRepository(db: AppDatabase) {
         dao.observe("alloc_wallets_$profileId").map { it.orEmpty().split(",").filter(String::isNotBlank).toSet() }
     suspend fun setSavingsWallets(profileId: String, ids: Set<String>) =
         dao.put(SettingEntity("alloc_wallets_$profileId", ids.joinToString(",")))
+
+    /** Dompet investasi (saham, reksa dana, emas): aset tapi bukan dana darurat. */
+    fun investmentWallets(profileId: String): Flow<Set<String>> =
+        dao.observe("invest_wallets_$profileId").map { it.orEmpty().split(",").filter(String::isNotBlank).toSet() }
+    suspend fun setInvestmentWallet(profileId: String, walletId: String, investment: Boolean) {
+        val now = investmentWallets(profileId).first()
+        dao.put(SettingEntity("invest_wallets_$profileId", (if (investment) now + walletId else now - walletId).joinToString(",")))
+    }
+
+    /** Riwayat kekayaan bersih per bulan (lihat NetWorthHistory). */
+    fun netWorthHistory(profileId: String): Flow<String?> = dao.observe("networth_$profileId")
+    suspend fun setNetWorthHistory(profileId: String, text: String) = dao.put(SettingEntity("networth_$profileId", text))
 
     /** Rekening tempat gaji masuk (mis. OctoSav); dipakai form "Catat gaji" dan auto-import. */
     fun salaryWallet(profileId: String): Flow<String?> = dao.observe("salary_wallet_$profileId").map { it?.takeIf(String::isNotBlank) }

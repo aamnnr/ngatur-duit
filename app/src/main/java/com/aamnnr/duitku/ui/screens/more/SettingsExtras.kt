@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.screens.more
 
+import com.aamnnr.duitku.ui.components.Reveal
+import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.data.backup.AutoBackup
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
@@ -23,7 +25,6 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Widgets
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -165,7 +166,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
                 setFlag(Flags.DAILY_REMINDER, !reminder)
             },
         )
-        if (reminder) {
+        Reveal(reminder) {
             SettingRow(Icons.Outlined.Alarm, "Ubah jam pengingat", value = shownTime, onClick = { timeDialog = true })
         }
         SettingRow(
@@ -278,7 +279,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             },
         )
         val activity = context as? FragmentActivity
-        if (lock && activity != null && biometricAvailable(activity)) {
+        Reveal(lock && activity != null && biometricAvailable(activity)) {
             SettingRow(Icons.Outlined.Fingerprint, "Buka dengan sidik jari / wajah", checked = bio, onClick = {
                 scope.launch { settings.setFlag(Flags.BIOMETRIC, !bio) }
             })
@@ -297,7 +298,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
                 if (autoOn) scope.launch { AutoBackup.setFolder(context, null) } else folderPicker.launch(null)
             },
         )
-        if (autoOn) {
+        Reveal(autoOn) {
             SettingRow(Icons.Outlined.CloudUpload, "Backup sekarang", onClick = {
                 undo.run("Backup selesai") { withContext(Dispatchers.IO) { AutoBackup.runNow(context) } }
             })
@@ -324,7 +325,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
 
     if (timeDialog) {
         val options = listOf("19:00", "19:30", "20:00", "21:00", "22:00")
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { timeDialog = false },
             title = { Text("Jam pengingat") },
             text = {
@@ -353,7 +354,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
     }
 
     if (backupDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { backupDialog = false },
             title = { Text("Backup dan restore") },
             text = {

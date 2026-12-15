@@ -151,6 +151,8 @@ fun computeAllocation(
     goalDeposits: Long = 0,
     savingsTransfers: Long = 0,
     zone: ZoneId = ZoneId.systemDefault(),
+    /** Setoran bersih ke dana cadangan tahunan (setor − pakai) periode ini; dihitung ke Kebutuhan. */
+    sinkingDeposits: Long = 0,
 ): AllocationResult {
     val inRange = items.filter { it.isCashflow && Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() in range }
     val salary = salaryIn(items, range, zone)
@@ -178,6 +180,12 @@ fun computeAllocation(
         perCategory.getOrPut(target) { mutableMapOf() }.merge("Refund/cashback", -r.amount, Long::plus)
     }
     val refunds = refundItems.sumOf { it.amount }
+    // Dana cadangan: setoran menambah terpakai Kebutuhan; saat dana dipakai, penarikannya mengimbangi
+    // pengeluaran tahunan itu sehingga periode tersebut tidak jebol.
+    if (sinkingDeposits != 0L) {
+        used[Bucket.NEEDS] = (used.getValue(Bucket.NEEDS) + sinkingDeposits).coerceAtLeast(0)
+        perCategory.getOrPut(Bucket.NEEDS) { mutableMapOf() }.merge("Dana cadangan", sinkingDeposits, Long::plus)
+    }
     val allocation = plan.allocate(salary + extra)
     val fromSalary = plan.allocate(salary)
     return AllocationResult(
@@ -302,8 +310,18 @@ fun isRoutineIncome(categoryName: String?): Boolean {
     return listOf("gaji", "salary", "upah", "honor").any { it in n }
 }
 
-/** Target dana darurat yang disarankan dari gaji [salary]: 3× (minimal) dan 6× (ideal) jatah kebutuhan. */
-fun emergencyTarget(plan: AllocationPlan, salary: Long): Pair<Long, Long> {
-    val needs = plan.allocate(salary).getValue(Bucket.NEEDS)
-    return needs * 3 to needs * 6
+/**
+ * Kelipatan dana darurat (minimal, ideal) dikali jatah kebutuhan. Penghasilan tetap: 3–6×.
+ * Bila pemasukan sampingan (tidak menentu) ≥ 25% dari total, anjurannya 6–12×.
+ */
+fun emergencyMultipliers(salary: Long, sideIncome: Long): Pair<Int, Int> {
+    val total = salary + sideIncome
+    return if (total > 0 && sideIncome * 100 / total >= 25) 6 to 12 else 3 to 6
+}
+
+/** Target dana darurat yang disarankan: kelipatan jatah kebutuhan (lihat [emergencyMultipliers]). */
+fun emergencyTarget(plan: AllocationPlan, salary: Long, sideIncome: Long = 0): Pair<Long, Long> {
+    val needs = plan.allocate(if (salary > 0) salary else sideIncome).getValue(Bucket.NEEDS)
+    val (min, ideal) = emergencyMultipliers(salary, sideIncome)
+    return needs * min to needs * ideal
 }

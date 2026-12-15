@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 fun SlidingTabs(labels: List<String>, pager: PagerState, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val reduce = LocalReduceMotion.current
     val outer = RoundedCornerShape(14.dp)
     val inner = RoundedCornerShape(10.dp)
     BoxWithConstraints(
@@ -53,10 +54,13 @@ fun SlidingTabs(labels: List<String>, pager: PagerState, modifier: Modifier = Mo
         val slot = maxWidth / labels.size
         // Posisi kontinu: halaman aktif + pecahan geseran, jadi penanda bergerak bersama usapan.
         val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (labels.size - 1).toFloat())
+        // Morph: penanda memanjang di tengah perpindahan, lalu kembali seukuran tabnya.
+        val between = position - kotlin.math.floor(position)
+        val stretch = if (LocalReduceMotion.current) 0f else 0.35f * (1f - kotlin.math.abs(between * 2f - 1f))
         Box(
             Modifier
-                .offset(x = slot * position)
-                .width(slot)
+                .offset(x = slot * (position - stretch / 2).coerceAtLeast(0f))
+                .width(minOf(slot * (1f + stretch), maxWidth - slot * (position - stretch / 2).coerceAtLeast(0f)))
                 .fillMaxHeight()
                 .clip(inner)
                 .background(MaterialTheme.colorScheme.primary)
@@ -79,7 +83,10 @@ fun SlidingTabs(labels: List<String>, pager: PagerState, modifier: Modifier = Mo
                         .clip(inner)
                         .clickable(remember { MutableInteractionSource() }, indication = null) {
                             if (pager.currentPage != i) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            scope.launch { pager.animateScrollToPage(i, animationSpec = tween(380, easing = EmphasizedEasing)) }
+                            scope.launch {
+                                if (reduce) pager.scrollToPage(i)
+                                else pager.animateScrollToPage(i, animationSpec = tween(380, easing = EmphasizedEasing))
+                            }
                         },
                 )
             }

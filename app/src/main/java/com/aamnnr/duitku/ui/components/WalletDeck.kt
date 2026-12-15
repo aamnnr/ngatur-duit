@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.components
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,7 +64,8 @@ fun WalletDeck(
     val visibleBehind = min(2, n - 1)
     val peek = 14.dp
     // Ruang di atas tumpukan menyesuaikan jumlah kartu yang mengintip.
-    val topSpace by animateDpAsState(peek * visibleBehind, label = "deckTop")
+    val topSpace by animateDpAsState(peek * visibleBehind, softSpring(0.8f), label = "deckTop")
+    val reduce = LocalReduceMotion.current
 
     Column(modifier) {
         BoxWithConstraints(
@@ -77,7 +80,7 @@ fun WalletDeck(
 
             fun advance(direction: Float) = scope.launch {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                offset.animateTo(direction * width * 1.1f, tween(200))
+                if (!reduce) offset.animateTo(direction * width * 1.1f, tween(200))
                 front = (front + 1) % n
                 offset.snapTo(0f)
             }
@@ -92,6 +95,8 @@ fun WalletDeck(
                 val d = if (depth == 0) 0f else depth - progress
                 val scale = 1f - 0.06f * d
                 val lift = with(density) { (peek * d).toPx() }
+                // Identitas ikut dompetnya, agar angka saldo tidak berputar dari dompet sebelumnya saat kartu maju.
+                key(wallet.id) {
                 Box(
                     Modifier
                         .zIndex((visibleBehind - depth).toFloat())
@@ -125,7 +130,13 @@ fun WalletDeck(
                             } else Modifier,
                         ),
                 ) {
-                    WalletHeroCard(wallet, ownerName, onClick = if (depth == 0) ({ onOpen(wallet) }) else null)
+                    // Kartu depan terbang ke tab Dompet saat dibuka (shared element).
+                    WalletHeroCard(
+                        wallet, ownerName,
+                        Modifier.sharedContainer(if (depth == 0) walletKey(wallet.id) else null, RoundedCornerShape(26.dp), sameContent = true),
+                        onClick = if (depth == 0) ({ onOpen(wallet) }) else null,
+                    )
+                }
                 }
             }
         }

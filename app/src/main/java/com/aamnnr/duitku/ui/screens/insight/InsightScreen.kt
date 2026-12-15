@@ -1,5 +1,14 @@
 package com.aamnnr.duitku.ui.screens.insight
 
+import com.aamnnr.duitku.ui.components.staggerItem
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.motionItem
+import com.aamnnr.duitku.ui.components.SwapContent
+import com.aamnnr.duitku.ui.components.RollingNumber
+import com.aamnnr.duitku.ui.components.ProgressTrack
+import com.aamnnr.duitku.ui.components.MorphChip
+import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.domain.PayCycle
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -33,7 +42,6 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,12 +89,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import com.aamnnr.duitku.domain.isRoutineIncome
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -272,11 +278,12 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
             ListSkeleton(listOf(40, 190, 70, 220), title = false)
             return@HorizontalPager
         }
+    val stagger = rememberStagger()
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = bottomBarSpace()),
     ) {
-        item {
+        staggerItem(stagger) {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
                 PeriodPill(
                     label = s.period.label,
@@ -288,7 +295,7 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                 )
             }
         }
-        item {
+        staggerItem(stagger) {
             KopiCard(Modifier.fillMaxWidth().padding(16.dp)) {
                 AnimatedRupiah(s.stats.expense, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,16 +307,16 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                 TrendChart(s.series, s.seriesLabels, MaterialTheme.colorScheme.primary, height = 120)
             }
         }
-        item {
+        staggerItem(stagger) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniStat("Masuk", formatCompact(s.stats.income), IncomeGreen, Modifier.weight(1f))
-                MiniStat("Keluar", formatCompact(s.stats.expense), ExpenseRed, Modifier.weight(1f))
+                MiniStat("Masuk", s.stats.income, IncomeGreen, Modifier.weight(1f))
+                MiniStat("Keluar", s.stats.expense, ExpenseRed, Modifier.weight(1f))
                 val net = s.stats.income - s.stats.expense
-                MiniStat("Selisih", formatCompact(net), if (net >= 0) IncomeGreen else ExpenseRed, Modifier.weight(1f))
+                MiniStat("Selisih", net, if (net >= 0) IncomeGreen else ExpenseRed, Modifier.weight(1f))
             }
         }
         if (s.period.type == PeriodType.MONTH && s.period.isCurrent && s.stats.expense > 0) {
-            item {
+            staggerItem(stagger) {
                 val proj = projectSpending(s.stats.expense)
                 KopiCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
                     Text("Proyeksi", style = MaterialTheme.typography.titleSmall)
@@ -321,38 +328,42 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                 }
             }
         }
-        item {
+        staggerItem(stagger) {
             var showIncome by rememberSaveable { mutableStateOf(false) }
             KopiCard(Modifier.fillMaxWidth().padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Rincian kategori", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f))
-                    FilterChip(selected = !showIncome, onClick = { showIncome = false }, label = { Text("Keluar") })
+                    MorphChip(selected = !showIncome, onClick = { showIncome = false }, label = { Text("Keluar") })
                     Spacer(Modifier.width(6.dp))
-                    FilterChip(selected = showIncome, onClick = { showIncome = true }, label = { Text("Masuk") })
+                    MorphChip(selected = showIncome, onClick = { showIncome = true }, label = { Text("Masuk") })
                 }
-                val list = if (showIncome) s.incomeCategories else s.categories
-                if (list.isEmpty()) {
-                    if (showIncome) EmptyState("Belum ada pemasukan", "Rincian muncul setelah kamu mencatat pemasukan di periode ini.")
-                    else EmptyState("Belum ada pengeluaran", "Rincian muncul setelah kamu mencatat pengeluaran di periode ini.")
+                SwapContent(showIncome, forward = showIncome) { income ->
+                    Column(Modifier.fillMaxWidth()) {
+                        val list = if (income) s.incomeCategories else s.categories
+                        if (list.isEmpty()) {
+                            if (income) EmptyState("Belum ada pemasukan", "Rincian muncul setelah kamu mencatat pemasukan di periode ini.")
+                            else EmptyState("Belum ada pengeluaran", "Rincian muncul setelah kamu mencatat pengeluaran di periode ini.")
+                        }
+                        if (income && list.isNotEmpty()) {
+                            val side = list.filterNot { isRoutineIncome(it.name) }.sumOf { it.total }
+                            val salary = list.sumOf { it.total } - side
+                            Text("Gaji ${formatCompact(salary)} · sampingan ${formatCompact(side)}",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        val max = list.maxOfOrNull { it.total } ?: 1L
+                        list.forEach { c -> BreakdownRow(c, max) { onOpenCategory(c.categoryId, month) } }
+                    }
                 }
-                if (showIncome && list.isNotEmpty()) {
-                    val side = list.filterNot { isRoutineIncome(it.name) }.sumOf { it.total }
-                    val salary = list.sumOf { it.total } - side
-                    Text("Gaji ${formatCompact(salary)} · sampingan ${formatCompact(side)}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                val max = list.maxOfOrNull { it.total } ?: 1L
-                list.forEach { c -> BreakdownRow(c, max) { onOpenCategory(c.categoryId, month) } }
             }
         }
         if (s.notes.isNotEmpty()) {
-            item {
+            staggerItem(stagger) {
                 Text("Catatan untukmu", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 16.dp))
             }
-            items(s.notes) { n ->
-                KopiCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            items(s.notes, key = { "note-${it.text}" }) { n ->
+                KopiCard(motionItem().staggerIn(stagger).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(AppIcons.get(n.icon).takeIf { n.icon != "tip" } ?: Icons.Outlined.Lightbulb,
                             MaterialTheme.colorScheme.secondary, 32.dp)
@@ -362,7 +373,7 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                 }
             }
         }
-        item {
+        staggerItem(stagger) {
             Column(Modifier.padding(16.dp)) {
                 ActionRow(Icons.AutoMirrored.Outlined.ReceiptLong, "Riwayat lengkap", "Cari dan filter semua transaksi") {
                     onOpenHistory(month)
@@ -378,7 +389,7 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
     }
     }
     if (exportDialog) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { exportDialog = false },
             title = { Text("Ekspor ${s.period.label}") },
             text = { Text("${s.items.size} transaksi akan diekspor. CSV bisa dibuka di Excel atau Google Sheets; PDF siap dicetak.") },
@@ -425,11 +436,10 @@ private fun ChangeBadge(percent: Int) {
 }
 
 @Composable
-private fun MiniStat(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+private fun MiniStat(label: String, value: Long, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
     KopiCard(modifier) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        RollingNumber(formatCompact(value), value, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = color)
     }
 }
 
@@ -444,13 +454,7 @@ private fun BreakdownRow(c: CategoryTotal, max: Long, onClick: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text(c.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(88.dp))
-        LinearProgressIndicator(
-            progress = { c.total.toFloat() / max },
-            color = color,
-            trackColor = color.copy(alpha = 0.12f),
-            modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)),
-            drawStopIndicator = {},
-        )
+        ProgressTrack(c.total.toFloat() / max, color, Modifier.weight(1f), height = 6.dp, track = color.copy(alpha = 0.12f))
         Spacer(Modifier.width(10.dp))
         Text(formatCompact(c.total), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
     }
@@ -458,7 +462,7 @@ private fun BreakdownRow(c: CategoryTotal, max: Long, onClick: () -> Unit) {
 
 @Composable
 private fun ActionRow(icon: ImageVector, title: String, subtitle: String, soon: Boolean = false, onClick: () -> Unit) {
-    KopiCard(Modifier.fillMaxWidth().clickable(enabled = !soon, onClick = onClick)) {
+    KopiCard(Modifier.fillMaxWidth(), onClick = onClick.takeIf { !soon }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon, MaterialTheme.colorScheme.primary, 36.dp)
             Spacer(Modifier.width(12.dp))

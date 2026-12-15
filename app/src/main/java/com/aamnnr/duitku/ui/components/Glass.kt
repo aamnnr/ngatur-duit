@@ -46,9 +46,6 @@ import kotlin.math.sin
 /** Kurva gerak utama (cepat di awal, mendarat halus) — dipakai transisi layar. */
 val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-/** Pegas lembut untuk respons sentuhan. */
-fun <T> softSpring() = spring<T>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
-
 /** Kuning redup untuk status "waspada". */
 val WarnAmber: Color
     @Composable @ReadOnlyComposable
@@ -65,7 +62,8 @@ fun AmbientBackground(modifier: Modifier = Modifier, content: @Composable BoxSco
     val blobA = if (dark) Color(0xFF2C2C30) else Color.White
     val blobB = if (dark) Color(0xFF1A1A1D) else Color(0xFFD9D9DF)
     val blobC = if (dark) Color(0xFF232326) else Color(0xFFE9E9EE)
-    val t by rememberInfiniteTransition(label = "ambient").animateFloat(
+    // Diam di tempat bila animasi dikurangi.
+    val drift = if (LocalReduceMotion.current) null else rememberInfiniteTransition(label = "ambient").animateFloat(
         0f, (2 * Math.PI).toFloat(),
         infiniteRepeatable(tween(28_000, easing = LinearEasing), RepeatMode.Restart),
         label = "drift",
@@ -75,6 +73,7 @@ fun AmbientBackground(modifier: Modifier = Modifier, content: @Composable BoxSco
             .fillMaxSize()
             .background(base)
             .drawBehind {
+                val t = drift?.value ?: 0f
                 val w = size.width
                 val h = size.height
                 fun blob(color: Color, cx: Float, cy: Float, r: Float) = drawCircle(
@@ -129,6 +128,7 @@ fun Modifier.glassSurface(
 /** Mengecil sedikit saat ditekan lalu memantul kembali (pegas), seperti tombol iOS. */
 @Composable
 fun Modifier.pressScale(source: MutableInteractionSource, pressedScale: Float = 0.96f): Modifier {
+    if (LocalReduceMotion.current) return this
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) pressedScale else 1f, softSpring(), label = "press")
     return graphicsLayer {
@@ -158,6 +158,7 @@ fun Modifier.shimmer(): Modifier {
     val dark = LocalDarkTheme.current
     val base = if (dark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f)
     val highlight = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f)
+    if (LocalReduceMotion.current) return background(base)
     val x by rememberInfiniteTransition(label = "shimmer").animateFloat(
         -1f, 2f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "x",
     )

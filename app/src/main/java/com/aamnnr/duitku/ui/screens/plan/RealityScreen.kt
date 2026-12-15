@@ -1,11 +1,11 @@
 package com.aamnnr.duitku.ui.screens.plan
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.revealExit
+import com.aamnnr.duitku.ui.components.revealEnter
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.popIn
+import com.aamnnr.duitku.ui.components.StaggerState
 import com.aamnnr.duitku.ui.components.EmphasizedEasing
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.outlined.Close
@@ -73,6 +73,7 @@ import java.time.temporal.ChronoUnit
 fun RealityScreen(onBack: () -> Unit) {
     StatusBarIcons(lightIcons = false)
     var open by rememberSaveable { mutableStateOf("salary") }
+    val stagger = rememberStagger()
     Column(
         Modifier.fillMaxSize().statusBarsPadding()
             .verticalScroll(rememberScrollState()).padding(16.dp),
@@ -87,16 +88,17 @@ fun RealityScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Tool("salary", open, { open = it }, Icons.Outlined.Payments, "Realita gaji", "Berapa nilai satu detikmu?", MaterialTheme.colorScheme.onSurface) { SalaryTool() }
-        Tool("age", open, { open = it }, Icons.Outlined.Cake, "Realita umur", "Berapa persen hidup sudah terpakai?", MaterialTheme.colorScheme.onSurface) { AgeTool() }
-        Tool("sleep", open, { open = it }, Icons.Outlined.Bedtime, "Hutang tidur", "Kurang tidur juga ada bunganya", MaterialTheme.colorScheme.onSurface) { SleepTool() }
-        Tool("smoke", open, { open = it }, Icons.Outlined.SmokingRooms, "Biaya rokok", "Yang terbakar bukan cuma tembakau", MaterialTheme.colorScheme.onSurface) { SmokeTool() }
-        Tool("subs", open, { open = it }, Icons.Outlined.Subscriptions, "Jebakan langganan", "Kecil per bulan, besar per tahun", MaterialTheme.colorScheme.onSurface) { SubsTool() }
+        Tool(stagger, "salary", open, { open = it }, Icons.Outlined.Payments, "Realita gaji", "Berapa nilai satu detikmu?", MaterialTheme.colorScheme.onSurface) { SalaryTool() }
+        Tool(stagger, "age", open, { open = it }, Icons.Outlined.Cake, "Realita umur", "Berapa persen hidup sudah terpakai?", MaterialTheme.colorScheme.onSurface) { AgeTool() }
+        Tool(stagger, "sleep", open, { open = it }, Icons.Outlined.Bedtime, "Hutang tidur", "Kurang tidur juga ada bunganya", MaterialTheme.colorScheme.onSurface) { SleepTool() }
+        Tool(stagger, "smoke", open, { open = it }, Icons.Outlined.SmokingRooms, "Biaya rokok", "Yang terbakar bukan cuma tembakau", MaterialTheme.colorScheme.onSurface) { SmokeTool() }
+        Tool(stagger, "subs", open, { open = it }, Icons.Outlined.Subscriptions, "Jebakan langganan", "Kecil per bulan, besar per tahun", MaterialTheme.colorScheme.onSurface) { SubsTool() }
     }
 }
 
 @Composable
 private fun Tool(
+    stagger: StaggerState,
     id: String,
     open: String,
     onOpen: (String) -> Unit,
@@ -106,7 +108,7 @@ private fun Tool(
     color: Color,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().glassSurface().animateContentSize(tween(320, easing = EmphasizedEasing))) {
+    Column(Modifier.fillMaxWidth().staggerIn(stagger).glassSurface()) {
         Row(Modifier.fillMaxWidth().clickable { onOpen(if (open == id) "" else id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon, color, 44.dp)
             Spacer(Modifier.width(12.dp))
@@ -115,8 +117,7 @@ private fun Tool(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        AnimatedVisibility(open == id, enter = fadeIn(tween(220)) + expandVertically(tween(320, easing = EmphasizedEasing)),
-            exit = fadeOut(tween(120)) + shrinkVertically(tween(260, easing = EmphasizedEasing))) {
+        AnimatedVisibility(open == id, enter = revealEnter(), exit = revealExit()) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
         }
     }
@@ -143,7 +144,7 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
 private fun Result(lines: List<String>, shareText: String) {
     val context = LocalContext.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(14.dp),
+        Modifier.popIn().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         lines.forEachIndexed { i, l ->

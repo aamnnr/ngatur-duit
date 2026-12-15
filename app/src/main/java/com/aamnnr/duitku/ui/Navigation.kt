@@ -1,5 +1,26 @@
 package com.aamnnr.duitku.ui
 
+import com.aamnnr.duitku.ui.components.transactionKey
+import com.aamnnr.duitku.ui.components.sharedContainer
+import com.aamnnr.duitku.ui.components.draftKey
+import com.aamnnr.duitku.ui.components.REDUCED_FADE_MS
+import com.aamnnr.duitku.ui.components.REALITY_KEY
+import com.aamnnr.duitku.ui.components.transitionBacking
+import com.aamnnr.duitku.ui.components.MorphIcon
+import com.aamnnr.duitku.ui.components.LocalSharedScope
+import com.aamnnr.duitku.ui.components.LocalScreenScope
+import com.aamnnr.duitku.ui.components.LocalScreenRoute
+import com.aamnnr.duitku.ui.components.LocalReduceMotion
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavGraphBuilder
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import com.aamnnr.duitku.notif.Notifications
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -215,6 +236,7 @@ private val rightTabs = listOf(
 )
 private val tabRoutes = (leftTabs + rightTabs).map { it.route }.toSet()
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) {
     val nav = rememberNavController()
@@ -289,29 +311,25 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
     }
 
     val hazeState = remember { HazeState() }
+    val reduceMotion = LocalReduceMotion.current
     val showBar = current in tabRoutes
 
     CompositionLocalProvider(LocalUndo provides undo, LocalHideBalance provides hideBalance) {
         // Konten mengalir di belakang bilah navigasi kaca; tiap layar tab memberi ruang lewat bottomBarSpace().
         AmbientBackground {
+            // Elemen yang sama di dua layar (baris transaksi → form, kartu dompet) bergerak di lapisan bersama ini.
+            SharedTransitionLayout(Modifier.fillMaxSize().hazeSource(hazeState)) {
+            CompositionLocalProvider(LocalSharedScope provides this) {
             NavHost(
                 nav,
                 startDestination = Routes.HOME,
-                modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-                enterTransition = {
-                    if (isTabSwitch()) tabEnter() else slideIntoContainer(SlideDirection.Start, tween(PUSH_MS, easing = EmphasizedEasing)) + fadeIn(tween(PUSH_MS / 2))
-                },
-                exitTransition = {
-                    if (isTabSwitch()) tabExit() else slideOutOfContainer(SlideDirection.Start, tween(PUSH_MS, easing = EmphasizedEasing)) { it / 4 } + fadeOut(tween(PUSH_MS), 0.4f)
-                },
-                popEnterTransition = {
-                    if (isTabSwitch()) tabEnter() else slideIntoContainer(SlideDirection.End, tween(PUSH_MS, easing = EmphasizedEasing)) { it / 4 } + fadeIn(tween(PUSH_MS), 0.4f)
-                },
-                popExitTransition = {
-                    if (isTabSwitch()) tabExit() else slideOutOfContainer(SlideDirection.End, tween(PUSH_MS, easing = EmphasizedEasing)) + fadeOut(tween(PUSH_MS / 2, PUSH_MS / 2))
-                },
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { openEnter(reduceMotion) },
+                exitTransition = { openExit(reduceMotion) },
+                popEnterTransition = { closeEnter(reduceMotion) },
+                popExitTransition = { closeExit(reduceMotion) },
             ) {
-                composable(Routes.HOME) {
+                screen(Routes.HOME) {
                     HomeScreen(
                         onOpenTransaction = openTx,
                         onSeeAll = { nav.navigate(Routes.history()) },
@@ -328,13 +346,13 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                         onPlan = { nav.switchTab(Routes.PLAN) },
                     )
                 }
-                composable(Routes.INSIGHT) {
+                screen(Routes.INSIGHT) {
                     InsightScreen(
                         onOpenCategory = { id, month -> nav.navigate(Routes.history(categoryId = id, month = month)) },
                         onOpenHistory = { month -> nav.navigate(Routes.history(month = month)) },
                     )
                 }
-                composable(Routes.PLAN) {
+                screen(Routes.PLAN) {
                     PlanScreen(
                         onRecordBill = { bill ->
                             nav.navigate(
@@ -346,10 +364,15 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                         onOpenCalculator = { nav.navigate(Routes.REALITY) },
                         onRecordSalary = { rootScope.launch { nav.navigate(salaryRoute(container)) } },
                         onOpenCategories = { nav.navigate(Routes.CATEGORIES) },
+                        onRecordExpense = { amount, note ->
+                            nav.navigate(Routes.transaction(mode = FormMode.EXPENSE, amount = amount, note = note))
+                        },
                     )
                 }
-                composable(Routes.REALITY) { RealityScreen(onBack = { nav.popBackStack() }) }
-                composable(Routes.SETTINGS) {
+                screen(Routes.REALITY) {
+                    Box(Modifier.fillMaxSize().sharedContainer(REALITY_KEY).transitionBacking()) { RealityScreen(onBack = { nav.popBackStack() }) }
+                }
+                screen(Routes.SETTINGS) {
                     SettingsScreen(
                         onBack = { nav.popBackStack() },
                         onOpenInsight = { nav.switchTab(Routes.INSIGHT) },
@@ -357,7 +380,7 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                         onOpenCategories = { nav.navigate(Routes.CATEGORIES) },
                     )
                 }
-                composable(
+                screen(
                     Routes.HISTORY,
                     arguments = listOf(
                         optionalArg("walletId"), optionalArg("categoryId"), optionalArg("month"),
@@ -372,12 +395,16 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                         onBack = { nav.popBackStack() },
                     )
                 }
-                composable(
+                screen(
                     Routes.TRANSACTION,
                     arguments = listOf("id", "mode", "walletId", "amount", "categoryId", "note", "date", "draftId")
                         .map(::optionalArg),
                 ) { entry ->
                     val args = entry.arguments
+                    // Asal dibaca sekali: setelah kembali, entri sebelumnya sudah bukan layar asal.
+                    val origin = remember { nav.previousBackStackEntry?.destination?.route.orEmpty() }
+                    val key = args?.getString("id")?.let { transactionKey(origin, it) } ?: args?.getString("draftId")?.let(::draftKey)
+                    Box(Modifier.fillMaxSize().sharedContainer(key).background(MaterialTheme.colorScheme.background)) {
                     TransactionFormScreen(
                         editId = args?.getString("id"),
                         initialMode = args?.getString("mode")?.let(FormMode::valueOf),
@@ -391,28 +418,29 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                             draftId = args?.getString("draftId"),
                         ),
                     )
+                    }
                 }
-                composable(Routes.WALLETS) {
+                screen(Routes.WALLETS) {
                     WalletsScreen(
                         onOpenTransaction = openTx,
                         onTransfer = { nav.navigate(Routes.transaction(mode = FormMode.TRANSFER, walletId = it)) },
                         onHistory = { nav.navigate(Routes.history(walletId = it)) },
                     )
                 }
-                composable(Routes.CATEGORIES) { CategoriesScreen(onBack = { nav.popBackStack() }) }
-                composable(Routes.INBOX) {
+                screen(Routes.CATEGORIES) { CategoriesScreen(onBack = { nav.popBackStack() }) }
+                screen(Routes.INBOX) {
                     InboxScreen(
                         onBack = { nav.popBackStack() },
                         onEdit = { d -> nav.navigate(Routes.transactionFromDraft(d.parsed, draftId = d.id)) },
                     )
                 }
-                composable(Routes.ASSISTANT) {
+                screen(Routes.ASSISTANT) {
                     AssistantScreen(
                         onBack = { nav.popBackStack() },
                         onEditDraft = { d -> nav.navigate(Routes.transactionFromDraft(d)) },
                     )
                 }
-                composable(Routes.SCAN, arguments = listOf(optionalArg("image"))) { entry ->
+                screen(Routes.SCAN, arguments = listOf(optionalArg("image"))) { entry ->
                     ScanReceiptScreen(
                         sharedImage = entry.arguments?.getString("image"),
                         onBack = { nav.popBackStack() },
@@ -425,12 +453,14 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                     )
                 }
             }
+            }
+            }
 
             AnimatedVisibility(
                 visible = showBar,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                enter = slideInVertically(softSpring()) { it } + fadeIn(),
-                exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(160)),
+                enter = if (reduceMotion) fadeIn(tween(REDUCED_FADE_MS)) else slideInVertically(softSpring(0.75f)) { it } + fadeIn(),
+                exit = if (reduceMotion) fadeOut(tween(REDUCED_FADE_MS)) else slideOutVertically(tween(220)) { it } + fadeOut(tween(160)),
             ) {
                 BottomBar(
                     current = current,
@@ -451,23 +481,18 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
             AddSheet(
                 onDismiss = { showAdd = false },
                 onPick = { mode ->
-                    showAdd = false
                     nav.navigate(Routes.transaction(mode = mode))
                 },
                 onScan = {
-                    showAdd = false
                     nav.navigate(Routes.scan())
                 },
                 onAssistant = {
-                    showAdd = false
                     nav.navigate(Routes.ASSISTANT)
                 },
                 onVoice = {
-                    showAdd = false
                     startVoice()
                 },
                 onQuickText = { text ->
-                    showAdd = false
                     quickEntry(text)
                 },
             )
@@ -496,11 +521,100 @@ private fun NavHostController.switchTab(route: String) = navigate(route) {
 /** Durasi transisi dorong (buka layar baru / kembali). */
 private const val PUSH_MS = 380
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch() =
+/** Durasi lembar naik dari bawah. */
+private const val SHEET_MS = 420
+
+/** Cara sebuah layar muncul di atas layar lain. */
+private enum class ScreenMotion {
+    /** Digeser dari kanan. */
+    PUSH,
+    /** Naik dari bawah seperti lembar: mencatat baru, asisten, scan. */
+    SHEET,
+    /** Wadah yang membesar dari kartu yang diketuk (shared element); layarnya sendiri hanya memudar. */
+    CONTAINER,
+}
+
+private val NavBackStackEntry.motion: ScreenMotion
+    get() = when (destination.route) {
+        Routes.TRANSACTION ->
+            if (arguments?.getString("id") != null || arguments?.getString("draftId") != null) ScreenMotion.CONTAINER else ScreenMotion.SHEET
+        Routes.REALITY -> ScreenMotion.CONTAINER
+        Routes.ASSISTANT, Routes.SCAN -> ScreenMotion.SHEET
+        else -> ScreenMotion.PUSH
+    }
+
+private typealias NavMotionScope = AnimatedContentTransitionScope<NavBackStackEntry>
+
+private val tabOrder = (leftTabs + rightTabs).map { it.route }
+
+private fun NavMotionScope.isTabSwitch() =
     initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
 
-private fun tabEnter() = fadeIn(tween(260, delayMillis = 60)) + scaleIn(tween(320, easing = EmphasizedEasing), initialScale = 0.97f)
-private fun tabExit() = fadeOut(tween(140))
+/** +1 bila tab tujuan ada di kanan tab asal, -1 bila di kiri. */
+private fun NavMotionScope.tabDirection() =
+    if (tabOrder.indexOf(targetState.destination.route) >= tabOrder.indexOf(initialState.destination.route)) 1 else -1
+
+private val reducedEnter = fadeIn(tween(REDUCED_FADE_MS))
+private val reducedExit = fadeOut(tween(REDUCED_FADE_MS))
+
+private fun NavMotionScope.tabEnter(): EnterTransition {
+    val dir = tabDirection()
+    return fadeIn(tween(240, delayMillis = 50)) + slideInHorizontally(tween(340, easing = EmphasizedEasing)) { dir * it / 8 }
+}
+
+private fun NavMotionScope.tabExit(): ExitTransition {
+    val dir = tabDirection()
+    return fadeOut(tween(130)) + slideOutHorizontally(tween(220, easing = EmphasizedEasing)) { -dir * it / 12 }
+}
+
+private fun NavMotionScope.openEnter(reduce: Boolean): EnterTransition = when {
+    reduce -> reducedEnter
+    isTabSwitch() -> tabEnter()
+    else -> when (targetState.motion) {
+        ScreenMotion.CONTAINER -> fadeIn(tween(220))
+        ScreenMotion.SHEET -> slideInVertically(tween(SHEET_MS, easing = EmphasizedEasing)) { it } + fadeIn(tween(120))
+        ScreenMotion.PUSH -> slideIntoContainer(SlideDirection.Start, tween(PUSH_MS, easing = EmphasizedEasing)) + fadeIn(tween(PUSH_MS / 2))
+    }
+}
+
+private fun NavMotionScope.openExit(reduce: Boolean): ExitTransition = when {
+    reduce -> reducedExit
+    isTabSwitch() -> tabExit()
+    else -> when (targetState.motion) {
+        ScreenMotion.CONTAINER -> fadeOut(tween(260))
+        ScreenMotion.SHEET -> scaleOut(tween(SHEET_MS, easing = EmphasizedEasing), 0.94f) + fadeOut(tween(SHEET_MS), 0.4f)
+        ScreenMotion.PUSH -> slideOutOfContainer(SlideDirection.Start, tween(PUSH_MS, easing = EmphasizedEasing)) { it / 4 } + fadeOut(tween(PUSH_MS), 0.4f)
+    }
+}
+
+private fun NavMotionScope.closeEnter(reduce: Boolean): EnterTransition = when {
+    reduce -> reducedEnter
+    isTabSwitch() -> tabEnter()
+    else -> when (initialState.motion) {
+        ScreenMotion.CONTAINER -> fadeIn(tween(260))
+        ScreenMotion.SHEET -> scaleIn(tween(SHEET_MS, easing = EmphasizedEasing), 0.94f) + fadeIn(tween(SHEET_MS), 0.4f)
+        ScreenMotion.PUSH -> slideIntoContainer(SlideDirection.End, tween(PUSH_MS, easing = EmphasizedEasing)) { it / 4 } + fadeIn(tween(PUSH_MS), 0.4f)
+    }
+}
+
+private fun NavMotionScope.closeExit(reduce: Boolean): ExitTransition = when {
+    reduce -> reducedExit
+    isTabSwitch() -> tabExit()
+    else -> when (initialState.motion) {
+        ScreenMotion.CONTAINER -> fadeOut(tween(220))
+        ScreenMotion.SHEET -> slideOutVertically(tween(300, easing = EmphasizedEasing)) { it } + fadeOut(tween(140, 160))
+        ScreenMotion.PUSH -> slideOutOfContainer(SlideDirection.End, tween(PUSH_MS, easing = EmphasizedEasing)) + fadeOut(tween(PUSH_MS / 2, PUSH_MS / 2))
+    }
+}
+
+/** `composable` yang juga menyediakan cakupan animasi dan rute layar untuk shared element. */
+private fun NavGraphBuilder.screen(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) = composable(route, arguments) { entry ->
+    CompositionLocalProvider(LocalScreenScope provides this, LocalScreenRoute provides route) { content(entry) }
+}
 
 /** Ruang bawah untuk layar tab agar konten terakhir tidak tertutup bilah navigasi kaca. */
 @Composable
@@ -556,13 +670,20 @@ private fun BottomBar(
                 )
                 .padding(horizontal = 6.dp, vertical = 6.dp),
         ) {
-            // Kapsul penanda yang meluncur dengan pegas ke tab aktif.
+            // Kapsul penanda yang meluncur dengan pegas ke tab aktif. Sisi depan bergerak lebih cepat dari sisi
+            // belakang, jadi kapsul memanjang di perjalanan lalu kembali ke bentuknya (morph).
             val slot = maxWidth / navSlots
-            val x by animateDpAsState(slot * selectedSlot, softSpring(), label = "indicator")
+            val previous = remember { intArrayOf(selectedSlot, selectedSlot) } // [asal, tujuan]
+            if (previous[1] != selectedSlot) { previous[0] = previous[1]; previous[1] = selectedSlot }
+            val toRight = previous[1] >= previous[0]
+            val fast: FiniteAnimationSpec<Dp> = softSpring(0.75f, 700f)
+            val slow: FiniteAnimationSpec<Dp> = softSpring(0.75f, 220f)
+            val left by animateDpAsState(slot * selectedSlot, if (toRight) slow else fast, label = "indicatorStart")
+            val right by animateDpAsState(slot * (selectedSlot + 1), if (toRight) fast else slow, label = "indicatorEnd")
             Box(
                 Modifier
-                    .offset(x = x)
-                    .width(slot)
+                    .offset(x = left)
+                    .width((right - left).coerceAtLeast(24.dp))
                     .height(52.dp)
                     .clip(pill)
                     .background(if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)),
@@ -574,16 +695,19 @@ private fun BottomBar(
             }
         }
         val source = remember { MutableInteractionSource() }
-        val rotation by animateFloatAsState(if (addOpen) 45f else 0f, softSpring(), label = "plus")
+        // Tombol + berubah dari lingkaran menjadi kotak lembut dan ikonnya menjadi × selama lembar terbuka.
+        val rotation by animateFloatAsState(if (addOpen) 135f else 0f, softSpring(), label = "plus")
+        val corner by animateFloatAsState(if (addOpen) 32f else 50f, softSpring(), label = "addCorner")
+        val addShape = RoundedCornerShape(corner.coerceIn(0f, 50f).toInt())
         Box(
             Modifier
                 .padding(bottom = 26.dp)
                 .size(60.dp)
                 .pressScale(source, 0.88f)
-                .shadow(16.dp, CircleShape, ambientColor = CardShadow.copy(alpha = 0.3f), spotColor = CardShadow.copy(alpha = 0.35f))
-                .clip(CircleShape)
+                .shadow(16.dp, addShape, ambientColor = CardShadow.copy(alpha = 0.3f), spotColor = CardShadow.copy(alpha = 0.35f))
+                .clip(addShape)
                 .background(MaterialTheme.colorScheme.primary)
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), CircleShape)
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), addShape)
                 .combinedClickable(
                     interactionSource = source,
                     indication = LocalIndication.current,
@@ -626,10 +750,9 @@ private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: ()
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            if (selected) tab.selectedIcon else tab.icon, null, tint = color,
-            modifier = Modifier.size(22.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-        )
+        Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+            MorphIcon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(22.dp), color)
+        }
         Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }

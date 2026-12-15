@@ -73,17 +73,21 @@ fun Koko(mood: Mood, modifier: Modifier = Modifier, size: Dp = 64.dp, onTap: (()
     val dark = LocalDarkTheme.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val idle = rememberInfiniteTransition(label = "koko")
-    val breath by idle.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "breath")
-    val zzz by idle.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "zzz")
+    // Koko tetap berekspresi, tetapi diam, bila animasi dikurangi.
+    val reduce = LocalReduceMotion.current
+    val idle = if (reduce) null else rememberInfiniteTransition(label = "koko")
+    val breathing = idle?.animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "breath")
+    val sleeping = idle?.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "zzz")
     val eyeOpen = remember { Animatable(1f) }
     val look = remember { Animatable(0f) }
     val jump = remember { Animatable(0f) }
     val tilt = remember { Animatable(0f) }
 
     // Kedip acak 2–5 detik; sesekali melirik ke kiri/kanan.
-    LaunchedEffect(mood) {
-        if (mood == Mood.SLEEPY) return@LaunchedEffect
+    LaunchedEffect(mood, reduce) {
+        eyeOpen.snapTo(1f)
+        look.snapTo(0f)
+        if (mood == Mood.SLEEPY || reduce) return@LaunchedEffect
         while (true) {
             delay(Random.nextLong(2200, 5000))
             eyeOpen.animateTo(0.08f, tween(70))
@@ -98,11 +102,11 @@ fun Koko(mood: Mood, modifier: Modifier = Modifier, size: Dp = 64.dp, onTap: (()
 
     fun react() {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        scope.launch {
+        if (!reduce) scope.launch {
             jump.animateTo(1f, tween(150))
             jump.animateTo(0f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium))
         }
-        scope.launch {
+        if (!reduce) scope.launch {
             tilt.animateTo(0f, keyframes { durationMillis = 520; -10f at 120; 8f at 260; -4f at 380 })
         }
         onTap?.invoke()
@@ -118,6 +122,8 @@ fun Koko(mood: Mood, modifier: Modifier = Modifier, size: Dp = 64.dp, onTap: (()
             .size(size)
             .clickable(remember { MutableInteractionSource() }, indication = null) { react() },
     ) {
+        val breath = breathing?.value ?: 0f
+        val zzz = sleeping?.value ?: 0.3f
         val s = this.size.width
         val bob = sin(breath) * s * 0.015f
         val lift = jump.value * s * 0.16f
@@ -215,6 +221,7 @@ private fun DrawScope.drawZzz(x: Float, y: Float, s: Float, t: Float, ink: Color
 fun KokoCard(mood: Mood, message: String, modifier: Modifier = Modifier) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     val lines = remember(message) { listOf(message) + KokoTips }
+    val reduce = LocalReduceMotion.current
     Row(
         modifier.fillMaxWidth().glassSurface(RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -227,7 +234,8 @@ fun KokoCard(mood: Mood, message: String, modifier: Modifier = Modifier) {
             AnimatedContent(
                 targetState = lines[index % lines.size],
                 transitionSpec = {
-                    (fadeIn(tween(220)) + slideInVertically(tween(260, easing = EmphasizedEasing)) { it / 2 })
+                    if (reduce) fadeIn(tween(REDUCED_FADE_MS)) togetherWith fadeOut(tween(REDUCED_FADE_MS))
+                    else (fadeIn(tween(220)) + slideInVertically(tween(260, easing = EmphasizedEasing)) { it / 2 })
                         .togetherWith(fadeOut(tween(120)) + slideOutVertically(tween(180)) { -it / 2 })
                 },
                 label = "tip",

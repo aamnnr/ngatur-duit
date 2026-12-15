@@ -42,13 +42,28 @@ class PlanRepository(private val db: AppDatabase) {
         targetDate: Long?,
         icon: String,
         color: Long?,
+        recurrence: String? = null,
     ) {
         val now = System.currentTimeMillis()
         val existing = id?.let { dao.getGoal(it) }
         dao.upsertGoal(
-            existing?.copy(name = name, targetAmount = target, targetDate = targetDate, icon = icon, color = color, updatedAt = now)
-                ?: SavingGoalEntity(UUID.randomUUID().toString(), profileId, name, target, targetDate, icon, color, createdAt = now, updatedAt = now),
+            existing?.copy(name = name, targetAmount = target, targetDate = targetDate, icon = icon, color = color, recurrence = recurrence, updatedAt = now)
+                ?: SavingGoalEntity(UUID.randomUUID().toString(), profileId, name, target, targetDate, icon, color, createdAt = now, updatedAt = now,
+                    recurrence = recurrence),
         )
+    }
+
+    fun observeGoalDeposits(profileId: String, from: Long, to: Long) = dao.observeGoalDeposits(profileId, from, to)
+
+    /**
+     * Pakai dana cadangan: catat penarikan [amount] lalu, untuk dana tahunan, geser jatuh tempo ke tahun berikutnya.
+     */
+    suspend fun useSinkingFund(goal: SavingGoalEntity, amount: Long, date: Long) = db.withTransaction {
+        addLog(goal, -amount, "Dipakai", date)
+        if (goal.isSinkingFund) {
+            val next = com.aamnnr.duitku.domain.SinkingFund.nextYear(goal.targetDate, java.time.LocalDate.now())
+            dao.upsertGoal(goal.copy(targetDate = next, status = "ACTIVE", updatedAt = System.currentTimeMillis()))
+        }
     }
 
     suspend fun setGoalStatus(id: String, status: String) {

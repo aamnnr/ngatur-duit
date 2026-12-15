@@ -1,5 +1,8 @@
 package com.aamnnr.duitku
 
+import com.aamnnr.duitku.ui.components.systemReduceMotion
+import com.aamnnr.duitku.ui.components.LocalReduceMotion
+import androidx.compose.runtime.CompositionLocalProvider
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -40,16 +43,20 @@ class MainActivity : FragmentActivity() {
             val lockOn by settings.flag(Flags.APP_LOCK).collectAsStateWithLifecycle(initialValue = null)
             val bioOn by settings.flag(Flags.BIOMETRIC).collectAsStateWithLifecycle(initialValue = false)
             val pinHash by settings.observeText(Flags.PIN_HASH).collectAsStateWithLifecycle(initialValue = null)
+            val reducePref by settings.flag(Flags.REDUCE_MOTION).collectAsStateWithLifecycle(initialValue = false)
+            val reduceMotion = reducePref || systemReduceMotion()
             val dark = when (mode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
             DuitkuTheme(darkTheme = dark) {
-                when {
-                    lockOn == null -> Unit // pengaturan belum terbaca: jangan tampilkan data sekejap
-                    lockOn == true && pinHash != null && !unlocked -> LockScreen(pinHash, bioOn) { unlocked = true }
-                    else -> DuitkuNavHost(openTarget = openTarget, onTargetHandled = { openTarget = null })
+                CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+                    when {
+                        lockOn == null -> Unit // pengaturan belum terbaca: jangan tampilkan data sekejap
+                        lockOn == true && pinHash != null && !unlocked -> LockScreen(pinHash, bioOn) { unlocked = true }
+                        else -> DuitkuNavHost(openTarget = openTarget, onTargetHandled = { openTarget = null })
+                    }
                 }
             }
         }

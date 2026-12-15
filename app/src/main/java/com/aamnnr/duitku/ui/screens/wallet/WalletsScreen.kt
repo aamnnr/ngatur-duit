@@ -1,5 +1,21 @@
 package com.aamnnr.duitku.ui.screens.wallet
 
+import com.aamnnr.duitku.ui.components.walletKey
+import com.aamnnr.duitku.ui.components.staggerItem
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.softSpring
+import com.aamnnr.duitku.ui.components.sharedContainer
+import com.aamnnr.duitku.ui.components.rememberStagger
+import com.aamnnr.duitku.ui.components.motionItem
+import com.aamnnr.duitku.ui.components.glassClickable
+import com.aamnnr.duitku.ui.components.Reveal
+import com.aamnnr.duitku.ui.components.AnimatedRupiah
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import com.aamnnr.duitku.ui.components.MorphChip
+import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.domain.transferPeers
 import com.aamnnr.duitku.domain.AdminFee
 import com.aamnnr.duitku.domain.InterestMode
@@ -7,7 +23,6 @@ import com.aamnnr.duitku.domain.InterestSetting
 import com.aamnnr.duitku.domain.isInterestCategory
 import com.aamnnr.duitku.domain.splitBalance
 import com.aamnnr.duitku.data.repository.Interests
-import androidx.compose.material3.FilterChip
 import com.aamnnr.duitku.data.repository.AdminFees
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
@@ -51,7 +66,6 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -120,6 +134,10 @@ data class WalletsState(
     val interest: Map<String, InterestSetting> = emptyMap(),
     /** Total bunga yang pernah diterima per dompet. */
     val interestTotals: Map<String, Long> = emptyMap(),
+    val netWorth: com.aamnnr.duitku.domain.NetWorth? = null,
+    /** Perubahan kekayaan bersih dibanding akhir bulan lalu. */
+    val netWorthChange: Long? = null,
+    val investmentWallets: Set<String> = emptySet(),
     val loading: Boolean = false,
 )
 
@@ -135,9 +153,24 @@ class WalletsViewModel(private val c: AppContainer) : ViewModel() {
         val interest = combine(c.settings.interestSettings(pid), c.transactions.observeInterestTotals(pid)) { settings, totals ->
             settings to totals.mapNotNull { t -> t.walletId?.let { it to t.total } }.toMap()
         }
-        combine(c.wallets.observeWithBalance(pid), name, c.transactions.observeItems(pid, from, to), c.settings.adminFees(pid), interest) {
-                w, n, items, fees, (settings, totals) ->
-            WalletsState(w, n, items, fees, settings, totals)
+        val today = java.time.LocalDate.now()
+        val worth = combine(
+            combine(c.settings.savingsWallets(pid), c.settings.investmentWallets(pid), c.settings.payCycle, ::Triple),
+            c.debts.observeDebts(pid), c.debts.observePayments(pid), c.settings.netWorthHistory(pid),
+        ) { (sav, inv, cycle), debts, payments, history ->
+            val remaining = debts.sumOf { com.aamnnr.duitku.domain.debtProgress(it, payments, cycle.periodOf(today), today).remaining }
+            NetInputs(sav, inv, remaining, com.aamnnr.duitku.domain.NetWorthHistory.decode(history))
+        }
+        combine(c.wallets.observeWithBalance(pid), name, c.transactions.observeItems(pid, from, to), c.settings.adminFees(pid),
+            combine(interest, worth, ::Pair)) { w, n, items, fees, (int, nw) ->
+            val (settings, totals) = int
+            val net = com.aamnnr.duitku.domain.netWorth(w, nw.savings, nw.investments, nw.debts)
+            WalletsState(
+                w, n, items, fees, settings, totals,
+                netWorth = net,
+                netWorthChange = com.aamnnr.duitku.domain.NetWorthHistory.change(nw.history, YearMonth.from(today), net.net),
+                investmentWallets = nw.investments,
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WalletsState(loading = true))
 
@@ -149,6 +182,7 @@ class WalletsViewModel(private val c: AppContainer) : ViewModel() {
         val pid = c.profiles.activeProfileId.first()
         c.wallets.save(pid, id, form.name, form.icon, form.color, form.initialBalance, form.accountSuffix, form.institution)
         val walletId = id ?: c.wallets.observeWithBalance(pid).first().lastOrNull { it.name == form.name }?.id ?: return@launch
+        c.settings.setInvestmentWallet(pid, walletId, form.investment)
         val fee = form.adminFee?.let { f ->
             // Nominal/tanggal sama → pertahankan tanggal mulai lama; berubah → berlaku mulai hari ini.
             if (previousFee != null && previousFee.amount == f.amount && previousFee.day == f.day) previousFee else f
@@ -193,6 +227,8 @@ data class WalletForm(
     val adminFee: AdminFee? = null,
     /** Bunga dompet; null = tidak ada. */
     val interest: InterestSetting? = null,
+    /** Dompet investasi (aset, bukan dana darurat). */
+    val investment: Boolean = false,
 )
 
 @Composable
@@ -236,11 +272,12 @@ fun WalletsScreen(
         WalletsSkeleton()
         return@Crossfade
     }
+    val stagger = rememberStagger()
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(bottom = bottomBarSpace()),
     ) {
-        item {
+        staggerItem(stagger) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Dompet Saya", style = MaterialTheme.typography.headlineSmall)
@@ -257,20 +294,32 @@ fun WalletsScreen(
                 GlassCircleButton(Icons.Outlined.Add, "Tambah dompet", { dialog = WalletDialog.Edit(null) })
             }
         }
+        s.netWorth?.takeIf { s.wallets.isNotEmpty() }?.let { nw ->
+            staggerItem(stagger) { NetWorthCard(nw, s.netWorthChange, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
+        }
         if (s.wallets.isNotEmpty()) {
+            // Tidak ikut masuk berurutan: kartu ini tujuan shared element dari Beranda.
             item {
                 HorizontalPager(
                     state = pager,
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     pageSpacing = 12.dp,
                     modifier = Modifier.padding(top = 16.dp),
-                ) { page -> WalletHeroCard(s.wallets[page], s.ownerName, Modifier.padding(vertical = 10.dp)) }
+                ) { page ->
+                    WalletHeroCard(
+                        s.wallets[page], s.ownerName,
+                        Modifier.padding(vertical = 10.dp).sharedContainer(
+                            if (page == pager.currentPage) walletKey(s.wallets[page].id) else null, RoundedCornerShape(26.dp), sameContent = true,
+                        ),
+                    )
+                }
                 if (s.wallets.size > 1) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         repeat(s.wallets.size) { i ->
                             val active = i == pager.currentPage
+                            val dot by animateDpAsState(if (active) 18.dp else 6.dp, softSpring(), label = "dot")
                             Box(
-                                Modifier.padding(horizontal = 3.dp).size(width = if (active) 18.dp else 6.dp, height = 6.dp)
+                                Modifier.padding(horizontal = 3.dp).size(width = dot.coerceAtLeast(0.dp), height = 6.dp)
                                     .clip(CircleShape)
                                     .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                             )
@@ -280,7 +329,7 @@ fun WalletsScreen(
             }
         }
         current?.let { w ->
-            item {
+            staggerItem(stagger) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     WalletAction(Icons.Outlined.Tune, "Sesuaikan") { dialog = WalletDialog.Adjust(w) }
                     WalletAction(Icons.Outlined.Edit, "Ubah") { dialog = WalletDialog.Edit(w) }
@@ -288,7 +337,7 @@ fun WalletsScreen(
                     WalletAction(Icons.AutoMirrored.Outlined.Send, "Transfer") { onTransfer(w.id) }
                 }
             }
-            item {
+            staggerItem(stagger) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glassSurface().padding(18.dp)) {
                     Text("Arus ${YearMonth.now().label()}", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(12.dp))
@@ -297,10 +346,12 @@ fun WalletsScreen(
                         FlowStat("Keluar", moneyOut, ExpenseRed, Modifier.weight(1f))
                     }
                     val total = (moneyIn + moneyOut).coerceAtLeast(1)
+                    val inShare by animateFloatAsState(moneyIn.toFloat() / total, softSpring(0.8f), label = "inShare")
+                    val outShare by animateFloatAsState(moneyOut.toFloat() / total, softSpring(0.8f), label = "outShare")
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                        if (moneyIn > 0) Box(Modifier.weight(moneyIn.toFloat() / total).height(8.dp).background(IncomeGreen))
-                        if (moneyOut > 0) Box(Modifier.weight(moneyOut.toFloat() / total).height(8.dp).background(ExpenseRed))
+                        if (inShare > 0.001f) Box(Modifier.weight(inShare).height(8.dp).background(IncomeGreen))
+                        if (outShare > 0.001f) Box(Modifier.weight(outShare).height(8.dp).background(ExpenseRed))
                     }
                     val interestSetting = s.interest[w.id]
                     val interestTotal = s.interestTotals[w.id] ?: 0L
@@ -344,17 +395,17 @@ fun WalletsScreen(
                     }
                 }
             }
-            item {
+            staggerItem(stagger) {
                 Text("Transaksi dompet ini", style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 6.dp))
             }
             if (items.isEmpty()) {
-                item { EmptyState("Belum ada transaksi", "Transaksi bulan ini di ${w.name} akan muncul di sini.") }
+                staggerItem(stagger) { EmptyState("Belum ada transaksi", "Transaksi bulan ini di ${w.name} akan muncul di sini.") }
             }
             items.groupBy { it.date.toLocalDate() }.forEach { (date, list) ->
                 item(key = "d-$date") {
                     Text(date.dayHeader(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 4.dp))
+                        modifier = motionItem().padding(start = 20.dp, top = 10.dp, bottom = 4.dp))
                 }
                 items(list, key = { it.id }) { tx ->
                     SwipeTransactionRow(
@@ -368,12 +419,12 @@ fun WalletsScreen(
                                 undo = { container.transactions.restore(tx.id) },
                             )
                         },
-                        modifier = Modifier.animateItem(),
+                        modifier = motionItem().staggerIn(stagger),
                     )
                 }
             }
             if (!w.isDefault) {
-                item {
+                staggerItem(stagger) {
                     TextButton(
                         onClick = { scope.launch { dialog = WalletDialog.Delete(w, vm.transactionCount(w.id)) } },
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -387,6 +438,7 @@ fun WalletsScreen(
     when (val d = dialog) {
         is WalletDialog.Edit -> WalletEditDialog(
             d.wallet, d.wallet?.let { s.adminFees[it.id] }, d.wallet?.let { s.interest[it.id] }, onDismiss = { dialog = null },
+            investment = d.wallet?.id in s.investmentWallets,
         ) { form ->
             vm.save(d.wallet?.id, form, d.wallet?.let { s.adminFees[it.id] }, d.wallet?.let { s.interest[it.id] })
             dialog = null
@@ -427,7 +479,7 @@ private fun WalletAction(icon: ImageVector, label: String, onClick: () -> Unit) 
 private fun FlowStat(label: String, amount: Long, color: Color, modifier: Modifier) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(money(amount), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = color)
+        AnimatedRupiah(amount, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color)
     }
 }
 
@@ -437,8 +489,10 @@ internal fun WalletEditDialog(
     fee: AdminFee?,
     interest: InterestSetting?,
     onDismiss: () -> Unit,
+    investment: Boolean = false,
     onSave: (WalletForm) -> Unit,
 ) {
+    var investOn by remember { mutableStateOf(investment) }
     var interestOn by remember { mutableStateOf(interest != null) }
     var rateText by remember { mutableStateOf(interest?.let { InterestSetting.formatRate(it.ratePercent) }.orEmpty()) }
     var interestMode by remember { mutableStateOf(interest?.mode ?: InterestMode.DAILY) }
@@ -454,7 +508,7 @@ internal fun WalletEditDialog(
     var initial by remember { mutableStateOf(amountFieldValue(0)) }
     var suffix by remember { mutableStateOf(wallet?.accountSuffix.orEmpty()) }
     var institution by remember { mutableStateOf(wallet?.institution.orEmpty()) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (wallet == null) "Tambah dompet" else "Ubah dompet") },
         text = {
@@ -494,6 +548,14 @@ internal fun WalletEditDialog(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
+                        Text("Dompet investasi", style = MaterialTheme.typography.bodyMedium)
+                        Text("Saham, reksa dana, emas: dihitung sebagai aset, bukan dana darurat", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = investOn, onCheckedChange = { investOn = it })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                         Text("Bunga", style = MaterialTheme.typography.bodyMedium)
                         Text("Dicatat sebagai pemasukan, terpisah dari uang pokok", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -510,7 +572,7 @@ internal fun WalletEditDialog(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         InterestMode.entries.forEach { m ->
-                            FilterChip(selected = interestMode == m, onClick = { interestMode = m }, label = { Text(m.label) })
+                            MorphChip(selected = interestMode == m, onClick = { interestMode = m }, label = { Text(m.label) })
                         }
                     }
                     if (interestMode == InterestMode.MONTHLY) {
@@ -554,6 +616,7 @@ internal fun WalletEditDialog(
                             interest = if (interestOn && rate != null) {
                                 InterestSetting(rate, interestMode, interestDay, taxed, java.time.LocalDate.now())
                             } else null,
+                            investment = investOn,
                         ),
                     )
                 },
@@ -581,7 +644,7 @@ internal fun AdjustDialog(wallet: WalletWithBalance, onDismiss: () -> Unit, onSa
         (wallet.balance != 0L && kotlin.math.abs(diff) * 10 > kotlin.math.abs(wallet.balance))
 
     if (!confirming) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = onDismiss,
             title = { Text("Sesuaikan saldo ${wallet.name}") },
             text = {
@@ -611,7 +674,7 @@ internal fun AdjustDialog(wallet: WalletWithBalance, onDismiss: () -> Unit, onSa
             dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
         )
     } else {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirming = false },
             title = { Text("Yakin ubah saldo?") },
             text = {
@@ -626,5 +689,52 @@ internal fun AdjustDialog(wallet: WalletWithBalance, onDismiss: () -> Unit, onSa
             confirmButton = { TextButton(onClick = { onSave(target, note) }) { Text("Ya, sesuaikan") } },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text("Kembali") } },
         )
+    }
+}
+
+private data class NetInputs(val savings: Set<String>, val investments: Set<String>, val debts: Long, val history: Map<YearMonth, Long>)
+
+/** Kekayaan bersih: aset (harian, tabungan, investasi) dikurangi sisa utang. */
+@Composable
+private fun NetWorthCard(nw: com.aamnnr.duitku.domain.NetWorth, change: Long?, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth().glassClickable({ open = !open }, pressedScale = 0.985f).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Kekayaan bersih", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AnimatedRupiah(nw.net, MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    if (nw.net < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface, hideable = true)
+            }
+            change?.let { ch ->
+                Text((if (ch >= 0) "▲ " else "▼ ") + money(kotlin.math.abs(ch), hideable = true) + "\nvs bulan lalu",
+                    style = MaterialTheme.typography.labelSmall, color = if (ch >= 0) IncomeGreen else ExpenseRed,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
+        }
+        Text("Aset ${money(nw.assets, hideable = true)} − utang ${money(nw.debts, hideable = true)} · ${nw.level}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Reveal(open) {
+            Spacer(Modifier.height(8.dp))
+            NetLine("Dompet harian", nw.everyday)
+            NetLine("Tabungan", nw.savings)
+            NetLine("Investasi", nw.investments)
+            NetLine("Sisa utang", -nw.debts)
+            nw.debtToAssetPercent?.takeIf { nw.debts > 0 }?.let {
+                Text("Utang $it% dari aset (sehat ≤ 50%). Dana darurat dihitung dari aset likuid ${money(nw.liquid, hideable = true)}, tanpa investasi.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+            Text("Tandai dompet investasi lewat Ubah dompet. Tabungan diatur di Rencana.", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun NetLine(label: String, value: Long) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Text(money(value, hideable = true), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+            color = if (value < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface)
     }
 }

@@ -1,13 +1,15 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.ui.components.softSpring
+import com.aamnnr.duitku.ui.components.revealExit
+import com.aamnnr.duitku.ui.components.revealEnter
+import com.aamnnr.duitku.ui.components.RollingNumber
+import com.aamnnr.duitku.ui.components.ProgressTrack
+import com.aamnnr.duitku.ui.components.AnimatedRupiah
+import com.aamnnr.duitku.ui.components.MorphChip
+import com.aamnnr.duitku.ui.components.AppDialog
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -32,8 +34,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -121,7 +121,7 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
                 Text("Dasar pembagian ${a.cycle.label(a.cycle.monthOf(today))}", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (result.hasBase) {
-                    Text(formatRupiah(result.base), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    AnimatedRupiah(result.base, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
                 } else {
                     Text("Belum ada gaji", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -147,7 +147,8 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))) {
             Bucket.entries.forEach { b ->
-                Box(Modifier.weight(plan.percent(b).coerceAtLeast(1).toFloat()).height(8.dp).background(bucketColor(b)))
+                val share by animateFloatAsState(plan.percent(b).coerceAtLeast(1).toFloat(), softSpring(0.8f), label = "share")
+                Box(Modifier.weight(share.coerceAtLeast(0.5f)).height(8.dp).background(bucketColor(b)))
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -165,7 +166,7 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
 @Composable
 private fun SideIncomeRows(total: Long, sources: List<com.aamnnr.duitku.domain.IncomeSource>) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val rotation by animateFloatAsState(if (open) 180f else 0f, tween(260), label = "side")
+    val rotation by animateFloatAsState(if (open) 180f else 0f, softSpring(), label = "side")
     val canOpen = sources.isNotEmpty()
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
@@ -182,8 +183,7 @@ private fun SideIncomeRows(total: Long, sources: List<com.aamnnr.duitku.domain.I
                 modifier = Modifier.padding(start = 2.dp).size(18.dp).graphicsLayer { rotationZ = rotation })
         }
     }
-    AnimatedVisibility(open && canOpen, enter = fadeIn(tween(200)) + expandVertically(tween(280, easing = EmphasizedEasing)),
-        exit = fadeOut(tween(120)) + shrinkVertically(tween(220, easing = EmphasizedEasing))) {
+    AnimatedVisibility(open && canOpen, enter = revealEnter(), exit = revealExit()) {
         Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 2.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             sources.forEach { src ->
                 Row(Modifier.fillMaxWidth()) {
@@ -228,7 +228,7 @@ internal fun GroupCard(
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     var open by rememberSaveable(progress.bucket) { mutableStateOf(initiallyOpen) }
-    val rotation by animateFloatAsState(if (open) 180f else 0f, tween(260), label = "chevron")
+    val rotation by animateFloatAsState(if (open) 180f else 0f, softSpring(), label = "chevron")
     val b = progress
     val over = salaryRecorded && b.used > b.allocated
     val status: Pair<String, Color> = when {
@@ -247,20 +247,18 @@ internal fun GroupCard(
         b.ratio >= 0.85f -> WarnAmber
         else -> MaterialTheme.colorScheme.onSurface
     }
-    Column(Modifier.fillMaxWidth().glassSurface().animateContentSize(tween(320, easing = EmphasizedEasing))) {
+    Column(Modifier.fillMaxWidth().glassSurface()) {
         Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.bucket.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(
+                RollingNumber(
                     if (salaryRecorded) "${formatCompact(b.used)} / ${formatCompact(b.allocated)}" else formatCompact(b.used),
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    b.used, MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 )
             }
             if (salaryRecorded) {
                 Spacer(Modifier.height(10.dp))
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    Box(Modifier.fillMaxWidth(b.ratio.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(50)).background(barColor))
-                }
+                ProgressTrack(b.ratio, barColor)
             }
             if (salaryRecorded && b.fromSide > 0) {
                 Spacer(Modifier.height(6.dp))
@@ -276,8 +274,7 @@ internal fun GroupCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = rotation })
             }
         }
-        AnimatedVisibility(open, enter = fadeIn(tween(200)) + expandVertically(tween(300, easing = EmphasizedEasing)),
-            exit = fadeOut(tween(120)) + shrinkVertically(tween(240, easing = EmphasizedEasing))) {
+        AnimatedVisibility(open, enter = revealEnter(), exit = revealExit()) {
             Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (breakdown.isEmpty()) {
                     Text(
@@ -301,14 +298,18 @@ internal fun GroupCard(
 
 /** Ringkas dana darurat di kartu Tabungan. */
 @Composable
-internal fun EmergencyLine(plan: AllocationPlan, salary: Long, goal: GoalWithSaved?, onSetup: () -> Unit) {
-    val (min, ideal) = emergencyTarget(plan, salary)
+internal fun EmergencyLine(plan: AllocationPlan, salary: Long, goal: GoalWithSaved?, sideIncome: Long = 0, onSetup: () -> Unit) {
+    val (min, ideal) = emergencyTarget(plan, salary, sideIncome)
+    val (mMin, mIdeal) = com.aamnnr.duitku.domain.emergencyMultipliers(salary, sideIncome)
+    val irregular = mMin > 3
+    val hasIncome = salary > 0 || sideIncome > 0
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
         .clickable(onClick = onSetup).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Dana darurat dulu, baru investasi", style = MaterialTheme.typography.labelLarge)
         if (goal == null) {
             Text(
-                (if (salary > 0) "Disarankan ${formatCompact(min)}–${formatCompact(ideal)} (3–6× jatah kebutuhan). " else "") +
+                (if (hasIncome) "Disarankan ${formatCompact(min)}–${formatCompact(ideal)} ($mMin–$mIdeal× jatah kebutuhan" +
+                    (if (irregular) ", lebih besar karena porsi pemasukan tidak tetap ≥ 25%). " else "). ") else "") +
                     "Ketuk untuk memilih target tabungan yang menjadi dana daruratmu.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -317,15 +318,14 @@ internal fun EmergencyLine(plan: AllocationPlan, salary: Long, goal: GoalWithSav
             val ratio = if (target > 0) goal.saved.toFloat() / target else 0f
             Text("${goal.goal.name}: ${formatRupiah(goal.saved)}" + (if (target > 0) " dari ${formatCompact(target)}" else ""),
                 style = MaterialTheme.typography.bodyMedium)
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                Box(Modifier.fillMaxWidth(ratio.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(IncomeGreen))
-            }
-            if (salary > 0) {
+            ProgressTrack(ratio, IncomeGreen, height = 6.dp)
+            if (hasIncome) {
                 Text(
                     when {
-                        goal.saved >= ideal -> "Sudah ideal (6×). Jatah tabungan bisa diarahkan ke investasi."
-                        goal.saved >= min -> "Minimal 3× tercapai. Lanjutkan sambil mulai investasi sebagian."
-                        else -> "Arahkan jatah tabungan ke sini dulu sampai minimal 3× jatah kebutuhan."
+                        goal.saved >= ideal -> "Sudah ideal ($mIdeal×). Jatah tabungan bisa diarahkan ke investasi."
+                        goal.saved >= min -> "Minimal $mMin× tercapai. Lanjutkan sambil mulai investasi sebagian."
+                        else -> "Arahkan jatah tabungan ke sini dulu sampai minimal $mMin× jatah kebutuhan" +
+                            if (irregular) " (penghasilanmu sebagian tidak tetap)." else "."
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -356,7 +356,7 @@ internal fun AllocationDialog(
     var salaryWallet by remember { mutableStateOf(state.salaryWallet) }
     val total = needs + wants + savings
 
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Alokasi gaji") },
         text = {
@@ -364,7 +364,7 @@ internal fun AllocationDialog(
                 Text("Pembagian gaji bersih", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     allocationPresets.forEach { (name, _, p) ->
-                        FilterChip(
+                        MorphChip(
                             selected = needs == p.first && wants == p.second && savings == p.third,
                             onClick = { needs = p.first; wants = p.second; savings = p.third },
                             label = { Text(name) },
@@ -388,7 +388,7 @@ internal fun AllocationDialog(
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.wallets.forEach { w ->
-                            FilterChip(selected = salaryWallet == w.id, onClick = { salaryWallet = if (salaryWallet == w.id) null else w.id },
+                            MorphChip(selected = salaryWallet == w.id, onClick = { salaryWallet = if (salaryWallet == w.id) null else w.id },
                                 label = { Text(w.name) })
                         }
                     }
@@ -399,7 +399,7 @@ internal fun AllocationDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.wallets.forEach { w ->
-                            FilterChip(selected = w.id in wallets, onClick = { wallets = if (w.id in wallets) wallets - w.id else wallets + w.id },
+                            MorphChip(selected = w.id in wallets, onClick = { wallets = if (w.id in wallets) wallets - w.id else wallets + w.id },
                                 label = { Text(w.name) })
                         }
                     }
@@ -407,9 +407,9 @@ internal fun AllocationDialog(
                 if (goals.isNotEmpty()) {
                     Text("Target dana darurat (opsional)", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = goalId == null, onClick = { goalId = null }, label = { Text("Belum ada") })
+                        MorphChip(selected = goalId == null, onClick = { goalId = null }, label = { Text("Belum ada") })
                         goals.forEach { g ->
-                            FilterChip(selected = goalId == g.goal.id, onClick = { goalId = g.goal.id }, label = { Text(g.goal.name) })
+                            MorphChip(selected = goalId == g.goal.id, onClick = { goalId = g.goal.id }, label = { Text(g.goal.name) })
                         }
                     }
                 }

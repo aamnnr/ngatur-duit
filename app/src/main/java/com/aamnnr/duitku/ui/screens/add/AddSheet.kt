@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.screens.add
 
+import com.aamnnr.duitku.ui.components.staggerIn
+import com.aamnnr.duitku.ui.components.rememberStagger
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -11,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,9 +66,21 @@ fun AddSheet(
     onQuickText: (String) -> Unit,
 ) {
     var quick by remember { mutableStateOf("") }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val stagger = rememberStagger()
+    // Layar tujuan langsung dibuka, sementara lembar turun dengan animasi keluar lalu dilepas.
+    var leaving by remember { mutableStateOf(false) } // ketukan kedua selama lembar turun diabaikan
+    val leave: (() -> Unit) -> Unit = { action ->
+        if (!leaving) {
+            leaving = true
+            action()
+            scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 12.dp)) {
@@ -79,9 +94,9 @@ fun AddSheet(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (quick.isNotBlank()) onQuickText(quick.trim()) }),
+                keyboardActions = KeyboardActions(onDone = { if (quick.isNotBlank()) leave { onQuickText(quick.trim()) } }),
                 trailingIcon = {
-                    IconButton(onClick = { onQuickText(quick.trim()) }, enabled = quick.isNotBlank()) {
+                    IconButton(onClick = { leave { onQuickText(quick.trim()) } }, enabled = quick.isNotBlank()) {
                         Icon(Icons.AutoMirrored.Filled.Send, "Catat")
                     }
                 },
@@ -89,14 +104,14 @@ fun AddSheet(
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModeTile("Pengeluaran", Icons.AutoMirrored.Filled.CallMade, ExpenseRed, Modifier.weight(1f)) {
-                    onPick(FormMode.EXPENSE)
+                ModeTile("Pengeluaran", Icons.AutoMirrored.Filled.CallMade, ExpenseRed, Modifier.weight(1f).staggerIn(stagger)) {
+                    leave { onPick(FormMode.EXPENSE) }
                 }
-                ModeTile("Pemasukan", Icons.AutoMirrored.Filled.CallReceived, IncomeGreen, Modifier.weight(1f)) {
-                    onPick(FormMode.INCOME)
+                ModeTile("Pemasukan", Icons.AutoMirrored.Filled.CallReceived, IncomeGreen, Modifier.weight(1f).staggerIn(stagger)) {
+                    leave { onPick(FormMode.INCOME) }
                 }
-                ModeTile("Transfer", Icons.AutoMirrored.Filled.CompareArrows, TransferBlue, Modifier.weight(1f)) {
-                    onPick(FormMode.TRANSFER)
+                ModeTile("Transfer", Icons.AutoMirrored.Filled.CompareArrows, TransferBlue, Modifier.weight(1f).staggerIn(stagger)) {
+                    leave { onPick(FormMode.TRANSFER) }
                 }
             }
             Text(
@@ -105,9 +120,9 @@ fun AddSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
             )
-            QuickRow(Icons.Outlined.DocumentScanner, "Scan struk", "Foto nota, nominal terisi otomatis", onClick = onScan)
-            QuickRow(Icons.Outlined.SmartToy, "Tanya asisten", "Catat banyak sekaligus atau minta analisa", onClick = onAssistant)
-            QuickRow(Icons.Outlined.Mic, "Catat dengan suara", "\"Beli kopi 25 ribu pakai GoPay\"", onClick = onVoice)
+            QuickRow(Icons.Outlined.DocumentScanner, "Scan struk", "Foto nota, nominal terisi otomatis", Modifier.staggerIn(stagger)) { leave(onScan) }
+            QuickRow(Icons.Outlined.SmartToy, "Tanya asisten", "Catat banyak sekaligus atau minta analisa", Modifier.staggerIn(stagger)) { leave(onAssistant) }
+            QuickRow(Icons.Outlined.Mic, "Catat dengan suara", "\"Beli kopi 25 ribu pakai GoPay\"", Modifier.staggerIn(stagger)) { leave(onVoice) }
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.Center,
@@ -126,7 +141,7 @@ fun AddSheet(
 
 @Composable
 private fun ModeTile(label: String, icon: ImageVector, color: Color, modifier: Modifier, onClick: () -> Unit) {
-    KopiCard(modifier.clickable(onClick = onClick)) {
+    KopiCard(modifier, onClick = onClick) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             IconBadge(icon, color, 40.dp)
             Spacer(Modifier.height(6.dp))
@@ -136,12 +151,12 @@ private fun ModeTile(label: String, icon: ImageVector, color: Color, modifier: M
 }
 
 @Composable
-private fun QuickRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)? = null) {
+private fun QuickRow(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     KopiCard(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(bottom = 6.dp)
-            .clickable(enabled = onClick != null) { onClick?.invoke() },
+            .padding(bottom = 6.dp),
+        onClick = onClick,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon, MaterialTheme.colorScheme.secondary, 36.dp)

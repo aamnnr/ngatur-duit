@@ -1,5 +1,17 @@
 package com.aamnnr.duitku.ui.screens.transaction
 
+import com.aamnnr.duitku.ui.components.softSpring
+import com.aamnnr.duitku.ui.components.SwapContent
+import com.aamnnr.duitku.ui.components.RevealValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
 import com.aamnnr.duitku.domain.BucketMap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -296,7 +308,7 @@ fun TransactionFormScreen(
         containerColor = Color.Transparent,
         bottomBar = {
             Column(Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
-                vm.error?.let {
+                RevealValue(vm.error) {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(bottom = 8.dp))
                 }
@@ -400,22 +412,32 @@ fun TransactionFormScreen(
                                 "pengeluaran. Penyesuaian tidak bisa diubah, hanya bisa dihapus.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                    } else if (vm.mode == FormMode.TRANSFER) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WalletField("Dari", wallets, vm.walletId, Modifier.weight(1f)) { vm.walletId = it }
-                            WalletField("Ke", wallets, vm.toWalletId, Modifier.weight(1f)) { vm.toWalletId = it }
-                        }
                     } else {
-                        Text("Kategori", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        val type = if (vm.mode == FormMode.INCOME) TransactionType.INCOME else TransactionType.EXPENSE
-                        CategoryGrid(categories.filter { it.type == type }, vm.categoryId) {
-                            vm.categoryId = it
-                            vm.error = null
-                        }
-                        val group = vm.categoryId?.let { buckets[it] }
-                        if (type == TransactionType.EXPENSE && group != null) {
-                            Text("Masuk ke: ${group.label}", style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Isian berganti sesuai jenis transaksi, bergeser searah urutan pilihannya.
+                        var lastMode by remember { mutableStateOf(vm.mode) }
+                        var forward by remember { mutableStateOf(true) }
+                        if (lastMode != vm.mode) { forward = vm.mode.ordinal > lastMode.ordinal; lastMode = vm.mode }
+                        SwapContent(vm.mode, forward = forward) { mode ->
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (mode == FormMode.TRANSFER) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        WalletField("Dari", wallets, vm.walletId, Modifier.weight(1f)) { vm.walletId = it }
+                                        WalletField("Ke", wallets, vm.toWalletId, Modifier.weight(1f)) { vm.toWalletId = it }
+                                    }
+                                } else {
+                                    Text("Kategori", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    val type = if (mode == FormMode.INCOME) TransactionType.INCOME else TransactionType.EXPENSE
+                                    CategoryGrid(categories.filter { it.type == type }, vm.categoryId) {
+                                        vm.categoryId = it
+                                        vm.error = null
+                                    }
+                                    val group = vm.categoryId?.let { buckets[it] }
+                                    if (type == TransactionType.EXPENSE && group != null) {
+                                        Text("Masuk ke: ${group.label}", style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
                         }
                     }
                     if (!vm.isAdjustment) {
@@ -473,30 +495,40 @@ fun TransactionFormScreen(
 
 @Composable
 private fun ModeChips(selected: FormMode, enabledFor: (FormMode) -> Boolean, onSelect: (FormMode) -> Unit) {
+    val markerColor = OnHeader
+    val marker = animateFloatAsState(selected.ordinal.toFloat(), softSpring(0.75f), label = "mode")
     Row(
         Modifier
             .padding(horizontal = 24.dp)
             .clip(RoundedCornerShape(50))
             .background(OnHeader.copy(alpha = 0.10f))
-            .padding(3.dp),
+            .padding(3.dp)
+            // Penanda meluncur dengan pegas ke pilihan aktif.
+            .drawBehind {
+                val w = size.width / FormMode.entries.size
+                drawRoundRect(markerColor, Offset(w * marker.value, 0f), Size(w, size.height), CornerRadius(size.height / 2))
+            },
     ) {
         FormMode.entries.forEach { m ->
             val sel = m == selected
             val enabled = enabledFor(m)
-            Text(
-                m.label,
-                color = when {
+            val ink by animateColorAsState(
+                when {
                     sel -> HeaderBg
                     enabled -> OnHeader
                     else -> OnHeader.copy(alpha = 0.35f)
                 },
+                tween(180), label = "modeInk",
+            )
+            Text(
+                m.label,
+                color = ink,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
-                    .background(if (sel) OnHeader else OnHeader.copy(alpha = 0f))
                     .clickable(enabled = enabled) { onSelect(m) }
                     .padding(vertical = 8.dp),
             )
@@ -601,21 +633,29 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selectedId: String?, 
         categories.forEach { cat ->
             val color = cat.color.toColor(MaterialTheme.colorScheme.primary)
             val sel = cat.id == selectedId
+            // Morph: kotak terpilih membulat dan ikonnya membesar sedikit dengan pegas.
+            val corner by animateDpAsState(if (sel) 22.dp else 12.dp, softSpring(), label = "categoryCorner")
+            val pop by animateFloatAsState(if (sel) 1.12f else 1f, softSpring(damping = 0.45f), label = "categoryPop")
+            val fill by animateColorAsState(
+                if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+                tween(200), label = "categoryFill",
+            )
+            val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
             Column(
                 Modifier
                     .weight(1f)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .clip(shape)
+                    .background(fill)
                     .border(
                         if (sel) 1.5.dp else 0.dp,
                         if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest,
-                        MaterialTheme.shapes.small,
+                        shape,
                     )
                     .clickable { onSelect(cat.id) }
                     .padding(vertical = 12.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                IconBadge(AppIcons.get(cat.icon), color, 32.dp)
+                Box(Modifier.graphicsLayer { scaleX = pop; scaleY = pop }) { IconBadge(AppIcons.get(cat.icon), color, 32.dp) }
                 Spacer(Modifier.height(4.dp))
                 Text(cat.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,

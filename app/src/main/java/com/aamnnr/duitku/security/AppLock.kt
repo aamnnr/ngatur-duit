@@ -1,5 +1,11 @@
 package com.aamnnr.duitku.security
 
+import com.aamnnr.duitku.ui.components.softSpring
+import com.aamnnr.duitku.ui.components.LocalReduceMotion
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
@@ -96,12 +102,15 @@ fun PinPad(
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val reduce = LocalReduceMotion.current
+    val shake = remember { Animatable(0f) }
     LaunchedEffect(pin) {
         if (pin.length == 6) {
             if (!onComplete(pin)) {
                 wrong = true
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                delay(400)
+                if (!reduce) shake.animateTo(0f, keyframes { durationMillis = 400; -14f at 60; 12f at 130; -9f at 200; 6f at 270; -3f at 340 })
+                else delay(400)
                 pin = ""
                 wrong = false
             } else {
@@ -120,10 +129,15 @@ fun PinPad(
         Text(error ?: subtitle, style = MaterialTheme.typography.bodyMedium,
             color = if (error != null || wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            Modifier.graphicsLayer { translationX = shake.value.dp.toPx() },
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
             repeat(6) { i ->
+                // Titik membesar dengan pegas saat terisi.
+                val scale by animateFloatAsState(if (i < pin.length) 1.25f else 1f, softSpring(damping = 0.4f), label = "pin")
                 Box(
-                    Modifier.size(14.dp).clip(CircleShape).background(
+                    Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(14.dp).clip(CircleShape).background(
                         when {
                             wrong -> MaterialTheme.colorScheme.error
                             i < pin.length -> MaterialTheme.colorScheme.primary
