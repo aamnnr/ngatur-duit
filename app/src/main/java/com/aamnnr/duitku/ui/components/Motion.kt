@@ -116,11 +116,11 @@ fun systemReduceMotion(): Boolean {
 
 // ---- Pegas ----
 
-/** Pegas lembut untuk respons sentuhan; langsung ke tujuan bila animasi dikurangi. */
+/** Pegas tanpa pantulan untuk respons sentuhan; langsung ke tujuan bila animasi dikurangi. Hanya Koko yang memantul. */
 @Composable
 @ReadOnlyComposable
 fun <T> softSpring(
-    damping: Float = 0.6f,
+    damping: Float = 1f,
     stiffness: Float = Spring.StiffnessMediumLow,
 ): FiniteAnimationSpec<T> = if (LocalReduceMotion.current) snap() else spring(damping, stiffness)
 
@@ -128,14 +128,14 @@ fun <T> softSpring(
 @Composable
 fun Modifier.smoothSize(): Modifier =
     if (LocalReduceMotion.current) this
-    else animateContentSize(spring(0.9f, Spring.StiffnessMediumLow, IntSize.VisibilityThreshold))
+    else animateContentSize(spring(1f, Spring.StiffnessMediumLow, IntSize.VisibilityThreshold))
 
 // ---- Muncul & hilang ----
 
 @Composable
 @ReadOnlyComposable
 fun revealEnter(): EnterTransition = if (LocalReduceMotion.current) fadeIn(tween(REDUCED_FADE_MS)) else
-    fadeIn(tween(220, delayMillis = 40)) + expandVertically(spring(0.85f, Spring.StiffnessMediumLow, IntSize.VisibilityThreshold))
+    fadeIn(tween(220, delayMillis = 40)) + expandVertically(spring(1f, Spring.StiffnessMediumLow, IntSize.VisibilityThreshold))
 
 @Composable
 @ReadOnlyComposable
@@ -148,7 +148,7 @@ fun Reveal(visible: Boolean, modifier: Modifier = Modifier, content: @Composable
     AnimatedVisibility(visible, modifier, revealEnter(), revealExit(), "reveal") { Column(content = content) }
 }
 
-/** Ikon yang berubah bentuk: yang lama mengecil sambil berputar, yang baru membesar dengan pegas. */
+/** Ikon yang berubah bentuk: yang lama mengecil dan memudar, yang baru menggantikannya. */
 @Composable
 fun MorphIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
     val reduce = LocalReduceMotion.current
@@ -157,7 +157,7 @@ fun MorphIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier
         targetState = icon,
         transitionSpec = {
             if (reduce) fadeIn(tween(REDUCED_FADE_MS)) togetherWith fadeOut(tween(REDUCED_FADE_MS))
-            else (fadeIn(tween(160)) + scaleIn(turn, initialScale = 0.4f)) togetherWith (fadeOut(tween(110)) + scaleOut(tween(140), targetScale = 0.4f))
+            else (fadeIn(tween(160)) + scaleIn(turn, initialScale = 0.8f)) togetherWith (fadeOut(tween(110)) + scaleOut(tween(140), targetScale = 0.8f))
         },
         contentAlignment = Alignment.Center,
         label = "morphIcon",
@@ -181,7 +181,7 @@ fun MorphChip(
     )
 }
 
-/** Dialog yang membesar dengan pegas saat muncul. Parameternya sama dengan AlertDialog Material. */
+/** Dialog yang memudar dan membesar tipis saat muncul. Parameternya sama dengan AlertDialog Material. */
 @Composable
 fun AppDialog(
     onDismissRequest: () -> Unit,
@@ -193,7 +193,7 @@ fun AppDialog(
 ) {
     val reduce = LocalReduceMotion.current
     val shown = remember { Animatable(if (reduce) 1f else 0f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, spring(0.72f, Spring.StiffnessMedium)) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, spring(1f, Spring.StiffnessMedium)) }
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
@@ -203,7 +203,7 @@ fun AppDialog(
         modifier = modifier.graphicsLayer {
             val p = shown.value
             alpha = (p * 1.6f).coerceIn(0f, 1f)
-            scaleX = 0.88f + 0.12f * p
+            scaleX = 0.96f + 0.04f * p
             scaleY = scaleX
             compositingStrategy = CompositingStrategy.ModulateAlpha
         },
@@ -237,11 +237,11 @@ fun Modifier.staggerIn(state: StaggerState): Modifier {
     val p = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         delay(order.coerceAtMost(STAGGER_MAX) * STAGGER_STEP_MS)
-        p.animateTo(1f, spring(0.78f, Spring.StiffnessMediumLow))
+        p.animateTo(1f, spring(1f, Spring.StiffnessMediumLow))
     }
     return graphicsLayer {
         alpha = p.value.coerceIn(0f, 1f)
-        translationY = (1f - p.value) * 32.dp.toPx()
+        translationY = (1f - p.value) * 12.dp.toPx()
         // Tanpa lapisan terpisah, supaya bayangan kartu tidak terpotong selama memudar.
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
@@ -258,7 +258,7 @@ fun LazyItemScope.motionItem(): Modifier =
     if (LocalReduceMotion.current) Modifier.animateItem(tween(REDUCED_FADE_MS), null, tween(REDUCED_FADE_MS))
     else Modifier.animateItem(
         fadeInSpec = tween(240),
-        placementSpec = spring(0.8f, Spring.StiffnessMediumLow, IntOffset.VisibilityThreshold),
+        placementSpec = spring(1f, Spring.StiffnessMediumLow, IntOffset.VisibilityThreshold),
         fadeOutSpec = tween(160),
     )
 
@@ -273,7 +273,7 @@ fun animatedFraction(target: Float): State<Float> {
     val value = remember { Animatable(last[0]) }
     LaunchedEffect(goal) {
         last[0] = goal
-        value.animateTo(goal, spring(0.85f, 110f))
+        value.animateTo(goal, spring(1f, 110f))
     }
     return value.asState()
 }
@@ -315,7 +315,7 @@ const val AVATAR_KEY = "avatar"
 const val REALITY_KEY = "reality"
 
 @OptIn(ExperimentalSharedTransitionApi::class)
-private val sharedBoundsTransform = BoundsTransform { _, _ -> spring(0.86f, 380f) }
+private val sharedBoundsTransform = BoundsTransform { _, _ -> spring(1f, 380f) }
 
 /**
  * Menghubungkan elemen ini dengan elemen ber-[key] sama di layar lain.
@@ -323,7 +323,7 @@ private val sharedBoundsTransform = BoundsTransform { _, _ -> spring(0.86f, 380f
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.sharedContainer(key: String?, shape: Shape = RoundedCornerShape(18.dp), sameContent: Boolean = false): Modifier {
+fun Modifier.sharedContainer(key: String?, shape: Shape = RoundedCornerShape(16.dp), sameContent: Boolean = false): Modifier {
     val shared = LocalSharedScope.current
     val screen = LocalScreenScope.current
     if (key == null || shared == null || screen == null || LocalReduceMotion.current) return this
@@ -363,7 +363,7 @@ fun Modifier.transitionBacking(): Modifier {
 
 const val REDUCED_FADE_MS = 120
 private const val STAGGER_STEP_MS = 45L
-private const val STAGGER_MAX = 9
+private const val STAGGER_MAX = 6
 private const val STAGGER_WINDOW_MS = 700L
 
 // ---- Ganti isi ----
@@ -385,10 +385,10 @@ fun <T> SwapContent(
             else {
                 val dir = if (forward) 1 else -1
                 val enter = fadeIn(tween(200, delayMillis = 60)) +
-                    slideInHorizontally(spring(0.85f, Spring.StiffnessMediumLow, IntOffset.VisibilityThreshold)) { dir * it / 5 }
+                    slideInHorizontally(spring(1f, Spring.StiffnessMediumLow, IntOffset.VisibilityThreshold)) { dir * it / 5 }
                 val exit = fadeOut(tween(110)) + slideOutHorizontally(tween(200, easing = EmphasizedEasing)) { -dir * it / 5 }
                 enter togetherWith exit using SizeTransform(clip = false) { _, _ ->
-                    spring(0.9f, Spring.StiffnessMediumLow, IntSize.VisibilityThreshold)
+                    spring(1f, Spring.StiffnessMediumLow, IntSize.VisibilityThreshold)
                 }
             }
         },
@@ -413,11 +413,11 @@ fun Modifier.popIn(origin: TransformOrigin = TransformOrigin.Center): Modifier {
     val p = remember { Animatable(if (played[0]) 1f else 0f) }
     LaunchedEffect(Unit) {
         played[0] = true
-        p.animateTo(1f, spring(0.68f, Spring.StiffnessMediumLow))
+        p.animateTo(1f, spring(1f, Spring.StiffnessMediumLow))
     }
     return graphicsLayer {
         alpha = (p.value * 1.5f).coerceIn(0f, 1f)
-        scaleX = 0.8f + 0.2f * p.value
+        scaleX = 0.96f + 0.04f * p.value
         scaleY = scaleX
         transformOrigin = origin
         compositingStrategy = CompositingStrategy.ModulateAlpha

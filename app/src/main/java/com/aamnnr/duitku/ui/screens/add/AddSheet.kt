@@ -144,7 +144,7 @@ private fun ModeTile(label: String, icon: ImageVector, color: Color, modifier: M
     KopiCard(modifier, onClick = onClick) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             IconBadge(icon, color, 40.dp)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -155,7 +155,7 @@ private fun QuickRow(icon: ImageVector, title: String, subtitle: String, modifie
     KopiCard(
         modifier
             .fillMaxWidth()
-            .padding(bottom = 6.dp),
+            .padding(bottom = 8.dp),
         onClick = onClick,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

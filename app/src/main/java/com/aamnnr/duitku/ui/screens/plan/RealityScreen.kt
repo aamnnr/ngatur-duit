@@ -56,9 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.aamnnr.duitku.ui.components.IconBadge
-import com.aamnnr.duitku.ui.components.GlassCircleButton
+import com.aamnnr.duitku.ui.components.CircleButton
 import com.aamnnr.duitku.ui.components.StatusBarIcons
-import com.aamnnr.duitku.ui.components.glassSurface
+import com.aamnnr.duitku.ui.components.cardSurface
 import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.formatThousands
 import com.aamnnr.duitku.ui.parseAmount
@@ -80,8 +80,8 @@ fun RealityScreen(onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
-            Spacer(Modifier.width(14.dp))
+            CircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
+            Spacer(Modifier.width(12.dp))
             Column {
                 Text("Kalkulator realita", style = MaterialTheme.typography.headlineSmall)
                 Text("Hitung, renungkan, bagikan ke teman", style = MaterialTheme.typography.bodySmall,
@@ -108,7 +108,7 @@ private fun Tool(
     color: Color,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().staggerIn(stagger).glassSurface()) {
+    Column(Modifier.fillMaxWidth().staggerIn(stagger).cardSurface()) {
         Row(Modifier.fillMaxWidth().clickable { onOpen(if (open == id) "" else id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon, color, 44.dp)
             Spacer(Modifier.width(12.dp))
@@ -118,7 +118,7 @@ private fun Tool(
             }
         }
         AnimatedVisibility(open == id, enter = revealEnter(), exit = revealExit()) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
         }
     }
 }
@@ -144,12 +144,12 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
 private fun Result(lines: List<String>, shareText: String) {
     val context = LocalContext.current
     Column(
-        Modifier.popIn().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(14.dp),
+        Modifier.popIn().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         lines.forEachIndexed { i, l ->
             Text(l, style = if (i == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal)
+                fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal)
         }
         TextButton(onClick = {
             val send = Intent(Intent.ACTION_SEND).apply {

@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aamnnr.duitku.R
 
-// Sistem desain v3 "Liquid Glass" netral — nilai dan aturannya ada di DESIGN.md.
+// Sistem desain v4: permukaan pejal netral, kaca hanya di bilah navigasi — nilai dan aturannya ada di DESIGN.md.
 /** Hitam lembut untuk aksi utama dan kartu dompet. */
 val Ink = Color(0xFF1C1C1E)
 /** Abu grafit untuk aksen sekunder. */
@@ -44,7 +44,12 @@ val OnHeaderMuted: Color
     @Composable @ReadOnlyComposable
     get() = OnHeader.copy(alpha = 0.66f)
 
-/** Warna bayangan lembut kartu. */
+/** Garis tepi tipis semua permukaan. */
+val Hairline: Color
+    @Composable @ReadOnlyComposable
+    get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+
+/** Warna bayangan elemen yang melayang (bilah navigasi, tombol +). */
 val CardShadow: Color
     @Composable @ReadOnlyComposable
     get() = Color.Black
@@ -52,11 +57,11 @@ val CardShadow: Color
 // Warna status tetap ada (hijau/merah/biru keabuan) tapi diredam agar menyatu dengan palet netral.
 val IncomeGreen: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color(0xFF7ED3A0) else Color(0xFF2F7D57)
+    get() = if (LocalDarkTheme.current) Color(0xFF7ED3A0) else Color(0xFF2B7450)
 
 val ExpenseRed: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color(0xFFFF8A80) else Color(0xFFC2453A)
+    get() = if (LocalDarkTheme.current) Color(0xFFFF8A80) else Color(0xFFB83E34)
 
 val TransferBlue: Color
     @Composable @ReadOnlyComposable
@@ -71,14 +76,14 @@ private val LightColors = lightColorScheme(
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFE5E5EA),
     onSecondaryContainer = Ink,
-    tertiary = Color(0xFF2F7D57),
-    error = Color(0xFFC2453A),
+    tertiary = Color(0xFF2B7450),
+    error = Color(0xFFB83E34),
     background = Color(0xFFF2F2F5),
     onBackground = Ink,
     surface = Color(0xFFF7F7F9),
     onSurface = Ink,
     surfaceVariant = Color(0xFFEDEDF0),
-    onSurfaceVariant = Color(0xFF8E8E93),
+    onSurfaceVariant = Color(0xFF66666B),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFFAFAFC),
     surfaceContainer = Color(0xFFF0F0F3),
@@ -116,11 +121,11 @@ private val DarkColors = darkColorScheme(
 )
 
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -138,23 +143,25 @@ private fun style(size: Int, weight: FontWeight, line: Int, spacing: Float = 0f)
     fontSize = size.sp,
     lineHeight = line.sp,
     letterSpacing = spacing.sp,
+    // Angka selebar sama supaya nominal rata di satu kolom.
+    fontFeatureSettings = "tnum",
 )
 
 private val AppTypography = Typography(
-    displayLarge = style(40, FontWeight.Bold, 48),
-    displayMedium = style(34, FontWeight.Bold, 42),
-    displaySmall = style(30, FontWeight.Bold, 38, -0.5f),
-    headlineLarge = style(28, FontWeight.Bold, 36),
-    headlineMedium = style(26, FontWeight.Bold, 34, -0.3f),
-    headlineSmall = style(22, FontWeight.SemiBold, 30),
-    titleLarge = style(20, FontWeight.SemiBold, 28),
-    titleMedium = style(17, FontWeight.SemiBold, 24),
-    titleSmall = style(15, FontWeight.SemiBold, 22),
-    bodyLarge = style(16, FontWeight.Medium, 24),
+    displayLarge = style(40, FontWeight.SemiBold, 48),
+    displayMedium = style(34, FontWeight.SemiBold, 42),
+    displaySmall = style(30, FontWeight.SemiBold, 38),
+    headlineLarge = style(28, FontWeight.SemiBold, 36),
+    headlineMedium = style(26, FontWeight.SemiBold, 34),
+    headlineSmall = style(22, FontWeight.Medium, 30),
+    titleLarge = style(20, FontWeight.Medium, 28),
+    titleMedium = style(17, FontWeight.Medium, 24),
+    titleSmall = style(15, FontWeight.Medium, 22),
+    bodyLarge = style(16, FontWeight.Normal, 24),
     bodyMedium = style(14, FontWeight.Normal, 20),
     bodySmall = style(12, FontWeight.Normal, 16),
-    labelLarge = style(14, FontWeight.SemiBold, 20),
-    labelMedium = style(12, FontWeight.SemiBold, 16, 0.2f),
+    labelLarge = style(14, FontWeight.Medium, 20),
+    labelMedium = style(12, FontWeight.Medium, 16, 0.2f),
     labelSmall = style(11, FontWeight.Medium, 14, 0.2f),
 )
 

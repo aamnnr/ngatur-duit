@@ -245,7 +245,7 @@ fun ScanReceiptScreen(
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth()) {
                         Text("Total", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        AnimatedRupiah(d.amount, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
+                        AnimatedRupiah(d.amount, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
                     }
                     Spacer(Modifier.height(12.dp))
                     Button(

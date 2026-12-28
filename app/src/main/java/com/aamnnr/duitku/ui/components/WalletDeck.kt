@@ -62,16 +62,16 @@ fun WalletDeck(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val visibleBehind = min(2, n - 1)
-    val peek = 14.dp
+    val peek = 12.dp
     // Ruang di atas tumpukan menyesuaikan jumlah kartu yang mengintip.
-    val topSpace by animateDpAsState(peek * visibleBehind, softSpring(0.8f), label = "deckTop")
+    val topSpace by animateDpAsState(peek * visibleBehind, softSpring(), label = "deckTop")
     val reduce = LocalReduceMotion.current
 
     Column(modifier) {
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp + topSpace, bottom = 10.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp + topSpace, bottom = 8.dp),
         ) {
             val width = with(density) { maxWidth.toPx() }
             val threshold = width * 0.28f
@@ -123,7 +123,7 @@ fun WalletDeck(
                                             val dir = if (offset.value != 0f) Math.signum(offset.value) else Math.signum(velocity)
                                             advance(dir)
                                         } else {
-                                            offset.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 500f))
+                                            offset.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f))
                                         }
                                     },
                                 )
@@ -133,7 +133,7 @@ fun WalletDeck(
                     // Kartu depan terbang ke tab Dompet saat dibuka (shared element).
                     WalletHeroCard(
                         wallet, ownerName,
-                        Modifier.sharedContainer(if (depth == 0) walletKey(wallet.id) else null, RoundedCornerShape(26.dp), sameContent = true),
+                        Modifier.sharedContainer(if (depth == 0) walletKey(wallet.id) else null, RoundedCornerShape(20.dp), sameContent = true),
                         onClick = if (depth == 0) ({ onOpen(wallet) }) else null,
                     )
                 }
@@ -144,10 +144,10 @@ fun WalletDeck(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 repeat(n) { i ->
                     val active = i == front
-                    val w by animateDpAsState(if (active) 18.dp else 6.dp, softSpring(), label = "dot")
+                    val w by animateDpAsState(if (active) 20.dp else 6.dp, softSpring(), label = "dot")
                     Box(
                         Modifier
-                            .padding(horizontal = 3.dp)
+                            .padding(horizontal = 4.dp)
                             .size(width = w, height = 6.dp)
                             .clip(CircleShape)
                             .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),

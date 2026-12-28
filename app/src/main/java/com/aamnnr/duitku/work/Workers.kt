@@ -190,7 +190,7 @@ private val reminderLines = listOf(
     "Kopi, parkir, jajan kecil: yang kecil-kecil itu yang sering lupa.",
     "Catat sekarang biar saldo di Duitku sama dengan saldo aslinya.",
     "Tekan + lalu ketik nominalnya. Tiga ketukan saja.",
-    "Tidak ada pengeluaran hari ini? Hebat! Buka sebentar agar Koko tahu.",
+    "Belum ada pengeluaran hari ini? Buka sebentar agar Koko tahu.",
 )
 
 /**

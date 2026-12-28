@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
- * Submenu bersegmen yang terhubung ke [pager]: penanda kaca ikut bergeser mengikuti jari saat
+ * Submenu bersegmen yang terhubung ke [pager]: penanda ikut bergeser mengikuti jari saat
  * halaman diusap, dan mengetuk label menggeser halaman dengan animasi.
  */
 @Composable
@@ -42,13 +42,13 @@ fun SlidingTabs(labels: List<String>, pager: PagerState, modifier: Modifier = Mo
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val reduce = LocalReduceMotion.current
-    val outer = RoundedCornerShape(14.dp)
-    val inner = RoundedCornerShape(10.dp)
+    val outer = RoundedCornerShape(12.dp)
+    val inner = RoundedCornerShape(8.dp)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(44.dp)
-            .glassSurface(outer, elevation = 2.dp)
+            .cardSurface(outer)
             .padding(4.dp),
     ) {
         val slot = maxWidth / labels.size

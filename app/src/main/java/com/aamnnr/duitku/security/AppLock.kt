@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.aamnnr.duitku.ui.components.IconBadge
-import com.aamnnr.duitku.ui.components.glassSurface
+import com.aamnnr.duitku.ui.components.cardSurface
 import kotlinx.coroutines.delay
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -155,7 +155,7 @@ fun PinPad(
                     Box(
                         Modifier
                             .size(72.dp)
-                            .then(if (k == "bio" && biometric == null) Modifier else Modifier.glassSurface(CircleShape, 4.dp))
+                            .then(if (k == "bio" && biometric == null) Modifier else Modifier.cardSurface(CircleShape))
                             .clickable(enabled = !(k == "bio" && biometric == null)) {
                                 when (k) {
                                     "del" -> pin = pin.dropLast(1)

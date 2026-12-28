@@ -70,7 +70,7 @@ import com.aamnnr.duitku.ui.components.EmphasizedEasing
 import com.aamnnr.duitku.ui.components.KokoCard
 import com.aamnnr.duitku.ui.components.Mood
 import com.aamnnr.duitku.ui.components.WarnAmber
-import com.aamnnr.duitku.ui.components.glassSurface
+import com.aamnnr.duitku.ui.components.cardSurface
 import com.aamnnr.duitku.ui.formatCompact
 import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.theme.ExpenseRed
@@ -95,7 +95,7 @@ data class AllocationState(
 internal fun AllocationSetupCard(onSetup: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         KokoCard(Mood.CALM, "Bagi gaji jadi tiga: kebutuhan, keinginan, dan dana darurat & tabungan. Aku bantu pantau.")
-        Column(Modifier.fillMaxWidth().glassSurface().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().cardSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Alokasi gaji", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Setiap gajian, catat gaji bersih yang masuk. Duitku membaginya (misalnya 50/30/20) dan memantau " +
@@ -115,22 +115,22 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
     val today = LocalDate.now()
     val range = a.cycle.periodOf(today)
     val daysLeft = (range.endInclusive.toEpochDay() - today.toEpochDay() + 1).coerceAtLeast(1)
-    Column(Modifier.fillMaxWidth().glassSurface().padding(18.dp)) {
+    Column(Modifier.fillMaxWidth().cardSurface().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Dasar pembagian ${a.cycle.label(a.cycle.monthOf(today))}", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (result.hasBase) {
-                    AnimatedRupiah(result.base, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+                    AnimatedRupiah(result.base, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold))
                 } else {
-                    Text("Belum ada gaji", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                    Text("Belum ada gaji", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Ubah alokasi", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (result.hasBase) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             SourceRow("Gaji", if (result.salaryRecorded) formatRupiah(result.salary) else "belum dicatat")
             SideIncomeRows(result.extraIncome, result.sideSources)
             Spacer(Modifier.height(4.dp))
@@ -147,11 +147,11 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))) {
             Bucket.entries.forEach { b ->
-                val share by animateFloatAsState(plan.percent(b).coerceAtLeast(1).toFloat(), softSpring(0.8f), label = "share")
+                val share by animateFloatAsState(plan.percent(b).coerceAtLeast(1).toFloat(), softSpring(), label = "share")
                 Box(Modifier.weight(share.coerceAtLeast(0.5f)).height(8.dp).background(bucketColor(b)))
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(Bucket.entries.joinToString("  ·  ") { "${it.short} ${plan.percent(it)}%" },
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
@@ -184,7 +184,7 @@ private fun SideIncomeRows(total: Long, sources: List<com.aamnnr.duitku.domain.I
         }
     }
     AnimatedVisibility(open && canOpen, enter = revealEnter(), exit = revealExit()) {
-        Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 2.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 2.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             sources.forEach { src ->
                 Row(Modifier.fillMaxWidth()) {
                     Text(src.label + if (src.count > 1) " (${src.count}×)" else "",
@@ -247,8 +247,8 @@ internal fun GroupCard(
         b.ratio >= 0.85f -> WarnAmber
         else -> MaterialTheme.colorScheme.onSurface
     }
-    Column(Modifier.fillMaxWidth().glassSurface()) {
-        Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(18.dp)) {
+    Column(Modifier.fillMaxWidth().cardSurface()) {
+        Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.bucket.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 RollingNumber(
@@ -257,17 +257,17 @@ internal fun GroupCard(
                 )
             }
             if (salaryRecorded) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 ProgressTrack(b.ratio, barColor)
             }
             if (salaryRecorded && b.fromSide > 0) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text("Jatah: gaji ${formatCompact(b.fromSalary)} + sampingan ${formatCompact(b.fromSide)}",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(8.dp))
             Text(status.first, style = MaterialTheme.typography.labelMedium, color = status.second)
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(summary ?: "Rincian", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Icon(Icons.Outlined.KeyboardArrowDown, if (open) "Tutup rincian" else "Buka rincian",
@@ -275,7 +275,7 @@ internal fun GroupCard(
             }
         }
         AnimatedVisibility(open, enter = revealEnter(), exit = revealExit()) {
-            Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (breakdown.isEmpty()) {
                     Text(
                         if (b.bucket == Bucket.SAVINGS) "Diisi dari setoran ke target tabungan dan transfer ke dompet tabungan."
@@ -303,8 +303,8 @@ internal fun EmergencyLine(plan: AllocationPlan, salary: Long, goal: GoalWithSav
     val (mMin, mIdeal) = com.aamnnr.duitku.domain.emergencyMultipliers(salary, sideIncome)
     val irregular = mMin > 3
     val hasIncome = salary > 0 || sideIncome > 0
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
-        .clickable(onClick = onSetup).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+        .clickable(onClick = onSetup).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Dana darurat dulu, baru investasi", style = MaterialTheme.typography.labelLarge)
         if (goal == null) {
             Text(
@@ -360,7 +360,7 @@ internal fun AllocationDialog(
         onDismissRequest = onDismiss,
         title = { Text("Alokasi gaji") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Pembagian gaji bersih", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     allocationPresets.forEach { (name, _, p) ->
@@ -451,7 +451,7 @@ fun PaydayFields(
     nextDay: Boolean,
     onNextDay: (Boolean) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Tanggal gajian", style = MaterialTheme.typography.labelLarge)
@@ -459,7 +459,7 @@ fun PaydayFields(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = { onDay((day - 1).coerceAtLeast(1)) }) { Icon(Icons.Outlined.Remove, "Kurangi") }
-            Text("$day", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp),
+            Text("$day", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(28.dp),
                 textAlign = TextAlign.Center)
             IconButton(onClick = { onDay((day + 1).coerceAtMost(28)) }) { Icon(Icons.Outlined.Add, "Tambah") }
         }
@@ -491,7 +491,7 @@ fun PaydayFields(
 internal fun SavingsReality(result: com.aamnnr.duitku.domain.AllocationResult) {
     val saved = result.buckets.first { it.bucket == Bucket.SAVINGS }.used
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row {

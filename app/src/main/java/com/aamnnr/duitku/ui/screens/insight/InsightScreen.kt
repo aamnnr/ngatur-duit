@@ -266,7 +266,7 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
-            Text("Insight", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+            Text("Insight", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f))
             Text("Pola belanja dan target", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -291,20 +291,20 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                     onNext = { vm.shift(1) },
                     canNext = !s.period.isCurrent,
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 )
             }
         }
         staggerItem(stagger) {
             KopiCard(Modifier.fillMaxWidth().padding(16.dp)) {
-                AnimatedRupiah(s.stats.expense, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold))
+                AnimatedRupiah(s.stats.expense, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Pengeluaran ${s.period.label}", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    s.changePercent?.let { ChangeBadge(it) }
+                    s.changePercent?.let { ChangeText(it, s.period) }
                 }
                 Spacer(Modifier.height(8.dp))
-                TrendChart(s.series, s.seriesLabels, MaterialTheme.colorScheme.primary, height = 120)
+                TrendChart(s.series, s.seriesLabels, MaterialTheme.colorScheme.primary, height = 160)
             }
         }
         staggerItem(stagger) {
@@ -335,7 +335,7 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                     Text("Rincian kategori", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f))
                     MorphChip(selected = !showIncome, onClick = { showIncome = false }, label = { Text("Keluar") })
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     MorphChip(selected = showIncome, onClick = { showIncome = true }, label = { Text("Masuk") })
                 }
                 SwapContent(showIncome, forward = showIncome) { income ->
@@ -420,18 +420,18 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
 }
 
 @Composable
-private fun ChangeBadge(percent: Int) {
+private fun ChangeText(percent: Int, period: Period) {
     // Pengeluaran naik = kurang baik (merah), turun = baik (hijau).
-    val color = if (percent > 0) ExpenseRed else IncomeGreen
+    val reference = when (period.type) {
+        PeriodType.MONTH -> if (period.cycle.isCalendar) "bulan sebelumnya" else "periode sebelumnya"
+        PeriodType.QUARTER -> "kuartal sebelumnya"
+        PeriodType.YEAR -> "tahun sebelumnya"
+    }
     Text(
-        "${if (percent > 0) "+" else ""}$percent% vs sebelumnya",
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = color,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+        "${if (percent > 0) "+" else ""}$percent% vs $reference",
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.Medium,
+        color = if (percent > 0) ExpenseRed else if (percent < 0) IncomeGreen else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -439,7 +439,7 @@ private fun ChangeBadge(percent: Int) {
 private fun MiniStat(label: String, value: Long, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
     KopiCard(modifier) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        RollingNumber(formatCompact(value), value, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = color)
+        RollingNumber(formatCompact(value), value, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = color)
     }
 }
 
@@ -451,11 +451,11 @@ private fun BreakdownRow(c: CategoryTotal, max: Long, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(AppIcons.get(c.icon), color, 28.dp)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Text(c.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(88.dp))
         ProgressTrack(c.total.toFloat() / max, color, Modifier.weight(1f), height = 6.dp, track = color.copy(alpha = 0.12f))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Text(formatCompact(c.total), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
     }
 }

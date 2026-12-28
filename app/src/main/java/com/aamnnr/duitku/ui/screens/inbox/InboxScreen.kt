@@ -167,7 +167,7 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (InboxDraft) -> Unit) {
                     "Draf dari notifikasi bank/e-wallet muncul di sini untuk kamu setujui. Nyalakan auto-import di Profil & Pengaturan.",
                 )
                 else LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Text("${all.size} draf menunggu", style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -221,9 +221,9 @@ private fun DraftCard(
                 "HP",
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF4E6E8E))
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(draft.rawText ?: p.note.orEmpty(), style = MaterialTheme.typography.bodySmall,
@@ -233,14 +233,14 @@ private fun DraftCard(
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text((if (income) "+" else "-") + formatRupiah(p.amount), style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold, color = if (income) IncomeGreen else MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold, color = if (income) IncomeGreen else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f))
             Pill(
                 if (confident) "Yakin" else "Perlu cek",
                 if (confident) IncomeGreen else MaterialTheme.colorScheme.secondary,
             )
         }
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(categories.firstOrNull { it.id == p.categoryId }?.name ?: "Pilih kategori", MaterialTheme.colorScheme.primary)
             Pill(wallets.firstOrNull { it.id == p.walletId }?.name ?: "Dompet terakhir", MaterialTheme.colorScheme.primary)
             p.note?.let { Pill(it, MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -263,7 +263,7 @@ private fun Pill(text: String, color: Color) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 

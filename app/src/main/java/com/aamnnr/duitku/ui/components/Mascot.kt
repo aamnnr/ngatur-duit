@@ -223,13 +223,13 @@ fun KokoCard(mood: Mood, message: String, modifier: Modifier = Modifier) {
     val lines = remember(message) { listOf(message) + KokoTips }
     val reduce = LocalReduceMotion.current
     Row(
-        modifier.fillMaxWidth().glassSurface(RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().cardSurface(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Koko(if (index == 0) mood else Mood.HAPPY, size = 60.dp, onTap = { index = (index + 1) % lines.size })
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Koko", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+            Text("Koko", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             AnimatedContent(
                 targetState = lines[index % lines.size],
@@ -250,5 +250,5 @@ private val KokoTips = listOf(
     "Malas ketik? Scan struk saja, biar AI yang baca.",
     "Sisihkan tabungan di awal bulan, baru belanja.",
     "Cek Insight tiap minggu, 2 menit cukup.",
-    "Ketuk aku lagi kalau butuh semangat!",
+    "Ketuk aku lagi kalau butuh tips lain.",
 )

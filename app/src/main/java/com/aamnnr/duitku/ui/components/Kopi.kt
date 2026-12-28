@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -119,13 +120,13 @@ fun AnimatedRupiah(
 @Composable
 fun KopiCard(
     modifier: Modifier = Modifier,
-    /** Bila diisi, kartu bisa diketuk dan memantul saat ditekan. */
+    /** Bila diisi, kartu bisa diketuk dan mengecil tipis saat ditekan. */
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
-            .then(if (onClick != null) Modifier.glassClickable(onClick) else Modifier.glassSurface())
+            .then(if (onClick != null) Modifier.cardClickable(onClick) else Modifier.cardSurface())
             .padding(16.dp),
         content = content,
     )
@@ -215,10 +216,10 @@ fun TrendChart(
             morph.snapTo(if (reduce) 1f else 0f)
         }
         shownOnce[0] = true
-        if (morph.value < 1f) morph.animateTo(1f, spring(0.8f, 120f))
+        if (morph.value < 1f) morph.animateTo(1f, spring(1f, 120f))
     }
     val haptic = LocalHapticFeedback.current
-    val fill = lineColor.copy(alpha = 0.14f)
+    val dotRing = MaterialTheme.colorScheme.surfaceContainerLowest
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     Column(modifier) {
         Text(
@@ -249,7 +250,11 @@ fun TrendChart(
                 val before = if (current[0] != values) current[0] else old
                 val beforeMax = if (current[0] != values) (before.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat() else oldMax
                 val max = (values.maxOrNull() ?: 0L).coerceAtLeast(1L).toFloat()
-                drawLine(gridColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                // Garis bantu tipis: dasar, tengah, dan puncak data.
+                listOf(0f, 0.46f, 0.92f).forEach { level ->
+                    val y = size.height * (1f - level)
+                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                }
                 if (values.size < 2) return@Canvas
                 val step = size.width / (values.size - 1)
                 val pts = values.mapIndexed { i, v ->
@@ -272,13 +277,13 @@ fun TrendChart(
                     lineTo(pts.first().x, size.height)
                     close()
                 }
-                drawPath(area, fill)
+                drawPath(area, Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.16f), lineColor.copy(alpha = 0f))))
                 drawPath(line, lineColor, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 if (selected in pts.indices) {
                     val dot = pts[selected]
                     drawLine(lineColor.copy(alpha = 0.4f), Offset(dot.x, 0f), Offset(dot.x, size.height), 1.dp.toPx())
-                    drawCircle(Color.White, 5.dp.toPx(), dot)
-                    drawCircle(lineColor, 3.5.dp.toPx(), dot)
+                    drawCircle(dotRing, 6.dp.toPx(), dot)
+                    drawCircle(lineColor, 4.dp.toPx(), dot)
                 }
             }
         }
@@ -315,12 +320,12 @@ fun SwipeTransactionRow(
     )
     val deleteColor = ExpenseRed
     val editColor = TransferBlue
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(16.dp)
     SwipeToDismissBox(
         state = state,
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 5.dp).clip(shape),
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(shape),
         backgroundContent = {
-            // Jangan gambar apa pun saat diam: kartu kaca tembus pandang akan memperlihatkannya.
+            // Jangan gambar apa pun saat diam, agar warnanya tidak mengintip di sudut kartu.
             if (state.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
             val toDelete = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
             Row(
@@ -340,7 +345,7 @@ fun SwipeTransactionRow(
             }
         },
     ) {
-        // Alas warna latar di bawah kaca agar warna aksi geser tidak tembus ke kartu.
+        // Alas warna latar agar warna aksi geser tidak mengintip di tepi kartu.
         Box(Modifier.background(MaterialTheme.colorScheme.background, shape)) {
             TransactionRow(item, onClick = onClick, inset = false, peer = peer, merged = merged)
         }

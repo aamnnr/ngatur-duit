@@ -7,7 +7,7 @@ import com.aamnnr.duitku.ui.components.softSpring
 import com.aamnnr.duitku.ui.components.sharedContainer
 import com.aamnnr.duitku.ui.components.rememberStagger
 import com.aamnnr.duitku.ui.components.motionItem
-import com.aamnnr.duitku.ui.components.glassClickable
+import com.aamnnr.duitku.ui.components.cardClickable
 import com.aamnnr.duitku.ui.components.Reveal
 import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,13 +102,13 @@ import com.aamnnr.duitku.ui.components.ColorPicker
 import com.aamnnr.duitku.ui.components.ConfirmDialog
 import com.aamnnr.duitku.ui.components.EmptyState
 import com.aamnnr.duitku.ui.components.IconPicker
-import com.aamnnr.duitku.ui.components.GlassCircleButton
+import com.aamnnr.duitku.ui.components.CircleButton
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.SwipeTransactionRow
 import com.aamnnr.duitku.ui.components.WalletHeroCard
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
-import com.aamnnr.duitku.ui.components.glassSurface
+import com.aamnnr.duitku.ui.components.cardSurface
 import com.aamnnr.duitku.ui.components.signedAmount
 import com.aamnnr.duitku.ui.dayHeader
 import com.aamnnr.duitku.ui.formatRupiah
@@ -280,18 +280,18 @@ fun WalletsScreen(
         staggerItem(stagger) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Dompet Saya", style = MaterialTheme.typography.headlineSmall)
+                    Text("Dompet saya", style = MaterialTheme.typography.headlineSmall)
                     Text("${s.wallets.size} dompet · total ${money(s.wallets.sumOf { it.balance }, hideable = true)}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                GlassCircleButton(
+                CircleButton(
                     if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                     if (hidden) "Tampilkan saldo" else "Sembunyikan saldo",
                     { scope.launch { container.settings.setHideBalance(!hidden) } },
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.width(10.dp))
-                GlassCircleButton(Icons.Outlined.Add, "Tambah dompet", { dialog = WalletDialog.Edit(null) })
+                Spacer(Modifier.width(12.dp))
+                CircleButton(Icons.Outlined.Add, "Tambah dompet", { dialog = WalletDialog.Edit(null) })
             }
         }
         s.netWorth?.takeIf { s.wallets.isNotEmpty() }?.let { nw ->
@@ -308,8 +308,8 @@ fun WalletsScreen(
                 ) { page ->
                     WalletHeroCard(
                         s.wallets[page], s.ownerName,
-                        Modifier.padding(vertical = 10.dp).sharedContainer(
-                            if (page == pager.currentPage) walletKey(s.wallets[page].id) else null, RoundedCornerShape(26.dp), sameContent = true,
+                        Modifier.padding(vertical = 8.dp).sharedContainer(
+                            if (page == pager.currentPage) walletKey(s.wallets[page].id) else null, RoundedCornerShape(20.dp), sameContent = true,
                         ),
                     )
                 }
@@ -317,9 +317,9 @@ fun WalletsScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         repeat(s.wallets.size) { i ->
                             val active = i == pager.currentPage
-                            val dot by animateDpAsState(if (active) 18.dp else 6.dp, softSpring(), label = "dot")
+                            val dot by animateDpAsState(if (active) 20.dp else 6.dp, softSpring(), label = "dot")
                             Box(
-                                Modifier.padding(horizontal = 3.dp).size(width = dot.coerceAtLeast(0.dp), height = 6.dp)
+                                Modifier.padding(horizontal = 4.dp).size(width = dot.coerceAtLeast(0.dp), height = 6.dp)
                                     .clip(CircleShape)
                                     .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                             )
@@ -338,7 +338,7 @@ fun WalletsScreen(
                 }
             }
             staggerItem(stagger) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).glassSurface().padding(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).cardSurface().padding(16.dp)) {
                     Text("Arus ${YearMonth.now().label()}", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(12.dp))
                     Row {
@@ -346,8 +346,8 @@ fun WalletsScreen(
                         FlowStat("Keluar", moneyOut, ExpenseRed, Modifier.weight(1f))
                     }
                     val total = (moneyIn + moneyOut).coerceAtLeast(1)
-                    val inShare by animateFloatAsState(moneyIn.toFloat() / total, softSpring(0.8f), label = "inShare")
-                    val outShare by animateFloatAsState(moneyOut.toFloat() / total, softSpring(0.8f), label = "outShare")
+                    val inShare by animateFloatAsState(moneyIn.toFloat() / total, softSpring(), label = "inShare")
+                    val outShare by animateFloatAsState(moneyOut.toFloat() / total, softSpring(), label = "outShare")
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                         if (inShare > 0.001f) Box(Modifier.weight(inShare).height(8.dp).background(IncomeGreen))
@@ -358,19 +358,19 @@ fun WalletsScreen(
                     if (interestSetting != null || interestTotal > 0) {
                         val split = splitBalance(w.balance, interestTotal)
                         val thisMonth = items.filter { it.type == TransactionType.INCOME && isInterestCategory(it.categoryName) }.sumOf { it.amount }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                         Row {
                             Column(Modifier.weight(1f)) {
                                 Text("Uang pokok", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(money(split.principal, hideable = true), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(money(split.principal, hideable = true), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             }
                             Column(Modifier.weight(1f)) {
                                 Text("Bunga terkumpul", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(money(split.interest, hideable = true), style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold, color = IncomeGreen)
+                                    fontWeight = FontWeight.SemiBold, color = IncomeGreen)
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             listOfNotNull(
                                 "Bunga bulan ini ${money(thisMonth, "+")}",
@@ -380,14 +380,14 @@ fun WalletsScreen(
                         )
                     }
                     s.adminFees[w.id]?.let { fee ->
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Text(
                             "Biaya admin ${formatRupiah(fee.amount)} otomatis tiap tanggal ${fee.day}",
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (corrections != 0L) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         Text(
                             "Koreksi saldo ${money(kotlin.math.abs(corrections), if (corrections > 0) "+" else "-")} · tidak dihitung sebagai masuk/keluar",
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -397,7 +397,7 @@ fun WalletsScreen(
             }
             staggerItem(stagger) {
                 Text("Transaksi dompet ini", style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 6.dp))
+                    modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp))
             }
             if (items.isEmpty()) {
                 staggerItem(stagger) { EmptyState("Belum ada transaksi", "Transaksi bulan ini di ${w.name} akan muncul di sini.") }
@@ -405,7 +405,7 @@ fun WalletsScreen(
             items.groupBy { it.date.toLocalDate() }.forEach { (date, list) ->
                 item(key = "d-$date") {
                     Text(date.dayHeader(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = motionItem().padding(start = 20.dp, top = 10.dp, bottom = 4.dp))
+                        modifier = motionItem().padding(start = 20.dp, top = 8.dp, bottom = 4.dp))
                 }
                 items(list, key = { it.id }) { tx ->
                     SwipeTransactionRow(
@@ -469,8 +469,8 @@ private fun WalletAction(icon: ImageVector, label: String, onClick: () -> Unit) 
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(4.dp),
     ) {
-        GlassCircleButton(icon, label, onClick, size = 52.dp)
-        Spacer(Modifier.height(6.dp))
+        CircleButton(icon, label, onClick, size = 52.dp)
+        Spacer(Modifier.height(8.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -479,7 +479,7 @@ private fun WalletAction(icon: ImageVector, label: String, onClick: () -> Unit) 
 private fun FlowStat(label: String, amount: Long, color: Color, modifier: Modifier) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        AnimatedRupiah(amount, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color)
+        AnimatedRupiah(amount, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color)
     }
 }
 
@@ -540,7 +540,7 @@ internal fun WalletEditDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Tanggal potongan", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         IconButton(onClick = { feeDay = (feeDay - 1).coerceAtLeast(1) }) { Icon(Icons.Outlined.Remove, "Kurangi") }
-                        Text("$feeDay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("$feeDay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         IconButton(onClick = { feeDay = (feeDay + 1).coerceAtMost(31) }) { Icon(Icons.Outlined.Add, "Tambah") }
                     }
                     Text("Bila bulan lebih pendek, dipotong di hari terakhir. Mulai berlaku dari potongan berikutnya.",
@@ -579,7 +579,7 @@ internal fun WalletEditDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Tanggal bunga masuk", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                             IconButton(onClick = { interestDay = (interestDay - 1).coerceAtLeast(1) }) { Icon(Icons.Outlined.Remove, "Kurangi") }
-                            Text("$interestDay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("$interestDay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             IconButton(onClick = { interestDay = (interestDay + 1).coerceAtMost(31) }) { Icon(Icons.Outlined.Add, "Tambah") }
                         }
                     }
@@ -660,7 +660,7 @@ internal fun AdjustDialog(wallet: WalletWithBalance, onDismiss: () -> Unit, onSa
                     if (diff != 0L) {
                         Text(
                             "Selisih $diffText",
-                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                             color = if (diff > 0) IncomeGreen else ExpenseRed,
                         )
                     }
@@ -680,7 +680,7 @@ internal fun AdjustDialog(wallet: WalletWithBalance, onDismiss: () -> Unit, onSa
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${formatRupiah(wallet.balance)} → ${formatRupiah(target)}", style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold)
+                        fontWeight = FontWeight.SemiBold)
                     Text("Selisih $diffText dicatat sebagai koreksi saldo di ${wallet.name}. " +
                         "Koreksi tidak dihitung sebagai pemasukan atau pengeluaran, dan bisa diurungkan sesaat setelah disimpan.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -698,11 +698,11 @@ private data class NetInputs(val savings: Set<String>, val investments: Set<Stri
 @Composable
 private fun NetWorthCard(nw: com.aamnnr.duitku.domain.NetWorth, change: Long?, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth().glassClickable({ open = !open }, pressedScale = 0.985f).padding(16.dp)) {
+    Column(modifier.fillMaxWidth().cardClickable({ open = !open }, pressedScale = 0.985f).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Kekayaan bersih", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AnimatedRupiah(nw.net, MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                AnimatedRupiah(nw.net, MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                     if (nw.net < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface, hideable = true)
             }
             change?.let { ch ->

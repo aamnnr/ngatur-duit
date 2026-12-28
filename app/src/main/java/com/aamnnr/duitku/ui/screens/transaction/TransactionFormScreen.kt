@@ -315,7 +315,7 @@ fun TransactionFormScreen(
                 if (!vm.isAdjustment) {
                     Button(
                         onClick = vm::save,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
                         Text(if (amountValue > 0) "Simpan · ${formatRupiah(amountValue)}" else "Simpan",
@@ -365,13 +365,13 @@ fun TransactionFormScreen(
                 Spacer(Modifier.height(16.dp))
                 Text("Nominal", color = OnHeaderMuted, style = MaterialTheme.typography.bodyMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rp ", color = OnHeader, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                    Text("Rp ", color = OnHeader, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
                     BasicTextField(
                         value = vm.amount,
                         onValueChange = vm::onAmountChange,
                         enabled = !vm.isAdjustment,
                         singleLine = true,
-                        textStyle = MaterialTheme.typography.displaySmall.copy(color = OnHeader, fontWeight = FontWeight.Bold),
+                        textStyle = MaterialTheme.typography.displaySmall.copy(color = OnHeader, fontWeight = FontWeight.SemiBold),
                         cursorBrush = SolidColor(OnHeader),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         // Lebar mengikuti isi, agar "Rp" tetap menempel di depan angka.
@@ -380,7 +380,7 @@ fun TransactionFormScreen(
                             Box {
                                 if (vm.amount.text.isEmpty()) {
                                     Text("0", color = OnHeader.copy(alpha = 0.4f), style = MaterialTheme.typography.displaySmall,
-                                        fontWeight = FontWeight.Bold)
+                                        fontWeight = FontWeight.SemiBold)
                                 }
                                 inner()
                             }
@@ -496,14 +496,14 @@ fun TransactionFormScreen(
 @Composable
 private fun ModeChips(selected: FormMode, enabledFor: (FormMode) -> Boolean, onSelect: (FormMode) -> Unit) {
     val markerColor = OnHeader
-    val marker = animateFloatAsState(selected.ordinal.toFloat(), softSpring(0.75f), label = "mode")
+    val marker = animateFloatAsState(selected.ordinal.toFloat(), softSpring(), label = "mode")
     Row(
         Modifier
             .padding(horizontal = 24.dp)
             .clip(RoundedCornerShape(50))
             .background(OnHeader.copy(alpha = 0.10f))
-            .padding(3.dp)
-            // Penanda meluncur dengan pegas ke pilihan aktif.
+            .padding(4.dp)
+            // Penanda meluncur ke pilihan aktif.
             .drawBehind {
                 val w = size.width / FormMode.entries.size
                 drawRoundRect(markerColor, Offset(w * marker.value, 0f), Size(w, size.height), CornerRadius(size.height / 2))
@@ -547,7 +547,7 @@ private fun FieldBox(label: String, value: String, icon: ImageVector, modifier: 
                 .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(value, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -597,7 +597,7 @@ private fun NoteField(value: String, onChange: (String) -> Unit) {
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
@@ -633,14 +633,11 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selectedId: String?, 
         categories.forEach { cat ->
             val color = cat.color.toColor(MaterialTheme.colorScheme.primary)
             val sel = cat.id == selectedId
-            // Morph: kotak terpilih membulat dan ikonnya membesar sedikit dengan pegas.
-            val corner by animateDpAsState(if (sel) 22.dp else 12.dp, softSpring(), label = "categoryCorner")
-            val pop by animateFloatAsState(if (sel) 1.12f else 1f, softSpring(damping = 0.45f), label = "categoryPop")
             val fill by animateColorAsState(
                 if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
                 tween(200), label = "categoryFill",
             )
-            val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
+            val shape = RoundedCornerShape(12.dp)
             Column(
                 Modifier
                     .weight(1f)
@@ -655,7 +652,7 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selectedId: String?, 
                     .padding(vertical = 12.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.graphicsLayer { scaleX = pop; scaleY = pop }) { IconBadge(AppIcons.get(cat.icon), color, 32.dp) }
+                IconBadge(AppIcons.get(cat.icon), color, 32.dp)
                 Spacer(Modifier.height(4.dp))
                 Text(cat.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,

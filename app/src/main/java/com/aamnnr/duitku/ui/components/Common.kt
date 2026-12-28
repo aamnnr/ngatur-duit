@@ -71,7 +71,7 @@ private val timeFormat = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * Satu transaksi sebagai kartu: ikon kategori, judul (catatan atau kategori), "Kategori • 13:00",
- * nominal berwarna dan label status kecil. [inset] = beri jarak kartu dari tepi layar.
+ * dan nominal berwarna. [inset] = beri jarak kartu dari tepi layar.
  */
 @Composable
 fun TransactionRow(
@@ -100,12 +100,6 @@ fun TransactionRow(
         item.type == TransactionType.INCOME -> IncomeGreen
         else -> ExpenseRed
     }
-    val status = when {
-        item.isAdjustment -> "Koreksi saldo"
-        item.isTransfer -> "Dipindah"
-        item.type == TransactionType.INCOME -> "Diterima"
-        else -> "Selesai"
-    }
     val title = item.note?.takeIf { it.isNotBlank() } ?: kind
     val time = java.time.Instant.ofEpochMilli(item.date).atZone(java.time.ZoneId.systemDefault()).format(timeFormat)
     val route = when {
@@ -117,29 +111,26 @@ fun TransactionRow(
     val subtitle = listOfNotNull(route ?: if (title == kind) item.walletName else kind, time).joinToString(" • ")
     Row(
         modifier = modifier
-            .then(if (inset) Modifier.padding(horizontal = 16.dp, vertical = 5.dp) else Modifier)
+            .then(if (inset) Modifier.padding(horizontal = 16.dp, vertical = 4.dp) else Modifier)
             .fillMaxWidth()
             // Kartu membesar menjadi form saat dibuka, dan kembali ke barisnya saat ditutup.
             .sharedContainer(transactionKey(LocalScreenRoute.current, item.id))
-            .glassClickable(onClick, RoundedCornerShape(18.dp), elevation = 3.dp, pressedScale = 0.98f)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .cardClickable(onClick, RoundedCornerShape(16.dp), pressedScale = 0.98f)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(icon, color, 44.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            val sign = if (item.isTransfer) "" else if (item.type == TransactionType.INCOME) "+" else "-"
-            Text(money(item.amount, sign), color = amountColor,
-                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-            Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        val sign = if (item.isTransfer) "" else if (item.type == TransactionType.INCOME) "+" else "-"
+        Text(money(item.amount, sign), color = amountColor,
+            style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
     }
 }
 

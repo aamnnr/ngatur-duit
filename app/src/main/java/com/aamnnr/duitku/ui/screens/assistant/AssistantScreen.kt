@@ -202,14 +202,14 @@ fun AssistantScreen(onBack: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (vm.messages.isEmpty()) {
                     item { Intro(onPick = { vm.send(it) }) }
                 }
                 items(vm.messages, key = { it.id }) { m ->
-                    Column(motionItem(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(motionItem(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Bubble(m)
                         m.drafts.forEachIndexed { i, d ->
                             val key = "${m.id}-$i"
@@ -263,7 +263,7 @@ private fun Intro(onPick: (String) -> Unit) {
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                     .clickable { onPick(s) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
     }
@@ -291,7 +291,7 @@ private fun Bubble(m: ChatMessage) {
                     ),
                 )
                 .background(if (m.fromUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 }
@@ -313,7 +313,7 @@ private fun DraftRow(
                 Text(listOfNotNull(categoryName ?: "Pilih kategori", d.date).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text((if (income) "+" else "-") + formatRupiah(d.amount), fontWeight = FontWeight.Bold,
+            Text((if (income) "+" else "-") + formatRupiah(d.amount), fontWeight = FontWeight.SemiBold,
                 color = if (income) IncomeGreen else MaterialTheme.colorScheme.onSurface)
         }
         Spacer(Modifier.height(8.dp))

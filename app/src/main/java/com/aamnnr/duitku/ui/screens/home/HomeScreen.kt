@@ -9,13 +9,11 @@ import com.aamnnr.duitku.ui.components.AVATAR_KEY
 import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.data.backup.AutoBackup
 import com.aamnnr.duitku.domain.mergeTransfers
-import com.aamnnr.duitku.domain.salaryIn
 import com.aamnnr.duitku.domain.salaryWindow
 import com.aamnnr.duitku.domain.effectiveSpendingLimit
 import com.aamnnr.duitku.domain.PayCycle
 import com.aamnnr.duitku.ui.startMillis
 import com.aamnnr.duitku.ui.endMillis
-import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import com.aamnnr.duitku.ui.bottomBarSpace
@@ -23,9 +21,6 @@ import com.aamnnr.duitku.ui.formatCompact
 import com.aamnnr.duitku.ui.components.HomeSkeleton
 import com.aamnnr.duitku.ui.components.KokoCard
 import com.aamnnr.duitku.ui.components.Mood
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,7 +59,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,23 +78,18 @@ import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import com.aamnnr.duitku.ui.components.EmptyState
 import com.aamnnr.duitku.ui.components.LocalHideBalance
 import com.aamnnr.duitku.ui.components.MonthlyProgressCard
-import com.aamnnr.duitku.ui.components.GlassCircleButton
-import com.aamnnr.duitku.ui.components.OverlineText
+import com.aamnnr.duitku.ui.components.CircleButton
+import com.aamnnr.duitku.ui.components.cardClickable
 import com.aamnnr.duitku.ui.components.QuickActionCard
 import com.aamnnr.duitku.ui.components.StatusBarIcons
-import com.aamnnr.duitku.ui.components.SyncChip
-import com.aamnnr.duitku.ui.components.SyncStatus
+import com.aamnnr.duitku.ui.components.BackupStatus
 import com.aamnnr.duitku.ui.components.TransactionRow
 import com.aamnnr.duitku.ui.components.WalletDeck
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
 import com.aamnnr.duitku.ui.components.signedAmount
-import com.aamnnr.duitku.ui.endDate
-import com.aamnnr.duitku.ui.millisRange
-import com.aamnnr.duitku.ui.startDate
 import com.aamnnr.duitku.ui.theme.ExpenseRed
 import com.aamnnr.duitku.ui.theme.IncomeGreen
-import com.aamnnr.duitku.ui.theme.TransferBlue
 import com.aamnnr.duitku.ui.toLocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -111,7 +100,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 data class HomeState(
@@ -167,13 +155,6 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
 
 private val dayFormat = DateTimeFormatter.ofPattern("d MMM yyyy", LocaleID)
 
-private fun greeting(): String = when (LocalTime.now().hour) {
-    in 4..10 -> "Selamat Pagi,"
-    in 11..14 -> "Selamat Siang,"
-    in 15..17 -> "Selamat Sore,"
-    else -> "Selamat Malam,"
-}
-
 @Composable
 fun HomeScreen(
     onOpenTransaction: (TransactionItem) -> Unit,
@@ -196,10 +177,10 @@ fun HomeScreen(
     StatusBarIcons(lightIcons = false)
 
     // Data hanya di HP: status menunjukkan apakah backup otomatis berjalan.
-    val syncStatus = when {
-        !backup.enabled -> SyncStatus.LOCAL
-        backup.error != null -> SyncStatus.OFFLINE
-        else -> SyncStatus.SYNCED
+    val backupStatus = when {
+        !backup.enabled -> BackupStatus.LOCAL
+        backup.error != null -> BackupStatus.FAILED
+        else -> BackupStatus.SAVED
     }
     // Transfer tampil sebagai satu baris "Asal → Tujuan".
     val days = mergeTransfers(s.recent).groupBy { it.first.date.toLocalDate() }
@@ -218,7 +199,7 @@ fun HomeScreen(
         staggerItem(stagger) {
             Header(
                 name = s.userName,
-                synced = syncStatus == SyncStatus.SYNCED,
+                period = s.cycle.label(s.cycle.monthOf(LocalDate.now())),
                 hasDrafts = localDrafts > 0,
                 onOpenProfile = onOpenProfile,
                 onOpenInbox = onOpenInbox,
@@ -228,7 +209,7 @@ fun HomeScreen(
             BalanceBlock(
                 total = s.totalBalance,
                 hidden = hidden,
-                status = syncStatus,
+                status = backupStatus,
                 caption = backupCaption(backup),
                 onToggleHide = { vm.toggleHide(hidden) },
             )
@@ -245,28 +226,27 @@ fun HomeScreen(
         staggerItem(stagger) {
             MonthlyProgressCard(
                 title = when {
-                    s.limitFromAllocation -> "Kebutuhan + Keinginan"
-                    s.cycle.isCalendar -> "Pengeluaran Bulan Ini"
-                    else -> "Pengeluaran Periode Ini"
+                    s.limitFromAllocation -> "Kebutuhan dan keinginan"
+                    s.cycle.isCalendar -> "Pengeluaran bulan ini"
+                    else -> "Pengeluaran periode ini"
                 },
                 spent = s.monthExpense,
                 limit = s.monthlyLimit,
                 onSetLimit = { if (s.limitFromAllocation) onPlan() else editLimit = true },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
             )
         }
         staggerItem(stagger) {
             val (mood, message) = kokoSays(s.monthExpense, s.monthlyLimit)
-            KokoCard(mood, message, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp))
+            KokoCard(mood, message, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
         }
-        staggerItem(stagger) { SectionHeader("Aksi Cepat", "Lainnya", onPlan) }
+        staggerItem(stagger) { SectionHeader("Aksi cepat", "Lainnya", onPlan) }
         staggerItem(stagger) {
             val neutral = MaterialTheme.colorScheme.onSurface
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(Icons.AutoMirrored.Outlined.Send, "Transfer", "Pindah saldo antar dompet", neutral, onTransfer, Modifier.weight(1f))
-                    QuickActionCard(Icons.Outlined.DocumentScanner, "Scan Struk", "Otomatis dibaca AI", neutral, onScan,
-                        Modifier.weight(1f), badge = "AI")
+                    QuickActionCard(Icons.AutoMirrored.Outlined.Send, "Transfer", "Antar dompet", neutral, onTransfer, Modifier.weight(1f))
+                    QuickActionCard(Icons.Outlined.DocumentScanner, "Scan struk", "Otomatis dibaca AI", neutral, onScan, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(Icons.Outlined.Bolt, "Tagihan", "Listrik, air & pulsa", neutral, onBills, Modifier.weight(1f))
@@ -274,14 +254,14 @@ fun HomeScreen(
                 }
             }
         }
-        staggerItem(stagger) { SectionHeader("Riwayat Transaksi", "Lihat Semua", onSeeAll) }
+        staggerItem(stagger) { SectionHeader("Riwayat transaksi", "Lihat semua", onSeeAll) }
         if (days.isEmpty()) {
             staggerItem(stagger) { EmptyState("Belum ada catatan", "Tekan + di bawah untuk mulai mencatat.") }
         }
         days.forEach { (date, list) ->
             item(key = "day-$date") {
                 val net = list.map { it.first }.filter { it.isCashflow }.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
-                Row(motionItem().staggerIn(stagger).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)) {
+                Row(motionItem().staggerIn(stagger).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp)) {
                     Text(dayLabel(date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f))
                     if (net != 0L) {
@@ -315,7 +295,7 @@ private fun kokoSays(spent: Long, limit: Long): Pair<Mood, String> {
         ratio < 0 -> Mood.CALM to "Atur batas bulanan, nanti aku bantu jaga pengeluaranmu."
         ratio >= 1.0 -> Mood.SAD to "Batas bulan ini sudah lewat ${formatCompact(spent - limit)}. Yuk rem dulu."
         ratio >= 0.75 -> Mood.WORRIED to "Sudah ${(ratio * 100).toInt()}% dari batas. Pelan-pelan ya."
-        else -> Mood.HAPPY to "Masih aman! Sisa ${formatCompact(limit - spent)} untuk bulan ini."
+        else -> Mood.HAPPY to "Masih aman, sisa ${formatCompact(limit - spent)} bulan ini."
     }
 }
 
@@ -332,47 +312,31 @@ private fun dayLabel(date: LocalDate): String {
 data class BackupInfo(val enabled: Boolean, val lastAt: Long?, val error: String?)
 
 private fun backupCaption(b: BackupInfo): String = when {
-    !b.enabled -> "Data tersimpan di HP ini · atur backup otomatis di Pengaturan"
+    !b.enabled -> "Hanya di HP ini · backup otomatis belum aktif"
     b.error != null -> "Backup otomatis gagal · cek Pengaturan"
     b.lastAt == null -> "Backup otomatis menunggu jadwal pertama"
     else -> "Backup terakhir ${com.aamnnr.duitku.ui.screens.more.backupAge(b.lastAt)}"
 }
 
 @Composable
-private fun Header(name: String, synced: Boolean, hasDrafts: Boolean, onOpenProfile: () -> Unit, onOpenInbox: () -> Unit) {
+private fun Header(name: String, period: String, hasDrafts: Boolean, onOpenProfile: () -> Unit, onOpenInbox: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Hanya lingkaran avatar yang dipotong; titik status berada di luar potongan agar utuh.
-        Box(Modifier.size(50.dp)) {
-            Box(
-                Modifier
-                    .sharedContainer(AVATAR_KEY, CircleShape)
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenProfile)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(initials(name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            }
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 1.dp, y = 1.dp)
-                    .size(15.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(2.dp)
-                    .clip(CircleShape)
-                    .background(if (synced) IncomeGreen else MaterialTheme.colorScheme.outline),
-            )
+        Box(
+            Modifier
+                .sharedContainer(AVATAR_KEY, CircleShape)
+                .size(44.dp)
+                .cardClickable(onOpenProfile, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(initials(name), style = MaterialTheme.typography.titleSmall)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(greeting(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(name.ifBlank { "Duitku" }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name.ifBlank { "Duitku" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(period, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        GlassCircleButton(Icons.Outlined.Notifications, "Inbox", onOpenInbox, badge = hasDrafts)
+        CircleButton(Icons.Outlined.Notifications, "Inbox", onOpenInbox, badge = hasDrafts)
     }
 }
 
@@ -380,16 +344,12 @@ private fun initials(name: String): String =
     name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "D" }
 
 @Composable
-private fun BalanceBlock(total: Long, hidden: Boolean, status: SyncStatus, caption: String, onToggleHide: () -> Unit) {
-    Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 22.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OverlineText("Total saldo aktif")
-            Spacer(Modifier.width(8.dp))
-            SyncChip(status)
-        }
+private fun BalanceBlock(total: Long, hidden: Boolean, status: BackupStatus, caption: String, onToggleHide: () -> Unit) {
+    Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp)) {
+        Text("Total saldo aktif", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             AnimatedRupiah(total, MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f), hideable = true)
-            GlassCircleButton(
+            CircleButton(
                 if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                 if (hidden) "Tampilkan saldo" else "Sembunyikan saldo",
                 onToggleHide,
@@ -399,15 +359,17 @@ private fun BalanceBlock(total: Long, hidden: Boolean, status: SyncStatus, capti
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 when (status) {
-                    SyncStatus.LOCAL -> Icons.Outlined.PhoneAndroid
-                    SyncStatus.OFFLINE -> Icons.Outlined.CloudOff
+                    BackupStatus.LOCAL -> Icons.Outlined.PhoneAndroid
+                    BackupStatus.FAILED -> Icons.Outlined.CloudOff
                     else -> Icons.Outlined.CloudDone
                 },
                 null,
-                tint = if (status == SyncStatus.SYNCED) IncomeGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(14.dp),
+                tint = if (status == BackupStatus.FAILED) ExpenseRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
             )
-            Text(" $caption", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Text(caption, style = MaterialTheme.typography.bodySmall,
+                color = if (status == BackupStatus.FAILED) ExpenseRed else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -430,7 +392,7 @@ fun LimitDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
         title = { Text("Batas pengeluaran bulanan") },
         text = {
             Column {
-                Text("Dipakai untuk progres \"Pengeluaran Bulan Ini\". Isi 0 untuk menonaktifkan.",
+                Text("Dipakai untuk progres \"Pengeluaran bulan ini\". Isi 0 untuk menonaktifkan.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 AmountField(value, { value = it }, label = "Batas per bulan")

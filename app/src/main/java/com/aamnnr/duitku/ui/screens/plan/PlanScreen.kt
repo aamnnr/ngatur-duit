@@ -109,7 +109,7 @@ import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.IconPicker
 import com.aamnnr.duitku.ui.components.KopiCard
 import com.aamnnr.duitku.ui.components.MonthlyProgressCard
-import com.aamnnr.duitku.ui.components.GlassCircleButton
+import com.aamnnr.duitku.ui.components.CircleButton
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
@@ -383,7 +383,7 @@ fun PlanScreen(
             }
             staggerItem(stagger) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenCategories).padding(vertical = 6.dp, horizontal = 4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenCategories).padding(vertical = 8.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Kelompok tiap kategori diatur di layar Kategori", style = MaterialTheme.typography.bodySmall,
@@ -545,7 +545,7 @@ private fun BudgetCard(b: BudgetProgress, categories: List<CategoryEntity>, onCl
                 Text(
                     if (b.ratio >= 1f) "Terlampaui" else "Hampir habis",
                     style = MaterialTheme.typography.labelSmall, color = color,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }
@@ -654,7 +654,7 @@ private fun BudgetDialog(
                     MorphChip(period == "WEEKLY", { period = "WEEKLY" }, label = { Text("Mingguan") })
                 }
                 Text("Kategori (kosong = semua pengeluaran)", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     categories.forEach { c ->
                         MorphChip(
                             selected = c.id in cats,
@@ -708,7 +708,7 @@ private fun GoalDialog(
                     androidx.compose.material3.Switch(checked = sinking, onCheckedChange = { sinking = it })
                 }
                 if (sinking && goal == null) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         com.aamnnr.duitku.domain.SinkingFund.suggestions.forEach { sug ->
                             MorphChip(name == sug, { name = sug }, label = { Text(sug) })
                         }
@@ -781,7 +781,7 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
             Text(g.goal.name, style = MaterialTheme.typography.titleLarge)
             RollingNumber("${money(g.saved)} dari ${formatCompact(g.goal.targetAmount)}", g.saved, MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             ProgressLine(if (g.goal.targetAmount > 0) g.saved.toFloat() / g.goal.targetAmount else 0f,
                 if (g.goal.status == "DONE") IncomeGreen else g.goal.color.toColor(MaterialTheme.colorScheme.primary))
             Spacer(Modifier.height(16.dp))
@@ -814,7 +814,7 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
                 Text("Belum ada setoran.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             logs.take(20).forEach { l ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(l.note ?: if (l.type == "DEPOSIT") "Setor" else "Tarik", style = MaterialTheme.typography.bodyMedium)
                         Text(l.logDate.toLocalDate().format(dateFmt), style = MaterialTheme.typography.bodySmall,

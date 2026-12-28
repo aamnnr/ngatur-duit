@@ -128,7 +128,7 @@ fun CategoriesScreen(onBack: () -> Unit) {
             LazyColumn {
                 items(all.filter { it.type == tab }, key = { it.id }) { cat ->
                     Row(
-                        motionItem().staggerIn(stagger).fillMaxWidth().clickable { editing = cat }.padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
+                        motionItem().staggerIn(stagger).fillMaxWidth().clickable { editing = cat }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconBadge(AppIcons.get(cat.icon), cat.color.toColor(MaterialTheme.colorScheme.primary))

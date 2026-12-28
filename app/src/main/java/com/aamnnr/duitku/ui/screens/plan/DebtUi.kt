@@ -92,11 +92,11 @@ internal fun DebtCard(summary: DebtSummary, onAdd: () -> Unit, onOpen: (DebtProg
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Sisa utang", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AnimatedRupiah(summary.totalRemaining, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                AnimatedRupiah(summary.totalRemaining, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
             }
             Column(Modifier.weight(1f)) {
                 Text("Cicilan / bulan", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AnimatedRupiah(summary.monthlyObligation, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                AnimatedRupiah(summary.monthlyObligation, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
             }
         }
         Text(
@@ -162,10 +162,10 @@ internal fun DebtDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (d == null) "Utang baru" else "Ubah utang") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nama (mis. Cicilan motor)") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DebtKind.entries.forEach { k -> MorphChip(kind == k, { kind = k }, label = { Text(k.label) }) }
                 }
                 AmountField(total, { total = it }, label = if (kind == DebtKind.CREDIT_CARD || kind == DebtKind.PAYLATER) "Tagihan saat ini" else "Total utang (pokok + bunga)")
@@ -240,7 +240,7 @@ internal fun DebtDetailDialog(
                     1 -> {
                         AmountField(amount, { amount = it }, label = "Nominal pembayaran")
                         Text("Dari dompet", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             wallets.forEach { w -> MorphChip(wallet == w.id, { wallet = w.id }, label = { Text("${w.name} · ${formatCompact(w.balance)}") }) }
                         }
                     }
@@ -272,7 +272,7 @@ internal fun DebtDetailDialog(
                         d.nextDue?.let { Line("Jatuh tempo berikutnya", it.format(dueFmt)) }
                         d.monthsLeft?.let { Line("Perkiraan lunas", "± $it bulan lagi") }
                         if (linked.isNotEmpty()) {
-                            Text("Pembayaran tercatat", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                            Text("Pembayaran tercatat", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                             linked.take(12).forEach { t ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(Instant.ofEpochMilli(t.date).atZone(ZoneId.systemDefault()).toLocalDate().format(dueFmt),
@@ -282,7 +282,7 @@ internal fun DebtDetailDialog(
                                 }
                             }
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                             if (!d.settled) TextButton(onClick = { mode = 1 }) { Text("Bayar cicilan") }
                             TextButton(onClick = { mode = 2 }) { Text("Tautkan pembayaran lama") }
                             TextButton(onClick = onEdit) { Text("Ubah") }
@@ -307,7 +307,7 @@ internal fun DebtDetailDialog(
 private fun Line(label: String, value: String, bold: Boolean = false) {
     Row(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 

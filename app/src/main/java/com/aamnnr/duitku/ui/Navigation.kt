@@ -82,11 +82,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aamnnr.duitku.ui.components.LocalHideBalance
-import com.aamnnr.duitku.ui.components.AmbientBackground
+import com.aamnnr.duitku.ui.components.AppBackground
 import com.aamnnr.duitku.ui.components.EmphasizedEasing
 import com.aamnnr.duitku.ui.components.pressScale
 import com.aamnnr.duitku.ui.components.softSpring
 import com.aamnnr.duitku.ui.theme.CardShadow
+import com.aamnnr.duitku.ui.theme.Hairline
 import com.aamnnr.duitku.ui.theme.LocalDarkTheme
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
@@ -316,7 +317,7 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
 
     CompositionLocalProvider(LocalUndo provides undo, LocalHideBalance provides hideBalance) {
         // Konten mengalir di belakang bilah navigasi kaca; tiap layar tab memberi ruang lewat bottomBarSpace().
-        AmbientBackground {
+        AppBackground {
             // Elemen yang sama di dua layar (baris transaksi → form, kartu dompet) bergerak di lapisan bersama ini.
             SharedTransitionLayout(Modifier.fillMaxSize().hazeSource(hazeState)) {
             CompositionLocalProvider(LocalSharedScope provides this) {
@@ -459,7 +460,7 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
             AnimatedVisibility(
                 visible = showBar,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                enter = if (reduceMotion) fadeIn(tween(REDUCED_FADE_MS)) else slideInVertically(softSpring(0.75f)) { it } + fadeIn(),
+                enter = if (reduceMotion) fadeIn(tween(REDUCED_FADE_MS)) else slideInVertically(softSpring()) { it } + fadeIn(),
                 exit = if (reduceMotion) fadeOut(tween(REDUCED_FADE_MS)) else slideOutVertically(tween(220)) { it } + fadeOut(tween(160)),
             ) {
                 BottomBar(
@@ -648,7 +649,7 @@ private fun BottomBar(
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
-                .shadow(18.dp, pill, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.16f))
+                .shadow(8.dp, pill, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.10f))
                 .clip(pill)
                 .hazeEffect(
                     hazeState,
@@ -656,28 +657,21 @@ private fun BottomBar(
                         backgroundColor = MaterialTheme.colorScheme.background,
                         tint = HazeTint(if (dark) Color(0xFF1C1C1E).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.55f)),
                         blurRadius = 24.dp,
-                        noiseFactor = 0.04f,
+                        noiseFactor = 0f,
                         fallbackTint = HazeTint(if (dark) Color(0xFF1C1C1E).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)),
                     ),
                 )
-                .border(
-                    1.dp,
-                    Brush.linearGradient(
-                        if (dark) listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
-                        else listOf(Color.White, Color.White.copy(alpha = 0.5f), Color(0x14000000)),
-                    ),
-                    pill,
-                )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .border(1.dp, Hairline, pill)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            // Kapsul penanda yang meluncur dengan pegas ke tab aktif. Sisi depan bergerak lebih cepat dari sisi
+            // Kapsul penanda yang meluncur ke tab aktif. Sisi depan bergerak lebih cepat dari sisi
             // belakang, jadi kapsul memanjang di perjalanan lalu kembali ke bentuknya (morph).
             val slot = maxWidth / navSlots
             val previous = remember { intArrayOf(selectedSlot, selectedSlot) } // [asal, tujuan]
             if (previous[1] != selectedSlot) { previous[0] = previous[1]; previous[1] = selectedSlot }
             val toRight = previous[1] >= previous[0]
-            val fast: FiniteAnimationSpec<Dp> = softSpring(0.75f, 700f)
-            val slow: FiniteAnimationSpec<Dp> = softSpring(0.75f, 220f)
+            val fast: FiniteAnimationSpec<Dp> = softSpring(stiffness = 700f)
+            val slow: FiniteAnimationSpec<Dp> = softSpring(stiffness = 220f)
             val left by animateDpAsState(slot * selectedSlot, if (toRight) slow else fast, label = "indicatorStart")
             val right by animateDpAsState(slot * (selectedSlot + 1), if (toRight) fast else slow, label = "indicatorEnd")
             Box(
@@ -701,13 +695,12 @@ private fun BottomBar(
         val addShape = RoundedCornerShape(corner.coerceIn(0f, 50f).toInt())
         Box(
             Modifier
-                .padding(bottom = 26.dp)
+                .padding(bottom = 24.dp)
                 .size(60.dp)
-                .pressScale(source, 0.88f)
-                .shadow(16.dp, addShape, ambientColor = CardShadow.copy(alpha = 0.3f), spotColor = CardShadow.copy(alpha = 0.35f))
+                .pressScale(source, 0.96f)
+                .shadow(8.dp, addShape, ambientColor = CardShadow.copy(alpha = 0.10f), spotColor = CardShadow.copy(alpha = 0.18f))
                 .clip(addShape)
                 .background(MaterialTheme.colorScheme.primary)
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), addShape)
                 .combinedClickable(
                     interactionSource = source,
                     indication = LocalIndication.current,
@@ -726,7 +719,7 @@ private fun BottomBar(
         ) {
             Icon(
                 Icons.Filled.Add, "Catat transaksi", tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = rotation },
+                modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rotation },
             )
         }
     }
@@ -738,7 +731,6 @@ private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: ()
         if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         tween(220), label = "tabColor",
     )
-    val scale by animateFloatAsState(if (selected) 1.08f else 1f, softSpring(), label = "tabScale")
     val haptic = LocalHapticFeedback.current
     Column(
         modifier
@@ -750,9 +742,7 @@ private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: ()
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
-            MorphIcon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(22.dp), color)
-        }
+        MorphIcon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(24.dp), color)
         Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }

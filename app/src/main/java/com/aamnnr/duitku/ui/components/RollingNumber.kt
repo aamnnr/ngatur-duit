@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -101,7 +102,7 @@ fun RollingNumber(
             val wheel = wheels[i]
             launch {
                 delay((digits.size - 1 - i) * 26L)
-                wheel.animateTo(rollTarget(wheel.value, digit, up), spring(0.82f, 130f))
+                wheel.animateTo(rollTarget(wheel.value, digit, up), spring(1f, 180f))
                 wheel.snapTo(digit.toFloat())
             }
         }
@@ -160,6 +161,8 @@ fun RollingNumber(
         layout(
             ceil(total * fit).toInt().coerceIn(constraints.minWidth, constraints.maxWidth),
             ceil(glyphs.height * fit).toInt().coerceIn(constraints.minHeight, constraints.maxHeight),
+            // Garis dasar teks, supaya angka bisa disejajarkan dengan teks di sebelahnya.
+            mapOf(FirstBaseline to (glyphs.digits[0].layout.firstBaseline * fit).toInt()),
         ) {}
     }
 }

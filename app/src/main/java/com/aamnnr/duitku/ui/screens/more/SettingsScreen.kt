@@ -83,8 +83,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.VisibilityOff
-import com.aamnnr.duitku.ui.components.GlassCircleButton
-import com.aamnnr.duitku.ui.components.glassSurface
+import com.aamnnr.duitku.ui.components.CircleButton
+import com.aamnnr.duitku.ui.components.cardSurface
 import com.aamnnr.duitku.ui.formatCompact
 import com.aamnnr.duitku.ui.screens.home.LimitDialog
 import kotlinx.coroutines.flow.stateIn
@@ -156,9 +156,9 @@ fun SettingsScreen(
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
-            Spacer(Modifier.width(14.dp))
-            Text("Profil & Pengaturan", style = MaterialTheme.typography.headlineSmall)
+            CircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
+            Spacer(Modifier.width(12.dp))
+            Text("Profil & pengaturan", style = MaterialTheme.typography.headlineSmall)
         }
         Spacer(Modifier.height(20.dp))
 
@@ -166,7 +166,7 @@ fun SettingsScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .glassSurface()
+                .cardSurface()
                 .clickable { nameDialog = true }
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -180,7 +180,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium,
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.displayName.ifBlank { "Atur nama kamu" }, style = MaterialTheme.typography.titleMedium)
                 Text("Data tersimpan di HP ini", style = MaterialTheme.typography.bodySmall,
@@ -193,7 +193,7 @@ fun SettingsScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .glassSurface()
+                .cardSurface()
                 .clickable { profileDialog = true }
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -298,7 +298,7 @@ fun SettingsScreen(
             onDismissRequest = { nameDialog = false },
             title = { Text("Nama kamu") },
             text = {
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Dipakai untuk sapaan dan kartu dompet") }, singleLine = true)
+                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Tampil di Beranda dan kartu dompet") }, singleLine = true)
             },
             confirmButton = { TextButton(onClick = { vm.setName(name); nameDialog = false }) { Text("Simpan") } },
             dismissButton = { TextButton(onClick = { nameDialog = false }) { Text("Batal") } },
@@ -312,7 +312,7 @@ fun SettingsScreen(
             onDismissRequest = { paydayDialog = false },
             title = { Text("Tanggal gajian") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Periode bulanan (batas, anggaran, Insight, widget, rekap) dimulai dari tanggal ini.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PaydayFields(day, { day = it }, shift, { shift = it }, nextDay, { nextDay = it })
@@ -356,10 +356,10 @@ internal fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
         title,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 6.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
     )
     Column(
-        Modifier.fillMaxWidth().glassSurface(),
+        Modifier.fillMaxWidth().cardSurface(),
         content = content,
     )
 }
@@ -379,7 +379,7 @@ internal fun SettingRow(
             Modifier
                 .fillMaxWidth()
                 .clickable(enabled = onClick != null) { onClick?.invoke() }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -406,7 +406,7 @@ internal fun SettingRow(
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        HorizontalDivider(Modifier.padding(start = 50.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

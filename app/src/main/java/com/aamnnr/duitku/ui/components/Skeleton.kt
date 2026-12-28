@@ -30,22 +30,22 @@ fun SkeletonLine(width: Float, height: Int = 14, modifier: Modifier = Modifier) 
 @Composable
 fun SkeletonTransactionRow(modifier: Modifier = Modifier) {
     Row(
-        modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth()
-            .glassSurface(RoundedCornerShape(18.dp), elevation = 2.dp).padding(14.dp),
+        modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()
+            .cardSurface(RoundedCornerShape(16.dp)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SkeletonBox(Modifier.size(44.dp), RoundedCornerShape(13.dp))
+        SkeletonBox(Modifier.size(44.dp), RoundedCornerShape(12.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SkeletonLine(0.6f)
             SkeletonLine(0.4f, 10)
         }
-        SkeletonBox(Modifier.width(72.dp).height(14.dp), RoundedCornerShape(50))
+        SkeletonBox(Modifier.width(72.dp).height(16.dp), RoundedCornerShape(50))
     }
 }
 
 @Composable
-fun SkeletonCard(height: Int, modifier: Modifier = Modifier, radius: Int = 20) {
+fun SkeletonCard(height: Int, modifier: Modifier = Modifier, radius: Int = 16) {
     SkeletonBox(modifier.fillMaxWidth().height(height.dp), RoundedCornerShape(radius.dp))
 }
 
@@ -62,14 +62,14 @@ fun HomeSkeleton(bottom: PaddingValues = PaddingValues()) {
             }
             SkeletonBox(Modifier.size(44.dp), CircleShape)
         }
-        Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 26.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SkeletonLine(0.4f, 12)
             SkeletonLine(0.65f, 30)
             SkeletonLine(0.5f, 10)
         }
-        SkeletonCard(196, Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp), radius = 26)
+        SkeletonCard(200, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp), radius = 20)
         SkeletonCard(96, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         repeat(3) { SkeletonTransactionRow() }
     }
 }
@@ -78,16 +78,16 @@ fun HomeSkeleton(bottom: PaddingValues = PaddingValues()) {
 @Composable
 fun WalletsSkeleton() {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(Modifier.padding(start = 20.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(start = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SkeletonLine(0.4f, 22)
             SkeletonLine(0.3f, 10)
         }
-        SkeletonCard(196, Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp), radius = 26)
+        SkeletonCard(200, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp), radius = 20)
         Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             repeat(4) { SkeletonBox(Modifier.size(52.dp), CircleShape) }
         }
         SkeletonCard(110, Modifier.padding(horizontal = 16.dp))
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         repeat(3) { SkeletonTransactionRow() }
     }
 }
