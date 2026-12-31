@@ -97,7 +97,8 @@ private const val ITEM_COLUMNS = """
     t.id, t.type, t.amount, t.note, t.transaction_date AS date,
     t.category_id AS categoryId, c.name AS categoryName, c.icon AS categoryIcon, c.color AS categoryColor,
     t.wallet_id AS walletId, w.name AS walletName,
-    t.is_adjustment AS isAdjustment, t.linked_transfer_id AS linkedTransferId, t.transfer_type AS transferType
+    t.is_adjustment AS isAdjustment, t.linked_transfer_id AS linkedTransferId, t.transfer_type AS transferType,
+    t.claim_id AS claimId
     FROM transactions t
     LEFT JOIN categories c ON c.id = t.category_id
     LEFT JOIN wallets w ON w.id = t.wallet_id

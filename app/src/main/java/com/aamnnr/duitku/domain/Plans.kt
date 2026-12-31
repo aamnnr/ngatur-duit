@@ -60,6 +60,8 @@ data class RecurringBill(
     val dayOfMonth: Int,
     val nextDue: LocalDate,
     val months: Int,
+    /** Tanggal bulan ini baru lewat (≤ 7 hari) dan belum tercatat dibayar. */
+    val overdue: Boolean = false,
 )
 
 /**
@@ -93,6 +95,7 @@ fun detectRecurring(items: List<TransactionItem>, today: LocalDate = LocalDate.n
                 dayOfMonth = day,
                 nextDue = next,
                 months = byMonth.size,
+                overdue = !paidThisMonth && thisMonthDue.isBefore(today) && thisMonthDue >= today.minusDays(7),
             )
         }
         .sortedBy { it.nextDue }

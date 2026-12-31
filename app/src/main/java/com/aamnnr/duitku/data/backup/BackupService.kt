@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.aamnnr.duitku.data.local.AppDatabase
+import com.aamnnr.duitku.data.local.ClaimEntity
 import com.aamnnr.duitku.data.local.DebtEntity
 import com.aamnnr.duitku.data.local.DebtPaymentEntity
 import com.aamnnr.duitku.data.remote.RemoteBudget
@@ -33,6 +34,7 @@ data class BackupFile(
     val logs: List<RemoteSavingLog> = emptyList(),
     val debts: List<BackupDebt> = emptyList(),
     val debtPayments: List<BackupDebtPayment> = emptyList(),
+    val claims: List<BackupClaim> = emptyList(),
 )
 
 @Serializable
@@ -48,6 +50,14 @@ data class BackupDebtPayment(
     val createdAt: Long, val isDeleted: Boolean = false,
 )
 
+@Serializable
+data class BackupClaim(
+    val id: String, val profileId: String, val kind: String, val person: String, val note: String? = null,
+    val initialAmount: Long = 0, val dueDate: String? = null, val createdAt: Long, val isDeleted: Boolean = false,
+)
+
+private fun ClaimEntity.toBackup() = BackupClaim(id, profileId, kind, person, note, initialAmount, dueDate, createdAt, isDeleted)
+private fun BackupClaim.toEntity(now: Long) = ClaimEntity(id, profileId, kind, person, note, initialAmount, dueDate, createdAt, isDeleted, now)
 private fun DebtEntity.toBackup() = BackupDebt(id, profileId, name, kind, totalAmount, paidBefore, monthlyPayment, dueDay, rateBp, categoryId, note, createdAt, isDeleted)
 private fun BackupDebt.toEntity(now: Long) = DebtEntity(id, profileId, name, kind, totalAmount, paidBefore, monthlyPayment, dueDay, rateBp, categoryId, note, createdAt, isDeleted, now)
 private fun DebtPaymentEntity.toBackup() = BackupDebtPayment(id, debtId, profileId, transactionId, createdAt, isDeleted)
@@ -76,6 +86,7 @@ class BackupService(private val context: Context, private val db: AppDatabase) {
             logs = sync.changedLogs(-1).map { it.toRemote() },
             debts = db.debtDao().changedDebts(-1).map { it.toBackup() },
             debtPayments = db.debtDao().changedPayments(-1).map { it.toBackup() },
+            claims = db.claimDao().changedClaims(-1).map { it.toBackup() },
         )
         context.contentResolver.openOutputStream(uri)?.use { it.write(json.encodeToString(BackupFile.serializer(), file).toByteArray()) }
             ?: error("Tidak bisa menulis file")
@@ -100,6 +111,7 @@ class BackupService(private val context: Context, private val db: AppDatabase) {
             sync.upsertLogs(file.logs.map { it.toEntity().copy(updatedAt = now) })
             db.debtDao().upsertDebts(file.debts.map { it.toEntity(now) })
             db.debtDao().upsertPayments(file.debtPayments.map { it.toEntity(now) })
+            db.claimDao().upsertClaims(file.claims.map { it.toEntity(now) })
         }
         return RestoreResult(file.transactions.count { !it.isDeleted }, file.wallets.count { !it.isDeleted }, file.profiles.size)
     }

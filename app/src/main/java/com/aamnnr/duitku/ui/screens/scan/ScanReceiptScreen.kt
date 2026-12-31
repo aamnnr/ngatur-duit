@@ -61,11 +61,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.aamnnr.duitku.AppContainer
+import com.aamnnr.duitku.data.ocr.LocalReceiptScanner
 import com.aamnnr.duitku.data.remote.AiException
 import com.aamnnr.duitku.data.remote.ScanRequest
 import com.aamnnr.duitku.data.remote.ScanResponse
 import com.aamnnr.duitku.ui.appViewModel
-import com.aamnnr.duitku.ui.components.EmptyState
 import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.KopiCard
 import com.aamnnr.duitku.ui.components.StatusBarIcons
@@ -74,6 +74,7 @@ import com.aamnnr.duitku.ui.screens.assistant.AiConsentDialog
 import com.aamnnr.duitku.ui.screens.assistant.buildLedgerContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -95,20 +96,43 @@ class ScanReceiptViewModel(private val c: AppContainer) : ViewModel() {
     val consent = c.settings.aiConsent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun giveConsent() = viewModelScope.launch { c.settings.setAiConsent(true) }
 
+    /** Hasil dibaca di HP (bukan AI); [note] menjelaskan sebabnya. */
+    var note by mutableStateOf<String?>(null)
+        private set
+
     fun scan(context: Context, uri: Uri) = viewModelScope.launch {
         busy = true
         error = null
         result = null
+        note = null
         try {
             val (bitmap, base64) = withContext(Dispatchers.IO) { loadScaled(context, uri) }
             preview = bitmap
-            result = c.ai.scanReceipt(ScanRequest(base64, "image/jpeg", buildLedgerContext(c)))
-            if (result?.draft == null) {
-                error = if (result?.isReceipt == true) "Struk terbaca, tapi totalnya tidak jelas. Coba foto ulang lebih dekat dan terang."
-                else "Gambar ini sepertinya bukan struk belanja."
+            val ledger = buildLedgerContext(c)
+            val useAi = aiReady && c.settings.aiConsent.first()
+            val fromAi = if (useAi) {
+                try {
+                    c.ai.scanReceipt(ScanRequest(base64, "image/jpeg", ledger))
+                } catch (e: AiException) {
+                    note = if (e.code == "network") "AI tidak terjangkau, jadi struk dibaca di HP." else "AI sedang tidak bisa dipakai, jadi struk dibaca di HP."
+                    null
+                }
+            } else null
+            result = fromAi ?: LocalReceiptScanner.scan(bitmap, ledger.categories).let { local ->
+                note = listOfNotNull(
+                    note ?: "Dibaca di HP, foto tidak dikirim.",
+                    if (local.guessed) "Baris total tidak ditemukan, angkanya perkiraan." else null,
+                    "Periksa lagi nominal dan tanggalnya.",
+                ).joinToString(" ")
+                local.response
             }
-        } catch (e: AiException) {
-            error = e.message
+            if (result?.draft == null) {
+                note = null
+                error = if (result?.isReceipt == true) "Struk terbaca, tapi totalnya tidak jelas. Coba foto ulang lebih dekat dan terang."
+                else "Total belanja tidak ditemukan. Pastikan ini foto struk yang terang dan tidak terpotong."
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             error = "Foto tidak bisa diproses. Coba foto lain."
         } finally {
@@ -160,9 +184,11 @@ fun ScanReceiptScreen(
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.scan(context, uri)
     }
+    // Menolak AI tetap bisa scan: struk dibaca di HP.
+    var localOnly by rememberSaveable { mutableStateOf(false) }
     var sharedDone by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(sharedImage, consent) {
-        if (sharedImage != null && !sharedDone && consent == true && vm.aiReady) {
+    LaunchedEffect(sharedImage, consent, localOnly) {
+        if (sharedImage != null && !sharedDone && (consent == true || localOnly || !vm.aiReady)) {
             sharedDone = true
             vm.scan(context, android.net.Uri.parse(sharedImage))
         }
@@ -183,10 +209,6 @@ fun ScanReceiptScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!vm.aiReady) {
-                EmptyState("Scan struk belum diatur", "Isi AI_BASE_URL dan AI_APP_TOKEN di local.properties lalu build ulang. Panduannya ada di worker/README.md.")
-                return@Column
-            }
             KopiCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Outlined.DocumentScanner, MaterialTheme.colorScheme.primary, 44.dp)
@@ -228,6 +250,8 @@ fun ScanReceiptScreen(
             RevealValue(vm.error) { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             RevealValue(vm.result?.takeIf { it.draft != null }) { r ->
                 val d = r.draft!!
+                vm.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)) }
                 KopiCard(Modifier.fillMaxWidth()) {
                     Text(r.merchant ?: "Struk", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(d.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -257,7 +281,7 @@ fun ScanReceiptScreen(
         }
     }
 
-    if (vm.aiReady && consent == false) {
-        AiConsentDialog(onAgree = { vm.giveConsent() }, onCancel = onBack)
+    if (vm.aiReady && consent == false && !localOnly) {
+        AiConsentDialog(onAgree = { vm.giveConsent() }, onCancel = { localOnly = true }, cancelLabel = "Scan di HP saja")
     }
 }

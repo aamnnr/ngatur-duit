@@ -35,6 +35,27 @@ fun streakDays(items: List<TransactionItem>, today: LocalDate, zone: ZoneId = Zo
     return streak
 }
 
+/**
+ * Kebiasaan mencatat untuk kartu di Beranda. Streak belum putus selama hari ini belum lewat:
+ * bila hari ini masih kosong, hitungannya berakhir kemarin.
+ */
+data class StreakStatus(
+    val days: Int,
+    val todayDone: Boolean,
+    /** Tujuh hari terakhir (terlama dulu) dan apakah ada catatannya. */
+    val week: List<Pair<LocalDate, Boolean>>,
+)
+
+fun streakStatus(items: List<TransactionItem>, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): StreakStatus {
+    val days = items.filter { it.isCashflow }.map { it.day(zone) }.toSet()
+    val done = today in days
+    return StreakStatus(
+        streakDays(items, if (done) today else today.minusDays(1), zone),
+        done,
+        (6L downTo 0L).map { today.minusDays(it) }.map { it to (it in days) },
+    )
+}
+
 /** Streak yang layak dirayakan; selain angka ini Koko diam saja agar tidak berisik. */
 val streakMilestones = setOf(3, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365)
 

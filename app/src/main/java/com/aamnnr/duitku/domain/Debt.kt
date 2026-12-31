@@ -53,6 +53,8 @@ data class DebtProgress(
     val dueUnpaid: Boolean,
     /** Perkiraan sisa bulan cicilan (null bila cicilan tidak tetap). */
     val monthsLeft: Int?,
+    /** Yang masih harus dibayar sebelum periode ini berakhir. */
+    val dueThisPeriod: Long = 0,
 ) {
     val settled: Boolean get() = remaining <= 0
     val progress: Float get() = if (debt.total <= 0) 1f else (paid.toFloat() / debt.total).coerceIn(0f, 1f)
@@ -98,6 +100,13 @@ fun debtProgress(
     } else emptyList()
     val needed = if (debt.monthly > 0) debt.monthly * dueInPeriod.size else 0
     val dueUnpaid = !settled && dueInPeriod.any { it <= today.plusDays(7) } && paidThisPeriod < minOf(needed, remaining).coerceAtLeast(1)
+    val revolving = debt.kind == DebtKind.CREDIT_CARD || debt.kind == DebtKind.PAYLATER
+    val dueThisPeriod = when {
+        // Tanpa tanggal jatuh tempo, anggap satu cicilan per periode.
+        debt.monthly > 0 -> debt.monthly * (if (debt.dueDay in 1..31) dueInPeriod.size else 1) - paidThisPeriod
+        revolving && dueInPeriod.isNotEmpty() && paidThisPeriod == 0L -> remaining
+        else -> 0
+    }.coerceIn(0, remaining)
     return DebtProgress(
         debt = debt,
         paid = paid,
@@ -107,6 +116,7 @@ fun debtProgress(
         nextDue = if (settled) null else nextDueDate(debt.dueDay, today),
         dueUnpaid = dueUnpaid,
         monthsLeft = if (debt.monthly > 0 && !settled) ((remaining + debt.monthly - 1) / debt.monthly).toInt() else null,
+        dueThisPeriod = dueThisPeriod,
     )
 }
 

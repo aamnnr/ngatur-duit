@@ -34,6 +34,8 @@ data class TransactionItem(
     val isAdjustment: Boolean,
     val linkedTransferId: String?,
     val transferType: TransferType?,
+    /** Piutang/titipan yang uangnya dipindah transaksi ini. */
+    val claimId: String? = null,
 ) {
     val isTransfer: Boolean get() = transferType != null
 }

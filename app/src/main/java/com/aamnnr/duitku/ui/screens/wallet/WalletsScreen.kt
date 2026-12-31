@@ -160,11 +160,12 @@ class WalletsViewModel(private val c: AppContainer) : ViewModel() {
         ) { (sav, inv, cycle), debts, payments, history ->
             val remaining = debts.sumOf { com.aamnnr.duitku.domain.debtProgress(it, payments, cycle.periodOf(today), today).remaining }
             NetInputs(sav, inv, remaining, com.aamnnr.duitku.domain.NetWorthHistory.decode(history))
-        }
+        }.combine(c.claims.observeSummary(pid)) { inputs, claims -> inputs to claims }
         combine(c.wallets.observeWithBalance(pid), name, c.transactions.observeItems(pid, from, to), c.settings.adminFees(pid),
-            combine(interest, worth, ::Pair)) { w, n, items, fees, (int, nw) ->
+            combine(interest, worth, ::Pair)) { w, n, items, fees, (int, worthInputs) ->
+            val (nw, claims) = worthInputs
             val (settings, totals) = int
-            val net = com.aamnnr.duitku.domain.netWorth(w, nw.savings, nw.investments, nw.debts)
+            val net = com.aamnnr.duitku.domain.netWorth(w, nw.savings, nw.investments, nw.debts, claims)
             WalletsState(
                 w, n, items, fees, settings, totals,
                 netWorth = net,
@@ -263,7 +264,7 @@ fun WalletsScreen(
     val moneyIn = flow.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
     val moneyOut = flow.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
     // Koreksi saldo bulan ini, ditampilkan terpisah (bukan pemasukan/pengeluaran).
-    val corrections = items.filter { it.isAdjustment }
+    val corrections = items.filter { it.isAdjustment && it.claimId == null }
         .sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
     val hidden = LocalHideBalance.current
 
@@ -504,7 +505,7 @@ internal fun WalletEditDialog(
     var feeDay by remember { mutableIntStateOf(fee?.day ?: 1) }
     var name by remember { mutableStateOf(wallet?.name.orEmpty()) }
     var icon by remember { mutableStateOf(wallet?.icon ?: "wallet") }
-    var color by remember { mutableStateOf(wallet?.color ?: 0xFF2A2421) }
+    var color by remember { mutableStateOf(wallet?.color ?: 0xFF12355B) }
     var initial by remember { mutableStateOf(amountFieldValue(0)) }
     var suffix by remember { mutableStateOf(wallet?.accountSuffix.orEmpty()) }
     var institution by remember { mutableStateOf(wallet?.institution.orEmpty()) }
@@ -718,6 +719,8 @@ private fun NetWorthCard(nw: com.aamnnr.duitku.domain.NetWorth, change: Long?, m
             NetLine("Dompet harian", nw.everyday)
             NetLine("Tabungan", nw.savings)
             NetLine("Investasi", nw.investments)
+            if (nw.receivables > 0) NetLine("Piutang", nw.receivables)
+            if (nw.held > 0) NetLine("Titipan orang lain", -nw.held)
             NetLine("Sisa utang", -nw.debts)
             nw.debtToAssetPercent?.takeIf { nw.debts > 0 }?.let {
                 Text("Utang $it% dari aset (sehat ≤ 50%). Dana darurat dihitung dari aset likuid ${money(nw.liquid, hideable = true)}, tanpa investasi.",

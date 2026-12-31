@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Tune
@@ -49,6 +50,7 @@ import com.aamnnr.duitku.ui.formatThousands
 import com.aamnnr.duitku.ui.parseAmount
 import com.aamnnr.duitku.ui.theme.ExpenseRed
 import com.aamnnr.duitku.ui.theme.IncomeGreen
+import com.aamnnr.duitku.ui.theme.LocalCheerful
 import com.aamnnr.duitku.ui.theme.TransferBlue
 
 fun Long?.toColor(fallback: Color): Color = this?.let { Color(it) } ?: fallback
@@ -91,6 +93,7 @@ fun TransactionRow(
                 item.transferType == TransferType.OUT -> "Transfer keluar"
                 else -> "Transfer masuk"
             })
+        item.claimId != null -> Triple(Icons.Outlined.PeopleOutline, MaterialTheme.colorScheme.onSurfaceVariant, "Piutang/titipan")
         item.isAdjustment -> Triple(Icons.Filled.Tune, MaterialTheme.colorScheme.onSurfaceVariant, "Penyesuaian saldo")
         else -> Triple(AppIcons.get(item.categoryIcon), MaterialTheme.colorScheme.onSurface, item.categoryName ?: "Tanpa kategori")
     }
@@ -119,7 +122,7 @@ fun TransactionRow(
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(icon, color, 44.dp)
+        if (item.isTransfer || item.isAdjustment) IconBadge(icon, color, 44.dp) else KeyBadge(item.categoryIcon, color, 44.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
@@ -218,7 +221,8 @@ fun IconPicker(keys: List<String>, selected: String, color: Color, onSelect: (St
                     .clickable { onSelect(key) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(AppIcons.get(key), null,
+                if (LocalCheerful.current) KeyBadge(key, color, 32.dp, if (isSelected) Mood.WOW else Mood.HAPPY)
+                else Icon(AppIcons.get(key), null,
                     tint = if (isSelected) color else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp))
             }

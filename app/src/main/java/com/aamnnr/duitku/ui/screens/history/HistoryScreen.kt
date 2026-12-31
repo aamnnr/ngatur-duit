@@ -77,7 +77,7 @@ import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 import java.time.YearMonth
 
-enum class TypeFilter(val label: String) { ALL("Semua"), EXPENSE("Pengeluaran"), INCOME("Pemasukan"), TRANSFER("Transfer"), ADJUSTMENT("Koreksi saldo") }
+enum class TypeFilter(val label: String) { ALL("Semua"), EXPENSE("Pengeluaran"), INCOME("Pemasukan"), TRANSFER("Transfer"), ADJUSTMENT("Koreksi & piutang") }
 
 data class HistoryFilter(
     val month: YearMonth = YearMonth.now(),

@@ -28,6 +28,7 @@ class ExportService(private val context: Context) {
     private fun dir() = File(context.cacheDir, "exports").apply { mkdirs() }
 
     private fun kind(t: TransactionItem) = when {
+        t.claimId != null -> "Piutang/titipan"
         t.isAdjustment -> "Penyesuaian"
         t.isTransfer -> "Transfer"
         t.type == TransactionType.INCOME -> "Pemasukan"

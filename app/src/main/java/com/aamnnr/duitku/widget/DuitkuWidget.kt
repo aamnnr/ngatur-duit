@@ -32,7 +32,10 @@ import androidx.glance.unit.ColorProvider
 import com.aamnnr.duitku.DuitkuApp
 import com.aamnnr.duitku.MainActivity
 import com.aamnnr.duitku.domain.computeStats
+import com.aamnnr.duitku.data.repository.AppMood
 import com.aamnnr.duitku.notif.Notifications
+import com.aamnnr.duitku.ui.theme.Dongker
+import com.aamnnr.duitku.ui.theme.Limau
 import com.aamnnr.duitku.ui.endDate
 import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.millisRange
@@ -40,7 +43,10 @@ import com.aamnnr.duitku.ui.startDate
 import kotlinx.coroutines.flow.first
 import java.time.YearMonth
 
-private data class WidgetData(val balance: Long, val monthExpense: Long, val hidden: Boolean)
+/** Latar widget mengikuti Suasana aplikasi. */
+internal fun widgetBg(cheerful: Boolean): Color = if (cheerful) Dongker else Color(0xFF1C1C1E)
+
+private data class WidgetData(val balance: Long, val monthExpense: Long, val hidden: Boolean, val cheerful: Boolean)
 
 /** Widget 4x2: saldo total, pengeluaran bulan ini, tombol Catat dan Scan. */
 class DuitkuWidget : GlanceAppWidget() {
@@ -60,6 +66,7 @@ class DuitkuWidget : GlanceAppWidget() {
             balance = wallets.sumOf { it.balance },
             monthExpense = computeStats(items, month.startDate, month.endDate).expense,
             hidden = c.settings.hideBalance.first(),
+            cheerful = c.settings.appMood.first() == AppMood.CHEERFUL,
         )
     }
 
@@ -72,7 +79,7 @@ class DuitkuWidget : GlanceAppWidget() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         )
         Column(
-            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(Color(0xFF1C1C1E))).padding(16.dp)
+            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(widgetBg(d.cheerful))).padding(16.dp)
                 .clickable(open("home")),
         ) {
             Text("Duitku · Total saldo", style = TextStyle(color = muted, fontSize = 12.sp))
@@ -86,25 +93,25 @@ class DuitkuWidget : GlanceAppWidget() {
             )
             Spacer(GlanceModifier.height(12.dp))
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Button("+  Catat", open(Notifications.OPEN_ADD), primary = true)
+                Button("+  Catat", open(Notifications.OPEN_ADD), accent = if (d.cheerful) Limau else Color(0xFFF2F2F7))
                 Spacer(GlanceModifier.width(8.dp))
-                Button("Scan struk", open("scan"), primary = false)
+                Button("Scan struk", open("scan"), accent = null)
             }
         }
     }
 
     @Composable
-    private fun Button(label: String, action: androidx.glance.action.Action, primary: Boolean) {
+    private fun Button(label: String, action: androidx.glance.action.Action, accent: Color?) {
         Text(
             label,
             style = TextStyle(
-                color = ColorProvider(if (primary) Color(0xFF1C1C1E) else Color(0xFFF5F5F7)),
+                color = ColorProvider(if (accent != null) Color(0xFF1C1C1E) else Color(0xFFF5F5F7)),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
             ),
             modifier = GlanceModifier
                 .cornerRadius(50.dp)
-                .background(ColorProvider(if (primary) Color(0xFFF2F2F7) else Color(0x33FFFFFF)))
+                .background(ColorProvider(accent ?: Color(0x33FFFFFF)))
                 .padding(horizontal = 14.dp, vertical = 8.dp)
                 .clickable(action),
         )

@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.components
 
+import com.aamnnr.duitku.ui.theme.HeroBg
+import com.aamnnr.duitku.ui.theme.LocalCheerful
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,7 +57,9 @@ fun SkeletonCard(height: Int, modifier: Modifier = Modifier, radius: Int = 16) {
 @Composable
 fun HomeSkeleton(bottom: PaddingValues = PaddingValues()) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom)) {
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Di Ceria kepala layar langsung dongker supaya tidak berkedip dari terang ke gelap.
+        if (LocalCheerful.current) Box(Modifier.fillMaxWidth().height(280.dp).background(HeroBg))
+        else Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             SkeletonBox(Modifier.size(48.dp), CircleShape)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -62,7 +68,7 @@ fun HomeSkeleton(bottom: PaddingValues = PaddingValues()) {
             }
             SkeletonBox(Modifier.size(44.dp), CircleShape)
         }
-        Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!LocalCheerful.current) Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SkeletonLine(0.4f, 12)
             SkeletonLine(0.65f, 30)
             SkeletonLine(0.5f, 10)

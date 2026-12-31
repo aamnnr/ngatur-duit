@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.screens.insight
 
+import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.staggerItem
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.rememberStagger
@@ -365,8 +366,7 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
             items(s.notes, key = { "note-${it.text}" }) { n ->
                 KopiCard(motionItem().staggerIn(stagger).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(AppIcons.get(n.icon).takeIf { n.icon != "tip" } ?: Icons.Outlined.Lightbulb,
-                            MaterialTheme.colorScheme.secondary, 32.dp)
+                        KeyBadge(if (n.icon == "tip") "bolt" else n.icon, MaterialTheme.colorScheme.secondary, 32.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(n.text, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -450,7 +450,7 @@ private fun BreakdownRow(c: CategoryTotal, max: Long, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(AppIcons.get(c.icon), color, 28.dp)
+        KeyBadge(c.icon, color, 28.dp)
         Spacer(Modifier.width(12.dp))
         Text(c.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(88.dp))

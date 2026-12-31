@@ -22,7 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aamnnr.duitku.R
 
-// Sistem desain v4: permukaan pejal netral, kaca hanya di bilah navigasi — nilai dan aturannya ada di DESIGN.md.
+// Sistem desain v5: satu tata letak, dua suasana. Ceria = dongker & limau dengan karakter; Tenang = netral v4.
+// Nilai dan aturannya ada di DESIGN.md.
+/** Dongker: kepala layar, aksi utama, dan tab aktif di suasana Ceria. */
+val Dongker = Color(0xFF12355B)
+/** Limau: hanya untuk tombol +, supaya tidak tertukar dengan hijau pemasukan. */
+val Limau = Color(0xFFB9E769)
+
 /** Hitam lembut untuk aksi utama dan kartu dompet. */
 val Ink = Color(0xFF1C1C1E)
 /** Abu grafit untuk aksen sekunder. */
@@ -31,10 +37,39 @@ val Graphite = Color(0xFF48484A)
 /** True bila tema gelap aktif (mengikuti pilihan tema di Pengaturan, bukan hanya sistem). */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
-/** Latar elemen gelap (kartu dompet, header form): hitam lembut di kedua mode. */
+/** True di suasana Ceria (bawaan): warna dongker & limau, ikon berkarakter, dan perayaan. */
+val LocalCheerful = staticCompositionLocalOf { true }
+
+/** Latar kepala form: dongker di Ceria, hitam lembut di Tenang. */
 val HeaderBg: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color(0xFF2C2C2E) else Ink
+    get() = when {
+        LocalCheerful.current -> if (LocalDarkTheme.current) Color(0xFF17395E) else Dongker
+        LocalDarkTheme.current -> Color(0xFF2C2C2E)
+        else -> Ink
+    }
+
+/** Latar kepala layar utama: dongker di Ceria, menyatu dengan latar di Tenang. */
+val HeroBg: Color
+    @Composable @ReadOnlyComposable
+    get() = if (LocalCheerful.current) HeaderBg else MaterialTheme.colorScheme.background
+
+val OnHero: Color
+    @Composable @ReadOnlyComposable
+    get() = if (LocalCheerful.current) OnHeader else MaterialTheme.colorScheme.onBackground
+
+val OnHeroMuted: Color
+    @Composable @ReadOnlyComposable
+    get() = if (LocalCheerful.current) OnHeader.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
+
+/** Tombol + di bilah navigasi. */
+val AddButtonBg: Color
+    @Composable @ReadOnlyComposable
+    get() = if (LocalCheerful.current) Limau else MaterialTheme.colorScheme.primary
+
+val OnAddButton: Color
+    @Composable @ReadOnlyComposable
+    get() = if (LocalCheerful.current) Ink else MaterialTheme.colorScheme.onPrimary
 
 val OnHeader: Color
     @Composable @ReadOnlyComposable
@@ -120,6 +155,48 @@ private val DarkColors = darkColorScheme(
     outlineVariant = Color(0xFF3A3A3C),
 )
 
+// Ceria: latar dan garis ikut kebiruan supaya menyatu dengan dongker; hijau dan merah tetap sama.
+private val CheerLightColors = LightColors.copy(
+    primary = Dongker,
+    primaryContainer = Color(0xFFD5E0EC),
+    onPrimaryContainer = Dongker,
+    secondary = Color(0xFF3F5873),
+    secondaryContainer = Color(0xFFDDE6F0),
+    onSecondaryContainer = Dongker,
+    background = Color(0xFFEFF3F7),
+    surface = Color(0xFFF6F8FB),
+    surfaceVariant = Color(0xFFE6ECF2),
+    onSurfaceVariant = Color(0xFF586270),
+    surfaceContainerLow = Color(0xFFFAFCFE),
+    surfaceContainer = Color(0xFFEAEFF5),
+    surfaceContainerHigh = Color(0xFFF4F7FA),
+    surfaceContainerHighest = Color(0xFFDDE5EE),
+    outline = Color(0xFFB9C4D0),
+    outlineVariant = Color(0xFFDCE4EC),
+)
+
+private val CheerDarkColors = DarkColors.copy(
+    // Dongker terlalu gelap untuk aksi di atas latar gelap; dipakai versi terangnya.
+    primary = Color(0xFFA9CBF0),
+    onPrimary = Color(0xFF0B2440),
+    primaryContainer = Color(0xFF1F3F63),
+    onPrimaryContainer = Color(0xFFDCEAF9),
+    secondary = Color(0xFFBBCBDD),
+    secondaryContainer = Color(0xFF22364C),
+    onSecondaryContainer = Color(0xFFDCEAF9),
+    background = Color(0xFF0B131D),
+    surface = Color(0xFF101A26),
+    surfaceVariant = Color(0xFF172433),
+    onSurfaceVariant = Color(0xFFAEBAC8),
+    surfaceContainerLowest = Color(0xFF16212E),
+    surfaceContainerLow = Color(0xFF16212E),
+    surfaceContainer = Color(0xFF1E2C3C),
+    surfaceContainerHigh = Color(0xFF223142),
+    surfaceContainerHighest = Color(0xFF2C3D50),
+    outline = Color(0xFF66788C),
+    outlineVariant = Color(0xFF2C3D50),
+)
+
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -166,10 +243,15 @@ private val AppTypography = Typography(
 )
 
 @Composable
-fun DuitkuTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
+fun DuitkuTheme(darkTheme: Boolean = isSystemInDarkTheme(), cheerful: Boolean = true, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalDarkTheme provides darkTheme, LocalCheerful provides cheerful) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = when {
+                cheerful && darkTheme -> CheerDarkColors
+                cheerful -> CheerLightColors
+                darkTheme -> DarkColors
+                else -> LightColors
+            },
             shapes = AppShapes,
             typography = AppTypography,
             content = content,

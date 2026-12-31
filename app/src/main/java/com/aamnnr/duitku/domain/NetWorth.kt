@@ -14,12 +14,16 @@ data class NetWorth(
     /** Dompet investasi (saham, reksa dana, emas, dsb.). */
     val investments: Long,
     val debts: Long,
+    /** Uangmu yang masih di orang lain. */
+    val receivables: Long = 0,
+    /** Uang orang lain yang masih di dompetmu; bukan asetmu. */
+    val held: Long = 0,
 ) {
-    val assets: Long get() = everyday + savings + investments
+    val assets: Long get() = everyday + savings + investments + receivables - held
     val net: Long get() = assets - debts
 
     /** Aset likuid = harian + tabungan (dipakai untuk dana darurat). */
-    val liquid: Long get() = everyday + savings
+    val liquid: Long get() = everyday + savings - held
 
     /** Rasio utang terhadap aset dalam persen; null bila tidak ada aset. */
     val debtToAssetPercent: Int? get() = if (assets > 0) ((debts * 100) / assets).toInt() else if (debts > 0) 999 else null
@@ -37,12 +41,13 @@ fun netWorth(
     savingsWallets: Set<String>,
     investmentWallets: Set<String>,
     debtRemaining: Long,
+    claims: ClaimSummary = ClaimSummary(),
 ): NetWorth {
     // Saldo negatif (mis. kartu kredit yang dicatat sebagai dompet) tetap dihitung apa adanya.
     val inv = wallets.filter { it.id in investmentWallets }.sumOf { it.balance }
     val sav = wallets.filter { it.id in savingsWallets && it.id !in investmentWallets }.sumOf { it.balance }
     val daily = wallets.filter { it.id !in savingsWallets && it.id !in investmentWallets }.sumOf { it.balance }
-    return NetWorth(daily, sav, inv, debtRemaining)
+    return NetWorth(daily, sav, inv, debtRemaining, claims.receivable, claims.held)
 }
 
 /** Riwayat kekayaan bersih per bulan, disimpan sebagai "2026-11=12500000;2026-12=13000000". */

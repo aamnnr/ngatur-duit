@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.work)
     implementation(libs.androidx.biometric)
+    implementation(libs.mlkit.text.recognition)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.glance)
     implementation(libs.haze)

@@ -70,6 +70,7 @@ data class RemoteTransaction(
     @SerialName("is_adjustment") val isAdjustment: Boolean,
     @SerialName("linked_transfer_id") val linkedTransferId: String? = null,
     @SerialName("transfer_type") val transferType: String? = null,
+    @SerialName("claim_id") val claimId: String? = null,
     @SerialName("is_deleted") val isDeleted: Boolean,
     @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("updated_at") val updatedAt: String? = null,
 )
@@ -87,7 +88,7 @@ fun CategoryEntity.toRemote() = RemoteCategory(id, profileId, name, type.name, i
 
 fun TransactionEntity.toRemote() = RemoteTransaction(
     id, profileId, type.name, amount, categoryId, walletId, note, transactionDate, createdAt,
-    isAdjustment, linkedTransferId, transferType?.name, isDeleted,
+    isAdjustment, linkedTransferId, transferType?.name, claimId, isDeleted,
 )
 
 // --- Cloud -> lokal (updatedAt = 0: bukan perubahan lokal) ------------------
@@ -116,6 +117,7 @@ fun RemoteTransaction.toEntity() = TransactionEntity(
     isAdjustment = isAdjustment,
     linkedTransferId = linkedTransferId,
     transferType = transferType?.let(TransferType::valueOf),
+    claimId = claimId,
     isDeleted = isDeleted,
     updatedAt = 0,
 )

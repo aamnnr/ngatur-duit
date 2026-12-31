@@ -279,10 +279,14 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             },
         )
         val activity = context as? FragmentActivity
-        Reveal(lock && activity != null && biometricAvailable(activity)) {
-            SettingRow(Icons.Outlined.Fingerprint, "Buka dengan sidik jari / wajah", checked = bio, onClick = {
-                scope.launch { settings.setFlag(Flags.BIOMETRIC, !bio) }
-            })
+        Reveal(lock && activity != null) {
+            val available = activity != null && biometricAvailable(activity)
+            SettingRow(
+                Icons.Outlined.Fingerprint, "Buka dengan sidik jari / wajah",
+                value = if (available) null else "Belum tersedia. Daftarkan sidik jari atau wajah di Pengaturan HP",
+                checked = bio && available,
+                onClick = { if (available) scope.launch { settings.setFlag(Flags.BIOMETRIC, !bio) } },
+            )
         }
         val autoOn = !autoFolder.isNullOrBlank()
         SettingRow(
@@ -359,7 +363,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             title = { Text("Backup dan restore") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Backup menyimpan semua profil, dompet, kategori, transaksi, anggaran, dan tabungan ke satu file JSON. Simpan di Drive atau tempat aman.")
+                    Text("Backup menyimpan semua profil, dompet, kategori, transaksi, anggaran, tabungan, utang, piutang, dan titipan ke satu file JSON. Simpan di Drive atau tempat aman.")
                     Text("Restore menggabungkan isi file dengan data di HP ini (berdasarkan id); data yang sudah ada tidak hilang.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

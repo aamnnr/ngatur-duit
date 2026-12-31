@@ -156,6 +156,7 @@ class WalletRepository(private val db: AppDatabase) {
     suspend fun delete(walletId: String): Boolean = db.withTransaction {
         val wallet = walletDao.get(walletId) ?: return@withTransaction false
         if (wallet.isDefault) return@withTransaction false
+        keepClaimsOf(db, walletId)
         txDao.softDeleteByWallet(walletId)
         walletDao.softDelete(walletId)
         true
@@ -288,6 +289,8 @@ object Flags {
     const val APP_LOCK = "app_lock_enabled"
     const val BIOMETRIC = "biometric_enabled"
     const val PIN_HASH = "pin_hash"
+    /** Jumlah PIN salah dan awal jedanya (lihat PinLockout). */
+    const val PIN_LOCKOUT = "pin_lockout"
     const val REMINDER_TIME = "daily_reminder_time"
     /** Rekap mingguan/bulanan, tagihan rutin, dan streak. */
     const val SMART_NOTIFS = "smart_notifs_enabled"
@@ -302,7 +305,14 @@ object Flags {
 
 enum class ThemeMode(val label: String) { SYSTEM("Ikuti sistem"), LIGHT("Terang"), DARK("Gelap") }
 
+/** Suasana aplikasi: tata letak sama, yang berbeda warna, ikon, dan perayaan. */
+enum class AppMood(val label: String, val description: String) {
+    CHEERFUL("Ceria", "Warna dongker dan limau, ikon berkarakter, perayaan singkat"),
+    CALM("Tenang", "Warna netral, ikon garis, tanpa perayaan"),
+}
+
 private const val KEY_THEME = "theme_mode"
+private const val KEY_MOOD = "app_mood"
 private const val KEY_LAST_WALLET = "last_wallet_id"
 private const val KEY_AI_CONSENT = "ai_consent"
 /** Naikkan bila data yang dikirim ke AI bertambah, supaya pengguna menyetujui teks yang baru. */
@@ -319,6 +329,12 @@ class SettingsRepository(db: AppDatabase) {
     }
 
     suspend fun setThemeMode(mode: ThemeMode) = dao.put(SettingEntity(KEY_THEME, mode.name))
+
+    val appMood: Flow<AppMood> = dao.observe(KEY_MOOD).map { v ->
+        AppMood.entries.firstOrNull { it.name == v } ?: AppMood.CHEERFUL
+    }
+
+    suspend fun setAppMood(mood: AppMood) = dao.put(SettingEntity(KEY_MOOD, mood.name))
 
     /** Dompet terakhir yang dipakai mencatat, jadi bawaan di form berikutnya. */
     suspend fun lastWalletId(): String? = dao.get(KEY_LAST_WALLET)

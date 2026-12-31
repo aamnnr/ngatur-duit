@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 900 340" width="900" height="340" font-family="Segoe UI, Arial, sans-serif">
-  <!-- Pratinjau ikon launcher v4 di beberapa bentuk mask launcher + versi monokrom. -->
+  <!-- Pratinjau ikon launcher v5 di beberapa bentuk mask launcher + versi monokrom. -->
   <defs>
     <clipPath id="circle"><circle cx="54" cy="54" r="54"/></clipPath>
     <clipPath id="squircle"><rect width="108" height="108" rx="30"/></clipPath>

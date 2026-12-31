@@ -67,7 +67,7 @@ object DefaultData {
         profileId = profileId,
         name = "Dompet Utama",
         icon = "wallet",
-        color = 0xFF3B2F2A,
+        color = 0xFF12355B,
         isDefault = true,
         createdAt = now,
         updatedAt = now,

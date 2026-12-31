@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 
 /** Persetujuan sebelum fitur AI (asisten, scan struk) dipakai; diminta ulang bila data yang dikirim bertambah. */
 @Composable
-fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
+fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit, cancelLabel: String = "Batal") {
     AppDialog(
         onDismissRequest = onCancel,
         title = { Text("Sebelum memakai AI") },
@@ -23,7 +23,7 @@ fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
                     "pengeluaran per kategori, rencana alokasi, perkiraan sampai gajian, skor kesehatan\n" +
                     "• total saldo dompet harian dan total tabungan (tanpa nama rekening)\n" +
                     "• utang & cicilan: jenis, sisa, cicilan per bulan, dan rasio cicilan (tanpa nama utang)\n" +
-                    "• kekayaan bersih: total aset, investasi, utang, dan riwayat 6 bulan\n\n" +
+                    "• kekayaan bersih: total aset, investasi, utang, dan riwayat 6 bulan (piutang dan titipan hanya ikut di dalam totalnya)\n\n" +
                     "Isi catatan transaksi dan saldo per dompet tidak dikirim. Semua angka dihitung di HP.\n\n" +
                     "Karena memakai layanan gratis, Google dapat memakai data ini untuk meningkatkan layanannya. " +
                     "Hindari mengirim data sensitif seperti nomor rekening atau PIN.",
@@ -31,6 +31,6 @@ fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit) {
             )
         },
         confirmButton = { TextButton(onClick = onAgree) { Text("Setuju") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Batal") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(cancelLabel) } },
     )
 }

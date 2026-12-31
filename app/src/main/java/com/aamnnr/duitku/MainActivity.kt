@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aamnnr.duitku.data.repository.Flags
+import com.aamnnr.duitku.data.repository.AppMood
 import com.aamnnr.duitku.data.repository.ThemeMode
 import com.aamnnr.duitku.notif.Notifications
 import com.aamnnr.duitku.security.LockScreen
@@ -40,6 +41,7 @@ class MainActivity : FragmentActivity() {
         askNotificationPermissionOnce()
         setContent {
             val mode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+            val mood by settings.appMood.collectAsStateWithLifecycle(initialValue = null)
             val lockOn by settings.flag(Flags.APP_LOCK).collectAsStateWithLifecycle(initialValue = null)
             val bioOn by settings.flag(Flags.BIOMETRIC).collectAsStateWithLifecycle(initialValue = false)
             val pinHash by settings.observeText(Flags.PIN_HASH).collectAsStateWithLifecycle(initialValue = null)
@@ -50,11 +52,11 @@ class MainActivity : FragmentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            DuitkuTheme(darkTheme = dark) {
+            DuitkuTheme(darkTheme = dark, cheerful = mood != AppMood.CALM) {
                 CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
                     when {
-                        lockOn == null -> Unit // pengaturan belum terbaca: jangan tampilkan data sekejap
-                        lockOn == true && pinHash != null && !unlocked -> LockScreen(pinHash, bioOn) { unlocked = true }
+                        lockOn == null || mood == null -> Unit // pengaturan belum terbaca: jangan tampilkan data atau warna yang salah sekejap
+                        lockOn == true && pinHash != null && !unlocked -> LockScreen(pinHash, bioOn, settings) { unlocked = true }
                         else -> DuitkuNavHost(openTarget = openTarget, onTargetHandled = { openTarget = null })
                     }
                 }

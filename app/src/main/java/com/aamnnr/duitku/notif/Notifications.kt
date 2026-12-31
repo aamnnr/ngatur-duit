@@ -69,7 +69,7 @@ object Notifications {
 
     private fun base(context: Context, channel: String) = NotificationCompat.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_launcher_monochrome)
-        .setColor(0xFF1C1C1E.toInt())
+        .setColor(0xFF12355B.toInt())
         .setAutoCancel(true)
 
     /** Notifikasi uji dari Pengaturan, untuk memastikan izin & saluran berfungsi. */

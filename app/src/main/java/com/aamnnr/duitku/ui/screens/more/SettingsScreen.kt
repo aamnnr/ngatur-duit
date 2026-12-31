@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
@@ -69,6 +70,7 @@ import androidx.lifecycle.viewModelScope
 import com.aamnnr.duitku.AppContainer
 import com.aamnnr.duitku.BuildConfig
 import com.aamnnr.duitku.data.local.ProfileEntity
+import com.aamnnr.duitku.data.repository.AppMood
 import com.aamnnr.duitku.data.repository.ThemeMode
 import com.aamnnr.duitku.domain.ProfileType
 import com.aamnnr.duitku.ui.appViewModel
@@ -94,6 +96,7 @@ data class MoreState(
     val profiles: List<ProfileEntity> = emptyList(),
     val activeId: String? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    val mood: AppMood = AppMood.CHEERFUL,
     val displayName: String = "",
     val hideBalance: Boolean = false,
     val reduceMotion: Boolean = false,
@@ -113,6 +116,7 @@ class MoreViewModel(private val c: AppContainer) : ViewModel() {
     val state = combine(base, c.settings.displayName, c.settings.hideBalance, limit, c.settings.payCycle) { b, n, h, l, cy ->
         b.copy(displayName = n, hideBalance = h, monthlyLimit = l, cycle = cy)
     }.combine(c.settings.flag(Flags.REDUCE_MOTION)) { st, reduce -> st.copy(reduceMotion = reduce) }
+        .combine(c.settings.appMood) { st, mood -> st.copy(mood = mood) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoreState())
 
     fun setName(name: String) = viewModelScope.launch { c.settings.setDisplayName(name) }
@@ -124,6 +128,7 @@ class MoreViewModel(private val c: AppContainer) : ViewModel() {
     fun switchTo(id: String) = viewModelScope.launch { c.profiles.switchTo(id) }
     fun create(name: String, type: ProfileType) = viewModelScope.launch { c.profiles.createProfile(name, type) }
     fun rename(profile: ProfileEntity, name: String) = viewModelScope.launch { c.profiles.rename(profile, name) }
+    fun setMood(mood: AppMood) = viewModelScope.launch { c.settings.setAppMood(mood) }
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { c.settings.setThemeMode(mode) }
 }
 
@@ -142,6 +147,7 @@ fun SettingsScreen(
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<ProfileEntity?>(null) }
     var themeDialog by remember { mutableStateOf(false) }
+    var moodDialog by remember { mutableStateOf(false) }
     var nameDialog by remember { mutableStateOf(false) }
     var limitDialog by remember { mutableStateOf(false) }
     var paydayDialog by remember { mutableStateOf(false) }
@@ -229,6 +235,7 @@ fun SettingsScreen(
         }
         AutomationAndSecurity(onOpenInsight)
         Group("Tampilan") {
+            SettingRow(Icons.Outlined.EmojiEmotions, "Suasana aplikasi", value = s.mood.label, onClick = { moodDialog = true })
             SettingRow(Icons.Outlined.DarkMode, "Tema", value = s.theme.label, onClick = { themeDialog = true })
             SettingRow(
                 Icons.Outlined.VisibilityOff,
@@ -346,6 +353,30 @@ fun SettingsScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { themeDialog = false }) { Text("Tutup") } },
+        )
+    }
+    if (moodDialog) {
+        AppDialog(
+            onDismissRequest = { moodDialog = false },
+            title = { Text("Suasana aplikasi") },
+            text = {
+                Column {
+                    AppMood.entries.forEach { m ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { vm.setMood(m); moodDialog = false }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = s.mood == m, onClick = { vm.setMood(m); moodDialog = false })
+                            Column {
+                                Text(m.label, style = MaterialTheme.typography.bodyLarge)
+                                Text(m.description, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { moodDialog = false }) { Text("Tutup") } },
         )
     }
 }

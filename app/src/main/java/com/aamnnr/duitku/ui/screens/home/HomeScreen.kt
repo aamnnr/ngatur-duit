@@ -1,5 +1,27 @@
 package com.aamnnr.duitku.ui.screens.home
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.CompositionLocalProvider
+import kotlinx.coroutines.flow.map
+import com.aamnnr.duitku.domain.streakStatus
+import com.aamnnr.duitku.ui.theme.OnHeroMuted
+import com.aamnnr.duitku.ui.theme.OnHero
+import com.aamnnr.duitku.ui.theme.HeroBg
+import com.aamnnr.duitku.ui.theme.LocalCheerful
+import com.aamnnr.duitku.ui.components.STREAK_CAP
+import com.aamnnr.duitku.ui.components.StreakCard
+import com.aamnnr.duitku.ui.components.trackGaze
+import com.aamnnr.duitku.ui.components.LocalGaze
+import com.aamnnr.duitku.ui.components.KokoGreeting
 import com.aamnnr.duitku.ui.components.staggerItem
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.sharedContainer
@@ -19,7 +41,6 @@ import androidx.compose.animation.core.tween
 import com.aamnnr.duitku.ui.bottomBarSpace
 import com.aamnnr.duitku.ui.formatCompact
 import com.aamnnr.duitku.ui.components.HomeSkeleton
-import com.aamnnr.duitku.ui.components.KokoCard
 import com.aamnnr.duitku.ui.components.Mood
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,6 +158,16 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState(loading = true))
 
+    /** Uang yang bebas dipakai sampai akhir periode. */
+    val safe = com.aamnnr.duitku.data.repository.SafeSpends.observe(c)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Kebiasaan mencatat tujuh hari terakhir. */
+    val streak = c.profiles.activeProfileId.flatMapLatest { pid ->
+        val today = LocalDate.now()
+        c.transactions.observeItems(pid, today.minusDays(STREAK_CAP.toLong()).startMillis(), today.endMillis()).map { streakStatus(it, today) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** Waktu backup otomatis terakhir (null = backup otomatis belum diatur) dan galatnya. */
     val backup = combine(
         c.settings.observeText(AutoBackup.KEY_FOLDER),
@@ -173,8 +204,12 @@ fun HomeScreen(
     val backup by vm.backup.collectAsStateWithLifecycle()
     val localDrafts by vm.localDrafts.collectAsStateWithLifecycle()
     val hidden = LocalHideBalance.current
+    val safe by vm.safe.collectAsStateWithLifecycle()
+    val streak by vm.streak.collectAsStateWithLifecycle()
+    val gaze = remember { mutableStateOf<Offset?>(null) }
     var editLimit by remember { mutableStateOf(false) }
-    StatusBarIcons(lightIcons = false)
+    var safeSheet by remember { mutableStateOf(false) }
+    StatusBarIcons(lightIcons = LocalCheerful.current)
 
     // Data hanya di HP: status menunjukkan apakah backup otomatis berjalan.
     val backupStatus = when {
@@ -185,6 +220,8 @@ fun HomeScreen(
     // Transfer tampil sebagai satu baris "Asal → Tujuan".
     val days = mergeTransfers(s.recent).groupBy { it.first.date.toLocalDate() }
 
+    CompositionLocalProvider(LocalGaze provides gaze) {
+    Box(Modifier.fillMaxSize().trackGaze(gaze)) {
     // Skeleton saat data pertama dimuat, lalu memudar ke konten asli.
     Crossfade(targetState = s.loading, animationSpec = tween(320), label = "home") { loading ->
     if (loading) {
@@ -193,10 +230,11 @@ fun HomeScreen(
     }
     val stagger = rememberStagger()
     LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding(),
+        Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = bottomBarSpace()),
     ) {
-        staggerItem(stagger) {
+        item(key = "hero") {
+            Hero {
             Header(
                 name = s.userName,
                 period = s.cycle.label(s.cycle.monthOf(LocalDate.now())),
@@ -204,8 +242,6 @@ fun HomeScreen(
                 onOpenProfile = onOpenProfile,
                 onOpenInbox = onOpenInbox,
             )
-        }
-        staggerItem(stagger) {
             BalanceBlock(
                 total = s.totalBalance,
                 hidden = hidden,
@@ -213,6 +249,9 @@ fun HomeScreen(
                 caption = backupCaption(backup),
                 onToggleHide = { vm.toggleHide(hidden) },
             )
+            val (mood, message) = if (hidden) Mood.HIDDEN to "Aku tidak lihat, kok." else kokoSays(s.monthExpense, s.monthlyLimit)
+            KokoGreeting(mood, message, Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp).offset(y = if (LocalCheerful.current) 8.dp else 0.dp))
+            }
         }
         if (s.wallets.isNotEmpty()) {
             staggerItem(stagger) {
@@ -222,6 +261,9 @@ fun HomeScreen(
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
+        }
+        safe?.let { sf ->
+            staggerItem(stagger) { SafeSpendCard(sf, { safeSheet = true }, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
         }
         staggerItem(stagger) {
             MonthlyProgressCard(
@@ -236,9 +278,8 @@ fun HomeScreen(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
             )
         }
-        staggerItem(stagger) {
-            val (mood, message) = kokoSays(s.monthExpense, s.monthlyLimit)
-            KokoCard(mood, message, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+        streak?.let { st ->
+            staggerItem(stagger) { StreakCard(st, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
         }
         staggerItem(stagger) { SectionHeader("Aksi cepat", "Lainnya", onPlan) }
         staggerItem(stagger) {
@@ -246,7 +287,7 @@ fun HomeScreen(
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(Icons.AutoMirrored.Outlined.Send, "Transfer", "Antar dompet", neutral, onTransfer, Modifier.weight(1f))
-                    QuickActionCard(Icons.Outlined.DocumentScanner, "Scan struk", "Otomatis dibaca AI", neutral, onScan, Modifier.weight(1f))
+                    QuickActionCard(Icons.Outlined.DocumentScanner, "Scan struk", "Isi otomatis dari foto", neutral, onScan, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard(Icons.Outlined.Bolt, "Tagihan", "Listrik, air & pulsa", neutral, onBills, Modifier.weight(1f))
@@ -277,11 +318,31 @@ fun HomeScreen(
         }
     }
     }
+    // Isi yang digulir lewat di belakang bilah status, bukan di bawah jam dan ikonnya.
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(HeroBg))
+    }
+    }
 
+    safe?.takeIf { safeSheet }?.let { SafeSpendSheet(it) { safeSheet = false } }
     if (editLimit) {
         LimitDialog(current = s.monthlyLimit, onDismiss = { editLimit = false }) {
             vm.setLimit(it)
             editLimit = false
+        }
+    }
+}
+
+/** Kepala Beranda: dongker dengan lembar isi melengkung di Ceria, menyatu dengan latar di Tenang. */
+@Composable
+private fun Hero(content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxWidth().background(HeroBg)) {
+        Column(Modifier.statusBarsPadding().padding(bottom = 12.dp), content = content)
+        // Digambar setelah Koko, jadi Koko tampak berdiri di balik lembar isi.
+        if (LocalCheerful.current) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(MaterialTheme.colorScheme.background),
+            )
         }
     }
 }
@@ -332,9 +393,9 @@ private fun Header(name: String, period: String, hasDrafts: Boolean, onOpenProfi
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name.ifBlank { "Duitku" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(name.ifBlank { "Duitku" }, style = MaterialTheme.typography.bodySmall, color = OnHeroMuted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(period, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(period, style = MaterialTheme.typography.titleMedium, color = OnHero, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         CircleButton(Icons.Outlined.Notifications, "Inbox", onOpenInbox, badge = hasDrafts)
     }
@@ -345,10 +406,12 @@ private fun initials(name: String): String =
 
 @Composable
 private fun BalanceBlock(total: Long, hidden: Boolean, status: BackupStatus, caption: String, onToggleHide: () -> Unit) {
+    // Merah biasa tidak terbaca di atas dongker.
+    val failed = if (LocalCheerful.current) Color(0xFFFFA79E) else ExpenseRed
     Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp)) {
-        Text("Total saldo aktif", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Total saldo aktif", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AnimatedRupiah(total, MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f), hideable = true)
+            AnimatedRupiah(total, MaterialTheme.typography.displaySmall, OnHero, modifier = Modifier.weight(1f), hideable = true)
             CircleButton(
                 if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                 if (hidden) "Tampilkan saldo" else "Sembunyikan saldo",
@@ -364,12 +427,12 @@ private fun BalanceBlock(total: Long, hidden: Boolean, status: BackupStatus, cap
                     else -> Icons.Outlined.CloudDone
                 },
                 null,
-                tint = if (status == BackupStatus.FAILED) ExpenseRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (status == BackupStatus.FAILED) failed else OnHeroMuted,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(caption, style = MaterialTheme.typography.bodySmall,
-                color = if (status == BackupStatus.FAILED) ExpenseRed else MaterialTheme.colorScheme.onSurfaceVariant)
+                color = if (status == BackupStatus.FAILED) failed else OnHeroMuted)
         }
     }
 }

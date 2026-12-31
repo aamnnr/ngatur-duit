@@ -105,6 +105,8 @@ data class TransactionEntity(
     @ColumnInfo(name = "updated_at", defaultValue = "0") val updatedAt: Long = 0,
     /** Path foto struk di penyimpanan internal aplikasi (hanya lokal, tidak disinkron). */
     @ColumnInfo(name = "receipt_path") val receiptPath: String? = null,
+    /** Piutang/titipan yang uangnya dipindah transaksi ini (selalu bersama isAdjustment). */
+    @ColumnInfo(name = "claim_id") val claimId: String? = null,
 )
 
 @Entity(tableName = "settings")

@@ -1,5 +1,8 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.ui.components.goalMood
+import com.aamnnr.duitku.ui.components.Mood
+import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.staggerItem
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.sharedContainer
@@ -148,6 +151,7 @@ data class PlanState(
     val debtLinks: Map<String, Set<String>> = emptyMap(),
     /** Pengeluaran ±4 bulan (untuk menautkan pembayaran lama). */
     val recentExpenses: List<com.aamnnr.duitku.domain.TransactionItem> = emptyList(),
+    val claims: com.aamnnr.duitku.domain.ClaimSummary = com.aamnnr.duitku.domain.ClaimSummary(),
     val loading: Boolean = false,
 )
 
@@ -215,7 +219,7 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
                     salaryWallet = a.salaryWallet,
                 ),
             )
-        }
+        }.combine(c.claims.observeSummary(pid)) { state, claims -> state.copy(claims = claims) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanState(loading = true))
 
     private suspend fun pid() = c.profiles.activeProfileId.first()
@@ -228,6 +232,13 @@ class PlanViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch { c.debts.pay(id, walletId, amount, System.currentTimeMillis(), null) }
     fun linkDebt(id: String, txIds: Set<String>) = viewModelScope.launch { c.debts.linkExisting(id, txIds) }
     fun unlinkDebt(id: String, txId: String) = viewModelScope.launch { c.debts.unlink(id, txId) }
+
+    fun saveClaim(id: String?, f: ClaimForm) = viewModelScope.launch {
+        if (id == null) c.claims.create(pid(), f.kind, f.person, f.note, f.due, f.amount, f.walletId)
+        else c.claims.edit(id, f.person, f.note, f.due)
+    }
+    fun moveClaim(id: String, walletId: String, amount: Long, adds: Boolean) = viewModelScope.launch { c.claims.move(id, walletId, amount, adds) }
+    fun deleteClaim(id: String) = viewModelScope.launch { c.claims.delete(id) }
 
     fun saveAllocation(plan: AllocationPlan?, cycle: PayCycle?, savingWallets: Set<String>?, salaryWallet: String?) = viewModelScope.launch {
         val p = pid()
@@ -286,6 +297,9 @@ fun PlanScreen(
     var debtEdit by remember { mutableStateOf<com.aamnnr.duitku.domain.DebtProgress?>(null) }
     var newDebt by remember { mutableStateOf(false) }
     var openDebt by remember { mutableStateOf<String?>(null) }
+    var newClaim by remember { mutableStateOf(false) }
+    var claimEdit by remember { mutableStateOf<com.aamnnr.duitku.domain.ClaimProgress?>(null) }
+    var openClaim by remember { mutableStateOf<String?>(null) }
     StatusBarIcons(lightIcons = false)
 
     Crossfade(targetState = s.loading, animationSpec = tween(320), label = "plan") { loading ->
@@ -393,6 +407,7 @@ fun PlanScreen(
             }
         }
         staggerItem(stagger) { DebtCard(s.debts, onAdd = { newDebt = true }, onOpen = { openDebt = it.debt.id }) }
+        staggerItem(stagger) { ClaimCard(s.claims, onAdd = { newClaim = true }, onOpen = { openClaim = it.claim.id }) }
         staggerItem(stagger) {
             KopiCard(Modifier.fillMaxWidth().sharedContainer(REALITY_KEY), onClick = onOpenCalculator) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -454,6 +469,28 @@ fun PlanScreen(
             vm.saveDebt(editing?.debt?.id, form)
             newDebt = false
             debtEdit = null
+        }
+    }
+    if (newClaim || claimEdit != null) {
+        val editing = claimEdit
+        ClaimDialog(
+            editing, s.allocation.wallets,
+            onDismiss = { newClaim = false; claimEdit = null },
+            onDelete = { editing?.let { vm.deleteClaim(it.claim.id) }; claimEdit = null },
+        ) { form ->
+            vm.saveClaim(editing?.claim?.id, form)
+            newClaim = false
+            claimEdit = null
+        }
+    }
+    openClaim?.let { id ->
+        s.claims.items.firstOrNull { it.claim.id == id }?.let { cl ->
+            ClaimDetailDialog(
+                cl, s.allocation.wallets,
+                onDismiss = { openClaim = null },
+                onEdit = { claimEdit = cl; openClaim = null },
+                onMove = { w, amount, adds -> vm.moveClaim(id, w, amount, adds); openClaim = null },
+            )
         }
     }
     openDebt?.let { id ->
@@ -530,7 +567,7 @@ private fun BudgetCard(b: BudgetProgress, categories: List<CategoryEntity>, onCl
     val firstCat = categories.firstOrNull { it.id == b.budget.categoryIdList.firstOrNull() }
     KopiCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(AppIcons.get(firstCat?.icon ?: "more"), firstCat?.color.toColor(MaterialTheme.colorScheme.primary), 40.dp)
+            KeyBadge(firstCat?.icon ?: "more", firstCat?.color.toColor(MaterialTheme.colorScheme.primary), 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(b.budget.name, style = MaterialTheme.typography.titleSmall)
@@ -569,7 +606,7 @@ private fun GoalCard(g: GoalWithSaved, onClick: () -> Unit) {
     val ratio = if (g.goal.targetAmount > 0) g.saved.toFloat() / g.goal.targetAmount else 0f
     KopiCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(AppIcons.get(g.goal.icon), color, 44.dp)
+            KeyBadge(g.goal.icon, color, 56.dp, if (g.goal.status == "DONE") Mood.WOW else goalMood(ratio))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(g.goal.name, style = MaterialTheme.typography.titleSmall)
@@ -608,7 +645,7 @@ private fun BillCard(bill: RecurringBill, onRecord: () -> Unit) {
     val color = if (daysLeft <= 3) ExpenseRed else MaterialTheme.colorScheme.onSurfaceVariant
     KopiCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(AppIcons.get(bill.categoryIcon ?: "receipt"), MaterialTheme.colorScheme.secondary, 44.dp)
+            KeyBadge(bill.categoryIcon ?: "receipt", MaterialTheme.colorScheme.secondary, 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(bill.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Logo Duitku v4 "Koko": koin perak tersenyum (maskot aplikasi) di atas latar hitam.
-  Master desain: branding/duitku-icon.svg (koordinat sama). Koin digambar r=30 lalu diskalakan 84% (efektif r≈25), jauh di dalam area aman r=33.
+  Logo Duitku v5 "Koko dan limau": koin perak Koko di depan koin limau, di atas latar dongker.
+  Master desain: branding/duitku-icon.svg (koordinat sama). Diskalakan 77% supaya kedua koin tetap di dalam area aman r=33.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -9,50 +9,55 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Diperkecil 84% agar koin punya ruang napas di semua bentuk mask launcher. -->
-    <group android:pivotX="54" android:pivotY="52" android:scaleX="0.84" android:scaleY="0.84" android:translateY="1">
-    <!-- Bayangan lantai -->
+    <group android:pivotX="54" android:pivotY="52" android:scaleX="0.77" android:scaleY="0.77" android:translateX="-2" android:translateY="-0.5">
+    <!-- Koin limau di belakang dan celah pemisahnya -->
     <path
-        android:fillColor="#000000"
-        android:fillAlpha="0.45"
-        android:pathData="M36,84 a18,2.6 0 1,0 36,0 a18,2.6 0 1,0 -36,0" />
+        android:fillColor="#FFB9E769"
+        android:strokeColor="#FF8FBF3F"
+        android:strokeWidth="1.9"
+        android:pathData="M31,58.5 a29.5,29.5 0 1,0 59,0 a29.5,29.5 0 1,0 -59,0" />
+    <path
+        android:fillColor="#FF0F3052"
+        android:pathData="M21.6,52 a32.4,32.4 0 1,0 64.8,0 a32.4,32.4 0 1,0 -64.8,0" />
     <!-- Badan koin perak -->
     <path android:pathData="M24,52 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="24" android:startY="22" android:endX="84" android:endY="82">
                 <item android:offset="0" android:color="#FFFFFFFF" />
-                <item android:offset="0.55" android:color="#FFC7C7CC" />
-                <item android:offset="1" android:color="#FF8E8E93" />
+                <item android:offset="0.55" android:color="#FFDDE1E6" />
+                <item android:offset="1" android:color="#FFA9B1BA" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Tepi dan cincin dalam -->
     <path
-        android:strokeColor="#FF8E8E93"
+        android:strokeColor="#FF8D939B"
         android:strokeWidth="1.9"
         android:pathData="M24,52 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0" />
     <path
-        android:strokeColor="#FF8E8E93"
-        android:strokeAlpha="0.45"
-        android:strokeWidth="1.2"
-        android:pathData="M30.3,52 a23.7,23.7 0 1,0 47.4,0 a23.7,23.7 0 1,0 -47.4,0" />
-    <!-- Kilau -->
+        android:strokeColor="#FF8D939B"
+        android:strokeAlpha="0.5"
+        android:strokeWidth="1.3"
+        android:pathData="M29.8,52 a24.2,24.2 0 1,0 48.4,0 a24.2,24.2 0 1,0 -48.4,0" />
+    <!-- Kilau, pipi, mata, senyum -->
+    <group android:pivotX="41.4" android:pivotY="35.5" android:rotation="-32">
     <path
         android:fillColor="#FFFFFFFF"
         android:fillAlpha="0.9"
-        android:pathData="M33.7,35.5 a7.7,4.4 0 1,0 15.4,0 a7.7,4.4 0 1,0 -15.4,0" />
-    <!-- Mata -->
+        android:pathData="M34.9,35.5 a6.5,3.7 0 1,0 13,0 a6.5,3.7 0 1,0 -13,0" />
+    </group>
+    <path
+        android:fillColor="#FFEE9A86"
+        android:pathData="M35.8,57 a3.7,2.3 0 1,0 7.4,0 a3.7,2.3 0 1,0 -7.4,0 M64.8,57 a3.7,2.3 0 1,0 7.4,0 a3.7,2.3 0 1,0 -7.4,0" />
     <path
         android:fillColor="#FF1C1C1E"
         android:pathData="M40.9,50.1 a3.4,4.8 0 1,0 6.8,0 a3.4,4.8 0 1,0 -6.8,0 M60.3,50.1 a3.4,4.8 0 1,0 6.8,0 a3.4,4.8 0 1,0 -6.8,0" />
     <path
         android:fillColor="#FFFFFFFF"
         android:pathData="M44.35,48.1 a1.15,1.15 0 1,0 2.3,0 a1.15,1.15 0 1,0 -2.3,0 M63.75,48.1 a1.15,1.15 0 1,0 2.3,0 a1.15,1.15 0 1,0 -2.3,0" />
-    <!-- Senyum -->
     <path
         android:strokeColor="#FF1C1C1E"
-        android:strokeWidth="2.4"
+        android:strokeWidth="2.6"
         android:strokeLineCap="round"
-        android:pathData="M47.2,59.7 Q54,66.5 60.8,59.7" />
+        android:pathData="M47.2,57.9 Q54,65.6 60.8,57.9" />
     </group>
 </vector>

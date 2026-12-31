@@ -48,21 +48,13 @@ import androidx.fragment.app.FragmentActivity
 import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.cardSurface
 import kotlinx.coroutines.delay
-import java.security.MessageDigest
-import java.security.SecureRandom
-
-object PinHasher {
-    /** Disimpan sebagai "salt:hash" (SHA-256), bukan PIN aslinya. */
-    fun hash(pin: String, salt: String = newSalt()): String = "$salt:" + sha256("$salt|$pin")
-
-    fun verify(pin: String, stored: String?): Boolean {
-        val salt = stored?.substringBefore(':') ?: return false
-        return hash(pin, salt) == stored
-    }
-
-    private fun newSalt(): String = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-    private fun sha256(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
-}
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.aamnnr.duitku.data.repository.Flags
+import com.aamnnr.duitku.data.repository.SettingsRepository
+import android.os.SystemClock
+import androidx.compose.runtime.rememberCoroutineScope
 
 fun biometricAvailable(activity: FragmentActivity): Boolean =
     BiometricManager.from(activity).canAuthenticate(
@@ -95,9 +87,11 @@ fun showBiometricPrompt(activity: FragmentActivity, onSuccess: () -> Unit) {
 fun PinPad(
     title: String,
     subtitle: String,
-    onComplete: (String) -> Boolean,
+    onComplete: suspend (String) -> Boolean,
     biometric: (() -> Unit)? = null,
     error: String? = null,
+    /** false = tombol angka mati (sedang jeda karena salah berulang); biometrik tetap bisa dipakai. */
+    enabled: Boolean = true,
 ) {
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
@@ -158,9 +152,10 @@ fun PinPad(
                             .then(if (k == "bio" && biometric == null) Modifier else Modifier.cardSurface(CircleShape))
                             .clickable(enabled = !(k == "bio" && biometric == null)) {
                                 when (k) {
-                                    "del" -> pin = pin.dropLast(1)
                                     "bio" -> biometric?.invoke()
-                                    else -> if (pin.length < 6) pin += k
+                                    // 6 digit = sedang diperiksa, abaikan ketukan.
+                                    "del" -> if (pin.length < 6) pin = pin.dropLast(1)
+                                    else -> if (enabled && pin.length < 6) pin += k
                                 }
                             },
                         contentAlignment = Alignment.Center,
@@ -179,15 +174,58 @@ fun PinPad(
 
 /** Layar kunci saat aplikasi dibuka. Menawarkan biometrik otomatis bila diaktifkan. */
 @Composable
-fun LockScreen(pinHash: String?, useBiometric: Boolean, onUnlock: () -> Unit) {
+fun LockScreen(pinHash: String?, useBiometric: Boolean, settings: SettingsRepository, onUnlock: () -> Unit) {
     val activity = LocalContext.current as? FragmentActivity
+    val scope = rememberCoroutineScope()
+    var lockout by remember { mutableStateOf<PinLockout?>(null) } // null = belum terbaca, PIN belum bisa dicoba
+    var remaining by remember { mutableStateOf(0L) }
+
+    suspend fun store(next: PinLockout) {
+        settings.setText(Flags.PIN_LOCKOUT, next.encode())
+        lockout = next
+    }
+    val unlockByBiometric: () -> Unit = {
+        scope.launch {
+            store(PinLockout())
+            onUnlock()
+        }
+    }
     val bio = activity?.takeIf { useBiometric && biometricAvailable(it) }
-    LaunchedEffect(Unit) { bio?.let { showBiometricPrompt(it, onUnlock) } }
+    LaunchedEffect(Unit) {
+        store(PinLockout.decode(settings.text(Flags.PIN_LOCKOUT)).afterReboot(SystemClock.elapsedRealtime()))
+    }
+    LaunchedEffect(Unit) { bio?.let { showBiometricPrompt(it, unlockByBiometric) } }
+    LaunchedEffect(lockout) {
+        val l = lockout ?: return@LaunchedEffect
+        do {
+            remaining = l.remaining(SystemClock.elapsedRealtime())
+            if (remaining > 0) delay(500)
+        } while (remaining > 0)
+    }
+    val seconds = (remaining + 999) / 1000
     PinPad(
         title = "Duitku terkunci",
         subtitle = "Masukkan PIN 6 digit",
-        onComplete = { pin -> PinHasher.verify(pin, pinHash).also { if (it) onUnlock() } },
-        biometric = bio?.let { a -> { showBiometricPrompt(a, onUnlock) } },
+        error = if (remaining > 0) "Terlalu banyak percobaan. Coba lagi dalam %d:%02d".format(seconds / 60, seconds % 60) else null,
+        enabled = lockout != null && remaining == 0L,
+        onComplete = { pin ->
+            // Dicatat salah dulu, supaya menutup paksa aplikasi saat diperiksa tidak memberi percobaan gratis.
+            val before = lockout ?: PinLockout()
+            val attempt = before.failed(SystemClock.elapsedRealtime())
+            settings.setText(Flags.PIN_LOCKOUT, attempt.encode())
+            val ok = withContext(Dispatchers.Default) { PinHasher.verify(pin, pinHash) }
+            if (ok) {
+                if (PinHasher.needsUpgrade(pinHash)) {
+                    settings.setText(Flags.PIN_HASH, withContext(Dispatchers.Default) { PinHasher.hash(pin) })
+                }
+                store(PinLockout())
+                onUnlock()
+            } else {
+                lockout = attempt
+            }
+            ok
+        },
+        biometric = bio?.let { a -> { showBiometricPrompt(a, unlockByBiometric) } },
     )
 }
 
@@ -204,8 +242,9 @@ fun PinSetup(onDone: (String) -> Unit, onCancel: () -> Unit) {
             onComplete = { pin ->
                 val f = first
                 when {
+                    f == null && isEasyPin(pin) -> { error = "PIN ini mudah ditebak, pilih yang lain"; false }
                     f == null -> { first = pin; error = null; true }
-                    f == pin -> { onDone(PinHasher.hash(pin)); true }
+                    f == pin -> { onDone(withContext(Dispatchers.Default) { PinHasher.hash(pin) }); true }
                     else -> { first = null; error = "PIN tidak sama, ulangi dari awal"; false }
                 }
             },

@@ -46,6 +46,7 @@ import com.aamnnr.duitku.MainActivity
 import com.aamnnr.duitku.domain.TransactionType
 import com.aamnnr.duitku.domain.computeStats
 import com.aamnnr.duitku.domain.isCashflow
+import com.aamnnr.duitku.data.repository.AppMood
 import com.aamnnr.duitku.notif.Notifications
 import com.aamnnr.duitku.ui.endMillis
 import com.aamnnr.duitku.ui.formatCompact
@@ -69,6 +70,7 @@ private data class SpendingData(
     val totals: Map<Period, PeriodTotal>,
     val monthlyLimit: Long,
     val hidden: Boolean,
+    val cheerful: Boolean,
 )
 
 private val PeriodKey = intPreferencesKey("period")
@@ -105,7 +107,8 @@ class SpendingWidget : GlanceAppWidget() {
             val s = computeStats(inRange, start, today, today)
             PeriodTotal(s.expense, inRange.count { it.isCashflow && it.type == TransactionType.EXPENSE }, s.avgExpensePerDay)
         }
-        return SpendingData(totals, c.settings.monthlyLimit(pid).first(), c.settings.hideBalance.first())
+        return SpendingData(totals, c.settings.monthlyLimit(pid).first(), c.settings.hideBalance.first(),
+            c.settings.appMood.first() == AppMood.CHEERFUL)
     }
 
     @Composable
@@ -123,7 +126,7 @@ class SpendingWidget : GlanceAppWidget() {
         val next = Period.entries[(period.ordinal + 1) % Period.entries.size]
 
         Column(
-            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(Color(0xFF1C1C1E)))
+            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(widgetBg(d.cheerful)))
                 .padding(if (small) 12.dp else 16.dp)
                 .clickable(if (small) selectAction(next) else open),
             verticalAlignment = Alignment.CenterVertically,

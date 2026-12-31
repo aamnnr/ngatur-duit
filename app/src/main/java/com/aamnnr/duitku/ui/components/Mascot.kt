@@ -32,7 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,10 +53,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aamnnr.duitku.ui.theme.LocalCheerful
 import com.aamnnr.duitku.ui.theme.LocalDarkTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,15 +70,25 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Suasana hati Koko, si koin maskot Duitku. */
-enum class Mood { HAPPY, CALM, WORRIED, SAD, SLEEPY }
+enum class Mood {
+    HAPPY, CALM, WORRIED, SAD, SLEEPY,
+    /** Tertawa: baru dipilih, tersimpan, atau target tercapai. */
+    WOW,
+    /** Menutup mata saat saldo disembunyikan. */
+    HIDDEN,
+}
 
 /**
  * Koko: koin kecil berwajah yang hidup — bernapas, berkedip, melirik, dan melompat saat diketuk.
- * Digambar dengan Canvas (tanpa aset), mengikuti palet netral terang/gelap.
+ * Digambar dengan Canvas (tanpa aset). Di suasana Ceria matanya mengikuti jari ([LocalGaze]) dan pipinya berwarna.
  */
 @Composable
 fun Koko(mood: Mood, modifier: Modifier = Modifier, size: Dp = 64.dp, onTap: (() -> Unit)? = null) {
-    val dark = LocalDarkTheme.current
+    val cheerful = LocalCheerful.current
+    // Di Ceria koin selalu perak terang, karena sering berdiri di atas dongker.
+    val dark = LocalDarkTheme.current && !cheerful
+    val gaze = LocalGaze.current
+    val center = remember { mutableStateOf(Offset.Zero) }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     // Koko tetap berekspresi, tetapi diam, bila animasi dikurangi.
@@ -87,7 +105,7 @@ fun Koko(mood: Mood, modifier: Modifier = Modifier, size: Dp = 64.dp, onTap: (()
     LaunchedEffect(mood, reduce) {
         eyeOpen.snapTo(1f)
         look.snapTo(0f)
-        if (mood == Mood.SLEEPY || reduce) return@LaunchedEffect
+        if (mood == Mood.SLEEPY || mood == Mood.HIDDEN || mood == Mood.WOW || reduce) return@LaunchedEffect
         while (true) {
             delay(Random.nextLong(2200, 5000))
             eyeOpen.animateTo(0.08f, tween(70))
@@ -120,6 +138,7 @@ fun Koko(mood: Mood, modifier: Modifier = Modifier, size: Dp = 64.dp, onTap: (()
     Canvas(
         modifier
             .size(size)
+            .onGloballyPositioned { center.value = it.boundsInRoot().center }
             .clickable(remember { MutableInteractionSource() }, indication = null) { react() },
     ) {
         val breath = breathing?.value ?: 0f
@@ -146,55 +165,15 @@ fun Koko(mood: Mood, modifier: Modifier = Modifier, size: Dp = 64.dp, onTap: (()
                 drawCircle(rim.copy(alpha = 0.35f), r * 0.8f, Offset(cx, cy), style = Stroke(s * 0.012f))
                 drawOval(Color.White.copy(alpha = if (dark) 0.25f else 0.85f), Offset(cx - r * 0.62f, cy - r * 0.72f), Size(r * 0.42f, r * 0.24f))
             }
-            drawFace(mood, cx, cy, r, face, eyeOpen.value, look.value)
+            val finger = gaze?.value?.takeIf { cheerful && !reduce }
+            val eyes = if (finger != null) {
+                val d = finger - center.value
+                val far = d.getDistance().coerceAtLeast(1f)
+                d / far * (far / (s * 1.5f)).coerceAtMost(1f)
+            } else Offset(look.value, 0f)
+            drawFamilyFace(mood, cx, cy - r * 0.1f, r * 0.74f, face, if (cheerful) CheekCoral else face.copy(alpha = 0.12f), eyeOpen.value, eyes)
         }
         if (mood == Mood.SLEEPY) drawZzz(cx + r * 0.9f, cy - r * 0.8f, s, zzz, face)
-    }
-}
-
-private fun DrawScope.drawFace(mood: Mood, cx: Float, cy: Float, r: Float, ink: Color, open: Float, look: Float) {
-    val eyeDx = r * 0.36f
-    val eyeY = cy - r * 0.08f
-    val stroke = r * 0.09f
-    val lookX = look * r * 0.06f
-    // Mata
-    for (side in listOf(-1f, 1f)) {
-        val ex = cx + side * eyeDx + lookX
-        if (mood == Mood.SLEEPY) {
-            drawArc(ink, 10f, 160f, false, Offset(ex - r * 0.12f, eyeY - r * 0.1f), Size(r * 0.24f, r * 0.16f),
-                style = Stroke(stroke * 0.8f, cap = StrokeCap.Round))
-        } else {
-            val h = r * 0.24f * open.coerceAtLeast(0.08f)
-            drawOval(ink, Offset(ex - r * 0.085f, eyeY - h / 2), Size(r * 0.17f, h))
-            if (open > 0.5f) drawCircle(Color.White, r * 0.035f, Offset(ex + r * 0.03f, eyeY - h * 0.22f))
-        }
-        // Alis untuk ekspresi cemas/sedih.
-        if (mood == Mood.WORRIED || mood == Mood.SAD) {
-            val inner = if (mood == Mood.SAD) -r * 0.06f else -r * 0.02f
-            drawLine(ink, Offset(ex - side * r * 0.12f, eyeY - r * 0.26f + inner), Offset(ex + side * r * 0.1f, eyeY - r * 0.3f - inner),
-                stroke * 0.7f, StrokeCap.Round)
-        }
-    }
-    // Pipi merona tipis saat senang.
-    if (mood == Mood.HAPPY) {
-        for (side in listOf(-1f, 1f)) drawOval(ink.copy(alpha = 0.12f), Offset(cx + side * r * 0.55f - r * 0.1f, cy + r * 0.12f), Size(r * 0.2f, r * 0.1f))
-    }
-    // Mulut
-    val my = cy + r * 0.28f
-    val mouth = Stroke(stroke, cap = StrokeCap.Round)
-    when (mood) {
-        Mood.HAPPY -> drawArc(ink, 15f, 150f, false, Offset(cx - r * 0.24f, my - r * 0.2f), Size(r * 0.48f, r * 0.3f), style = mouth)
-        Mood.CALM -> drawArc(ink, 30f, 120f, false, Offset(cx - r * 0.16f, my - r * 0.12f), Size(r * 0.32f, r * 0.16f), style = mouth)
-        Mood.WORRIED -> {
-            val p = Path().apply {
-                moveTo(cx - r * 0.2f, my)
-                quadraticTo(cx - r * 0.1f, my - r * 0.07f, cx, my)
-                quadraticTo(cx + r * 0.1f, my + r * 0.07f, cx + r * 0.2f, my)
-            }
-            drawPath(p, ink, style = mouth)
-        }
-        Mood.SAD -> drawArc(ink, 200f, 140f, false, Offset(cx - r * 0.2f, my - r * 0.02f), Size(r * 0.4f, r * 0.24f), style = mouth)
-        Mood.SLEEPY -> drawCircle(ink, r * 0.07f, Offset(cx, my), style = Stroke(stroke * 0.8f))
     }
 }
 
@@ -213,24 +192,36 @@ private fun DrawScope.drawZzz(x: Float, y: Float, s: Float, t: Float, ink: Color
     }
 }
 
+/** Posisi jari di layar (koordinat akar), null saat tidak menyentuh. Dibaca Koko untuk melirik. */
+val LocalGaze = compositionLocalOf<MutableState<Offset?>?> { null }
+
+/** Mengamati jari tanpa mengambil sentuhannya, supaya gulir dan ketuk tetap berjalan biasa. */
+fun Modifier.trackGaze(gaze: MutableState<Offset?>): Modifier {
+    var origin = Offset.Zero
+    return onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(gaze) {
+        awaitPointerEventScope {
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull()
+                gaze.value = change?.takeIf { it.pressed }?.let { origin + it.position }
+            }
+        }
+    }
+}
+
 /**
- * Kartu Koko + gelembung bicara. Pesan pertama = [message] sesuai kondisi;
+ * Koko berdiri di kepala layar dengan gelembung bicara. Pesan pertama = [message] sesuai kondisi;
  * tiap ketukan memutar tips berikutnya dengan animasi.
  */
 @Composable
-fun KokoCard(mood: Mood, message: String, modifier: Modifier = Modifier) {
+fun KokoGreeting(mood: Mood, message: String, modifier: Modifier = Modifier, size: Dp = 112.dp) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     val lines = remember(message) { listOf(message) + KokoTips }
     val reduce = LocalReduceMotion.current
-    Row(
-        modifier.fillMaxWidth().cardSurface(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Koko(if (index == 0) mood else Mood.HAPPY, size = 60.dp, onTap = { index = (index + 1) % lines.size })
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Koko", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier.weight(1f).cardSurface(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
             AnimatedContent(
                 targetState = lines[index % lines.size],
                 transitionSpec = {
@@ -239,8 +230,23 @@ fun KokoCard(mood: Mood, message: String, modifier: Modifier = Modifier) {
                         .togetherWith(fadeOut(tween(120)) + slideOutVertically(tween(180)) { -it / 2 })
                 },
                 label = "tip",
-            ) { text -> Text(text, style = MaterialTheme.typography.bodyMedium) }
+            ) { text -> Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
         }
+        Spacer(Modifier.width(8.dp))
+        Koko(if (index == 0 || mood == Mood.HIDDEN) mood else Mood.HAPPY, size = size, onTap = { index = (index + 1) % lines.size })
+    }
+}
+
+/** Kartu Koko di dalam isi layar (mis. Rencana): satu pesan, tanpa tips berputar. */
+@Composable
+fun KokoCard(mood: Mood, message: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().cardSurface(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Koko(mood, size = 60.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
 

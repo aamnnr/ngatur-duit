@@ -1,9 +1,9 @@
 # DESIGN.md — Sistem Desain & Panduan UI/UX Duitku
 
-**Diperbarui:** 28 Desember 2026 · **Versi:** 4.0 (menggantikan v3 "Liquid Glass")
+**Diperbarui:** 31 Desember 2026 · **Versi:** 5.0 (menggantikan v4 "Permukaan tenang", yang kini menjadi suasana Tenang)
 **Aplikasi:** Duitku (Android, offline-first) · package `com.aamnnr.duitku`
-**Gaya UI:** Netral (hitam/putih/abu), permukaan pejal bergaris tipis; kaca buram hanya di bilah navigasi
-**Karakter:** tenang, jujur, sedikit jenaka · **Dunia:** koin perak, struk, buku tabungan · **Ciri khas:** Koko
+**Gaya UI:** Satu tata letak, dua suasana: **Ceria** (dongker & limau, bawaan) dan **Tenang** (netral). Permukaan pejal bergaris tipis; kaca buram hanya di bilah navigasi
+**Karakter:** ramah, jujur, sedikit jenaka · **Dunia:** koin perak, struk, buku tabungan · **Ciri khas:** Koko dan keluarga benda berwajah
 **Referensi:** `design_md.md` dari pemilik produk + layar Beranda di Google Stitch (project 13383866570321283954, screen ae62ecfd…).
 
 ---
@@ -13,12 +13,35 @@
 1. **Catat dalam 3 ketukan.** Tombol `+` di tengah navigasi, area sentuh paling menonjol.
 2. **Jelas sekali lihat.** Total saldo, pengeluaran bulan ini, dan saldo dompet terbaca tanpa scroll.
 3. **Permukaan tenang.** Kartu pejal dengan garis tepi tipis, tanpa kilau dan bayangan. Yang menonjol hanya kartu dompet, grafik, dan Koko.
-5. **Bergerak, tidak melompat.** Pindah tab memudar + membesar halus, buka layar meluncur dari kanan (layar lama bergeser sedikit), memuat memakai skeleton, bukan layar kosong. Hanya Koko yang memantul.
+5. **Bergerak, tidak melompat.** Pindah tab memudar + membesar halus, buka layar meluncur dari kanan (layar lama bergeser sedikit), memuat memakai skeleton, bukan layar kosong. Yang memantul hanya Koko, karakter yang baru dipilih, dan ikon tab aktif di Ceria.
 4. **Hierarki tegas.** Nominal besar, teks pendukung kecil abu-abu, warna konsisten: pemasukan hijau, pengeluaran terracotta, transfer biru slate.
 
 ---
 
 ## 2. Warna
+
+### Suasana aplikasi
+Pengaturan › Tampilan › **Suasana aplikasi**. Tata letak dan alur **harus sama** di kedua suasana; yang boleh berbeda hanya kolom di bawah ini. **Kurangi animasi** tetap pengaturan terpisah.
+
+| | Ceria (bawaan) | Tenang |
+|---|---|---|
+| Kepala Beranda dan form | Dongker, lembar isi melengkung 24 dp | Menyatu dengan latar / hitam |
+| Tombol `+` | Limau, ikon hitam | Hitam |
+| Ikon kategori, target | Karakter berwarna dan berwajah | Ikon garis dalam kotak lembut |
+| Tab aktif | Terisi dongker, berwajah | Terisi hitam, tanpa wajah |
+| Kartu dompet | Warna dompet, digelapkan sampai teks putih terbaca (≥ 6,5:1) | Grafit |
+| Koko | Mata mengikuti jari, pipi koral | Berkedip dan bernapas saja, pipi abu |
+| Setelah menyimpan | Koin melompat 0,85 detik | Getar halus saja |
+
+| Token Ceria | Terang | Gelap |
+|---|---|---|
+| `Dongker` (kepala layar) | `#12355B` | `#17395E` |
+| `Limau` (**hanya** tombol `+` dan "Catat" di widget) | `#B9E769` | `#B9E769` |
+| `primary` | `#12355B` | `#A9CBF0` |
+| `background` | `#EFF3F7` | `#0B131D` |
+| Kartu | `#FFFFFF` | `#16212E` |
+
+Di kode: `LocalCheerful`, `HeroBg`, `OnHero`, `AddButtonBg` di `ui/theme/Theme.kt`. Warna pemasukan, pengeluaran, dan transfer sama di kedua suasana. Tabel berikut adalah palet Tenang.
 
 Palet netral; warna hanya dipakai untuk makna (masuk/keluar/transfer/waspada), dan diredam.
 
@@ -44,9 +67,9 @@ Palet netral; warna hanya dipakai untuk makna (masuk/keluar/transfer/waspada), d
 | `textSecondary` | `#B4B4B9` |
 | `income` / `expense` / `transfer` / `warn` | `#7ED3A0` / `#FF8A80` / `#A7B6C8` / `#F5C26B` |
 
-Ikon kategori di daftar transaksi memakai abu netral (bukan warna kategori). Warna kategori tetap dipakai di grafik Insight agar irisan bisa dibedakan.
+Di Tenang, ikon kategori di daftar transaksi memakai abu netral (bukan warna kategori). Warna kategori tetap dipakai di grafik Insight agar irisan bisa dibedakan.
 
-**Kartu dompet:** grafit pejal `#2E2E31 → #1C1C1E` dengan koin Koko timbul di sisi kanan (gerigi tepi, cincin dalam, mata, senyum). Tidak meniru atribut kartu bank (chip, contactless, logo jaringan).
+**Kartu dompet (Tenang):** grafit pejal `#2E2E31 → #1C1C1E` dengan koin Koko timbul di sisi kanan (gerigi tepi, cincin dalam, mata, senyum). Tidak meniru atribut kartu bank (chip, contactless, logo jaringan).
 
 ---
 
@@ -68,7 +91,7 @@ Bobot paling tebal SemiBold (600). Angka memakai `tnum` agar selebar sama. Kapit
 
 ## 4. Navigasi
 
-Bottom bar **pill kaca buram** (melayang 16 dp dari tepi, sudut penuh). Konten mengalir di belakangnya dan ikut terblur (Haze; di Android < 12 memakai kaca pekat). **Kapsul penanda** meluncur ke tab aktif. Tombol `+` bulat hitam menonjol di tengah dan ikonnya menjadi × saat lembar opsi terbuka.
+Bottom bar **pill kaca buram** (melayang 16 dp dari tepi, sudut penuh). Konten mengalir di belakangnya dan ikut terblur (Haze; di Android < 12 memakai kaca pekat). **Kapsul penanda** meluncur ke tab aktif. Tombol `+` bulat (limau di Ceria, hitam di Tenang) menonjol di tengah dan ikonnya menjadi × saat lembar opsi terbuka.
 
 | Posisi | Tab | Isi |
 |---|---|---|
@@ -108,7 +131,16 @@ Bottom bar **pill kaca buram** (melayang 16 dp dari tepi, sudut penuh). Konten m
 - Koin perak kecil berwajah, digambar dengan Canvas (tanpa aset). Bernapas, berkedip acak, sesekali melirik.
 - Ketuk: melompat dengan pegas + goyang + getar halus, lalu gelembung bicara berganti ke tips berikutnya.
 - Ekspresi mengikuti kondisi: senang (< 75% batas), cemas (75–99%), sedih (≥ 100%), tenang (belum ada batas), tidur dengan "z" melayang (pukul 23.00–05.00).
-- Muncul sebagai kartu di Beranda (di bawah progres bulanan) dan di setiap status kosong.
+- Berdiri di kepala Beranda dengan gelembung bicara, di form catat, dan di setiap status kosong. Saat saldo disembunyikan, Koko menutup mata.
+- Menyentuh layar tidak mengubah apa pun selain arah mata; gulir dan ketuk tetap biasa.
+
+### Keluarga karakter
+- Benda sehari-hari dengan wajah yang sama: mata oval, senyum, pipi koral. Digambar lewat kode di kanvas 64×64 (`ui/components/Characters.kt`), kuncinya sama dengan `AppIcons`. Ikon baru **wajib** punya karakter (dijaga `CharactersTest`).
+- Ekspresi target tabungan: tidur (< 5%), tenang (< 40%), senang (< 80%), tertawa (≥ 80%).
+- Form catat: Koko menyambut, karakter kategori menggantikannya saat dipilih, lalu koin Koko melompat setelah tersimpan.
+
+### Kartu kebiasaan mencatat
+Tujuh koin untuk tujuh hari terakhir di Beranda. Hari ini yang masih kosong belum memutus hitungan; teksnya mengajak, tidak menegur.
 
 ### Aksi cepat
 Grid 2×2 kartu: ikon abu dalam kotak lembut + judul + subjudul abu. Default: Transfer, Scan struk, Tagihan, Insight.
@@ -127,7 +159,7 @@ Grid 2×2 kartu: ikon abu dalam kotak lembut + judul + subjudul abu. Default: Tr
 
 ## 6. Gerak & mikro-interaksi
 1. **Transisi layar:** pindah tab = pudar + skala 0,97 → 1 (320 ms). Buka layar = meluncur dari kanan dengan kurva `EmphasizedEasing` (0,2, 0, 0, 1; 380 ms) sementara layar lama bergeser ¼ dan meredup; kembali = kebalikannya.
-2. **Pegas:** semua elemen memakai pegas tanpa pantulan (redaman 1). Pengecualian hanya Koko.
+2. **Pegas:** semua elemen memakai pegas tanpa pantulan (redaman 1). Pengecualian: Koko, karakter yang baru dipilih, dan ikon tab aktif di Ceria.
 3. **Skeleton:** Beranda, Dompet, Insight, Rencana, dan Riwayat menampilkan kerangka berkilau yang meniru bentuk kontennya selama data pertama dimuat, lalu memudar ke konten (320 ms).
 4. **Haptic** saat menyimpan, menggeser item, berpindah tab, menekan/menahan `+`, dan mengetuk Koko.
 5. **Count-up** angka saldo & pengeluaran saat layar pertama dimuat dan saat berubah.
@@ -137,13 +169,13 @@ Grid 2×2 kartu: ikon abu dalam kotak lembut + judul + subjudul abu. Default: Tr
 ---
 
 ## 7. Ikon aplikasi
-Logo **v4 "Koko"**: maskot Duitku sebagai ikon, yaitu koin perak tersenyum (gradasi `#FFFFFF → #C7C7CC → #8E8E93`, tepi `#8E8E93`, cincin dalam, kilau kiri atas, mata & senyum `#1C1C1E`) dengan bayangan lantai, di atas latar gradasi grafit `#3A3A3C → #0B0B0C` dan cahaya lembut di kiri atas. Selaras dengan palet netral dan dengan Koko di dalam aplikasi.
+Logo **v5 "Koko dan limau"**: koin perak Koko (gradasi `#FFFFFF → #DDE1E6 → #A9B1BA`, pipi `#EE9A86`, mata & senyum `#1C1C1E`) di depan koin limau `#B9E769`, di atas gradasi dongker `#1F4C7C → #0C2743`. Layar pembuka Android 12+ memakai latar dongker yang sama. Ikonnya tidak berubah saat suasana diganti.
 
 | Berkas | Isi |
 |---|---|
 | `branding/duitku-icon.svg` | Master vektor (108×108, area aman lingkaran r=33) |
-| `res/drawable/ic_launcher_background.xml` | Latar gradasi grafit ikon adaptif |
-| `res/drawable/ic_launcher_foreground.xml` | Koin Koko (koordinat sama dengan master, diskalakan 84%) |
+| `res/drawable/ic_launcher_background.xml` | Latar gradasi dongker ikon adaptif |
+| `res/drawable/ic_launcher_foreground.xml` | Koin Koko dan koin limau (koordinat sama dengan master, diskalakan 77%) |
 | `res/drawable/ic_launcher_monochrome.xml` | Versi satu warna Android 13+ (koin penuh, mata & senyum dilubangi) |
-| `branding/concepts/` | Lembar konsep v4 dan pratinjau mask launcher |
-| `branding/archive/` | Logo lama (v1 dompet, v2 uang & koin, v3 dompet karamel) |
+| `branding/concepts/` | Konsep Ceria/Tenang (`ceria-tenang.html`), konsep logo v4, dan pratinjau mask launcher |
+| `branding/archive/` | Logo lama (v1 dompet, v2 uang & koin, v3 dompet karamel, v4 Koko hitam) |

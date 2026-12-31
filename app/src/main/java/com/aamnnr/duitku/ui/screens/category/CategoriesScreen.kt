@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.screens.category
 
+import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.rememberStagger
 import com.aamnnr.duitku.ui.components.motionItem
@@ -131,7 +132,7 @@ fun CategoriesScreen(onBack: () -> Unit) {
                         motionItem().staggerIn(stagger).fillMaxWidth().clickable { editing = cat }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconBadge(AppIcons.get(cat.icon), cat.color.toColor(MaterialTheme.colorScheme.primary))
+                        KeyBadge(cat.icon, cat.color.toColor(MaterialTheme.colorScheme.primary))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(cat.name, style = MaterialTheme.typography.bodyLarge)

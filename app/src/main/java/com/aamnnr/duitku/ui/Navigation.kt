@@ -1,12 +1,18 @@
 package com.aamnnr.duitku.ui
 
+import com.aamnnr.duitku.ui.theme.OnAddButton
+import com.aamnnr.duitku.ui.theme.AddButtonBg
+import com.aamnnr.duitku.ui.components.LocalCelebration
+import com.aamnnr.duitku.ui.components.CelebrationOverlay
+import com.aamnnr.duitku.ui.components.CelebrationController
+import com.aamnnr.duitku.ui.components.NavIcon
+import com.aamnnr.duitku.ui.components.NavGlyph
 import com.aamnnr.duitku.ui.components.transactionKey
 import com.aamnnr.duitku.ui.components.sharedContainer
 import com.aamnnr.duitku.ui.components.draftKey
 import com.aamnnr.duitku.ui.components.REDUCED_FADE_MS
 import com.aamnnr.duitku.ui.components.REALITY_KEY
 import com.aamnnr.duitku.ui.components.transitionBacking
-import com.aamnnr.duitku.ui.components.MorphIcon
 import com.aamnnr.duitku.ui.components.LocalSharedScope
 import com.aamnnr.duitku.ui.components.LocalScreenScope
 import com.aamnnr.duitku.ui.components.LocalScreenRoute
@@ -40,15 +46,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -225,15 +223,15 @@ class UndoController(private val host: SnackbarHostState, private val scope: Cor
 
 val LocalUndo = staticCompositionLocalOf<UndoController> { error("UndoController belum disediakan") }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
+private data class Tab(val route: String, val label: String, val glyph: NavGlyph)
 
 private val leftTabs = listOf(
-    Tab(Routes.HOME, "Beranda", Icons.Outlined.Home, Icons.Filled.Home),
-    Tab(Routes.WALLETS, "Dompet", Icons.Outlined.AccountBalanceWallet, Icons.Filled.AccountBalanceWallet),
+    Tab(Routes.HOME, "Beranda", NavGlyph.HOME),
+    Tab(Routes.WALLETS, "Dompet", NavGlyph.WALLET),
 )
 private val rightTabs = listOf(
-    Tab(Routes.INSIGHT, "Insight", Icons.Outlined.Insights, Icons.Filled.Insights),
-    Tab(Routes.PLAN, "Rencana", Icons.Outlined.Flag, Icons.Filled.Flag),
+    Tab(Routes.INSIGHT, "Insight", NavGlyph.INSIGHT),
+    Tab(Routes.PLAN, "Rencana", NavGlyph.PLAN),
 )
 private val tabRoutes = (leftTabs + rightTabs).map { it.route }.toSet()
 
@@ -315,7 +313,9 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
     val reduceMotion = LocalReduceMotion.current
     val showBar = current in tabRoutes
 
-    CompositionLocalProvider(LocalUndo provides undo, LocalHideBalance provides hideBalance) {
+    val celebration = remember { CelebrationController() }
+
+    CompositionLocalProvider(LocalUndo provides undo, LocalHideBalance provides hideBalance, LocalCelebration provides celebration) {
         // Konten mengalir di belakang bilah navigasi kaca; tiap layar tab memberi ruang lewat bottomBarSpace().
         AppBackground {
             // Elemen yang sama di dua layar (baris transaksi → form, kartu dompet) bergerak di lapisan bersama ini.
@@ -476,6 +476,7 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showBar) 92.dp else 8.dp),
             )
+            CelebrationOverlay(celebration)
         }
 
         if (showAdd) {
@@ -655,10 +656,10 @@ private fun BottomBar(
                     hazeState,
                     HazeStyle(
                         backgroundColor = MaterialTheme.colorScheme.background,
-                        tint = HazeTint(if (dark) Color(0xFF1C1C1E).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.55f)),
+                        tint = HazeTint(if (dark) MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.55f)),
                         blurRadius = 24.dp,
                         noiseFactor = 0f,
-                        fallbackTint = HazeTint(if (dark) Color(0xFF1C1C1E).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)),
+                        fallbackTint = HazeTint(if (dark) MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)),
                     ),
                 )
                 .border(1.dp, Hairline, pill)
@@ -700,7 +701,7 @@ private fun BottomBar(
                 .pressScale(source, 0.96f)
                 .shadow(8.dp, addShape, ambientColor = CardShadow.copy(alpha = 0.10f), spotColor = CardShadow.copy(alpha = 0.18f))
                 .clip(addShape)
-                .background(MaterialTheme.colorScheme.primary)
+                .background(AddButtonBg)
                 .combinedClickable(
                     interactionSource = source,
                     indication = LocalIndication.current,
@@ -718,7 +719,7 @@ private fun BottomBar(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Filled.Add, "Catat transaksi", tint = MaterialTheme.colorScheme.onPrimary,
+                Icons.Filled.Add, "Catat transaksi", tint = OnAddButton,
                 modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rotation },
             )
         }
@@ -728,7 +729,7 @@ private fun BottomBar(
 @Composable
 private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val color by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         tween(220), label = "tabColor",
     )
     val haptic = LocalHapticFeedback.current
@@ -742,7 +743,7 @@ private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: ()
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        MorphIcon(if (selected) tab.selectedIcon else tab.icon, null, Modifier.size(24.dp), color)
+        NavIcon(tab.glyph, selected, color, MaterialTheme.colorScheme.surfaceContainerLowest)
         Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }

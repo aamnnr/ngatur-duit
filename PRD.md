@@ -1,6 +1,6 @@
 # PRD Duitku
 
-Diperbarui: 20 Oktober 2026 · Versi dokumen: 1.0
+Diperbarui: 31 Desember 2026 · Versi dokumen: 1.0
 
 ## Ringkasan
 
@@ -149,6 +149,10 @@ Anggaran per kategori, target tabungan, deteksi tagihan rutin, dan kalkulator re
 | R-13 | Kekayaan bersih | Kartu di tab Dompet: aset (dompet harian + tabungan + investasi) − sisa utang, perubahan vs akhir bulan lalu (riwayat bulanan 24 bulan, dicatat saat aplikasi dibuka dan kerja harian). Tanda "Dompet investasi" per dompet: dihitung aset tapi tidak sebagai dana darurat. Rasio utang thd aset (sehat ≤ 50%) masuk skor kesehatan; ringkasan AI memuat aset, aset likuid, utang, dan riwayat 6 bulan | Dibuat |
 | R-14 | Dana cadangan tahunan | Target tabungan bertanda "Dana cadangan tahunan" (berulang): biaya tahunan (pajak kendaraan, premi asuransi, Lebaran) dengan jatuh tempo; tampil "sisihkan X/bulan" di kartu Kebutuhan. Setoran dihitung ke Kebutuhan (bukan Tabungan); "Pakai dana" mencatat penarikan yang mengimbangi pengeluarannya, menggeser jatuh tempo +1 tahun, lalu membuka form pengeluaran. Target dana darurat 6–12× jatah kebutuhan bila pemasukan tidak tetap ≥ 25% (selain itu 3–6×), juga di skor kesehatan | Dibuat |
 | R-15 | Animasi & kurangi animasi | Shared element (transaksi ↔ form, draf ↔ form, kartu dompet Beranda ↔ tab Dompet, avatar ↔ Pengaturan, Kalkulator realita), pegas, morph ikon/chip/tombol +, stagger, animasi tata letak, angka berputar, animasi keluar. "Kurangi animasi" di Pengaturan › Tampilan (otomatis aktif bila animasi sistem Android dimatikan): gerak diganti pudar singkat. | Dibuat |
+| R-16 | Sisa Aman & "Boleh beli?" | Kartu di Beranda: saldo dompet harian − titipan − tagihan rutin dan cicilan sampai akhir periode − sisa jatah kategori − tabungan target yang masih di dompet harian − jatah tabungan yang belum disisihkan, plus angka per hari. Tagihan di kategori beranggaran tidak dikurangkan dua kali; tagihan yang lewat ≤ 7 hari dan belum tercatat tetap dihitung. Ketuk: rincian dan cek harga barang dengan jawaban Boleh / Pikir lagi / Tunggu dulu / Uangnya belum cukup, bisa memakai jatah satu kategori. Hanya menghitung, tidak mencatat | Dibuat |
+| R-17 | Piutang & titipan | Kartu di Rencana: uang yang dipinjam orang dan uang orang lain yang dipegang, dengan nama, keterangan, tempo, bayar sebagian, dan tambah nominal. Uangnya mengubah saldo dompet tetapi tidak dihitung pemasukan/pengeluaran; bisa dicatat tanpa mengubah saldo bila sudah terjadi. Piutang masuk kekayaan bersih, titipan dikeluarkan dari aset dan Sisa Aman. Ikut backup JSON; sisa tidak hilang bila dompetnya dihapus | Dibuat |
+| R-18 | Suasana aplikasi | Pengaturan › Tampilan: **Ceria** (bawaan; dongker & limau, ikon berkarakter untuk kategori/target/tab, mata Koko mengikuti jari, koin melompat setelah transaksi baru tersimpan) atau **Tenang** (netral, ikon garis, tanpa perayaan). Tata letak dan alur sama; widget ikut berganti warna; terpisah dari "Kurangi animasi" | Dibuat |
+| R-19 | Kebiasaan mencatat | Kartu di Beranda: jumlah hari berturut-turut dan tujuh koin untuk tujuh hari terakhir. Hari ini yang belum terisi belum memutus hitungan; penyesuaian saldo dan transfer tidak dihitung | Dibuat |
 | R-11 | Transfer satu baris | Di Beranda dan Riwayat (semua dompet) transfer tampil satu baris "Asal → Tujuan"; di tab Dompet dan Riwayat per dompet tetap tercatat di masing-masing dompet dengan keterangan "ke …" / "dari …" | Dibuat |
 | R-05 | Kalkulator realita | 5 alat: realita gaji (per jam/detik), realita umur, hutang tidur, biaya rokok, jebakan langganan (mulai dari satu baris contoh); kartu hasil yang bisa dibagikan | Dibuat |
 
@@ -160,7 +164,7 @@ Semua fitur otomatisasi sudah dibuat: asisten AI, scan struk, ketik cepat, Bagik
 | --- | --- | --- | --- |
 | O-01 | Lembar tombol + | Pengeluaran/Pemasukan/Transfer + Scan struk, Tanya asisten, Suara; tahan tombol + = langsung form pengeluaran | Dibuat |
 | O-02 | Asisten AI | Chat bahasa sehari-hari → draf transaksi (maks 10 per pesan) atau jawaban analisa: ringkasan, perbandingan, perkiraan "cukup sampai gajian", skor kesehatan (0–100), dan saran. Angka dihitung di HP per periode gajian (periode berjalan + 3 sebelumnya, rencana alokasi, total saldo tanpa nama rekening, target tabungan, tagihan rutin); AI hanya menjelaskan. Persetujuan AI diminta ulang (v2) karena data bertambah; simpan/ubah per draf; menolak topik di luar keuangan | Dibuat |
-| O-03 | Scan struk | Kamera atau galeri; foto diperkecil (sisi ≤ 1.600 px, JPEG 85%); Gemini membaca merchant, barang, total, tanggal, kategori; hasil mengisi form catat | Dibuat |
+| O-03 | Scan struk | Kamera atau galeri; foto diperkecil (sisi ≤ 1.600 px, JPEG 85%); Gemini membaca merchant, barang, total, tanggal, kategori; hasil mengisi form catat. Tanpa internet, tanpa persetujuan AI, atau saat AI gagal: struk dibaca di HP (ML Kit, model di dalam aplikasi, foto tidak dikirim) dengan pembaca struk Indonesia sendiri; total perkiraan diberi keterangan | Dibuat |
 | O-04 | Ketik cepat | Kolom di lembar tombol +: kalimat bebas ("bakso 25rb gopay") dibaca di HP tanpa internet (nominal, jenis, dompet, tebakan kategori) lalu membuka form terisi. Menggantikan bot Telegram | Dibuat |
 | O-05 | Inbox draf | Daftar draf dengan teks asli, hasil bacaan, label Yakin/Perlu cek (keyakinan ≥ 0,6 dan berkategori); Simpan, Ubah, Buang (Urungkan); simpan semua yang yakin; lonceng berbadge di Beranda | Dibuat |
 | O-06 | Auto-import notifikasi | NotificationListenerService membaca notifikasi BCA, BRImo, Livin', wondr, BSI, GoPay, DANA, ShopeePay, OVO, LinkAja, Jenius, dll.; parser per sumber dengan unit test; dedupe fingerprint; draf ke Inbox; menyambung ulang otomatis, membaca notifikasi yang terlewat saat terputus, notifikasi bertumpuk dibaca per baris | Dibuat |
@@ -176,8 +180,9 @@ Tidak ada akun dan tidak ada database cloud. Data aman lewat backup otomatis, ku
 | --- | --- | --- | --- |
 | K-01 | Backup otomatis harian | Pilih folder sekali (di HP, atau Google Drive bila muncul di pemilih folder); file `duitku-backup-YYYY-MM-DD.json` tiap hari, 14 file terakhir disimpan; juga berjalan saat aplikasi dibuka bila sudah lewat sehari; status di Beranda | Dibuat |
 | K-02 | Pulihkan di HP baru | Pasang Duitku, lalu Restore dari file backup terbaru | Dibuat |
-| K-04 | PIN & biometrik | PIN 6 digit, buka dengan sidik jari/wajah setelah PIN dibuat, kunci saat aplikasi dibuka ulang | Dibuat |
+| K-04 | PIN & biometrik | PIN 6 digit, buka dengan sidik jari/wajah setelah PIN dibuat, kunci saat aplikasi dibuka ulang. PIN disimpan sebagai PBKDF2 120.000 iterasi (format lama diperbarui otomatis saat PIN benar), PIN mudah ditebak ditolak, dan 5 kali salah memicu jeda 30 detik yang makin lama sampai 1 jam | Dibuat |
 | K-05 | Backup manual | Ekspor/impor JSON lengkap kapan saja; restore menggabungkan berdasarkan id | Dibuat |
+| K-08 | Tanpa cadangan Google | Database dan pengaturan dikecualikan dari cadangan cloud Android; pindah langsung antar-HP dan backup JSON tetap bisa | Dibuat |
 | K-07 | Keandalan notifikasi | Pengaturan menampilkan izin notifikasi, alarm tepat waktu, dan bebas optimasi baterai, plus notifikasi uji | Dibuat |
 
 **Aturan keamanan & privasi:**
@@ -188,17 +193,17 @@ Tidak ada akun dan tidak ada database cloud. Data aman lewat backup otomatis, ku
 
 ## UX & desain
 
-Desain v3 memakai gaya **liquid glass netral** ala iOS: palet hitam/putih/abu, kartu kaca tembus pandang di atas latar ambient berkabut, kartu dompet kaca hitam, navigasi pill kaca buram dengan penanda tab yang meluncur, transisi layar halus, skeleton saat memuat, dan maskot interaktif **Koko**. Panduan lengkapnya ada di [DESIGN.md](DESIGN.md).
+Desain v5 memakai satu tata letak dengan dua suasana: **Ceria** (dongker & limau, ikon berkarakter, bawaan) dan **Tenang** (netral hitam/putih/abu). Permukaan pejal bergaris tipis, navigasi pill kaca buram, transisi layar halus, skeleton saat memuat, dan maskot interaktif **Koko**. Panduan lengkapnya ada di [DESIGN.md](DESIGN.md).
 
 | Tab | Isi |
 | --- | --- |
-| Beranda | Sapaan + avatar (buka Pengaturan) + lonceng Inbox, total saldo dengan tombol sembunyikan, slider kartu dompet, progres pengeluaran bulan ini vs batas, kartu Koko, aksi cepat 2×2, riwayat per hari |
+| Beranda | Sapaan + avatar (buka Pengaturan) + lonceng Inbox, total saldo dengan tombol sembunyikan, Koko dengan gelembung bicara, slider kartu dompet, Sisa Aman, progres pengeluaran bulan ini vs batas, kartu kebiasaan mencatat, aksi cepat 2×2, riwayat per hari |
 | Dompet | "Dompet Saya": tombol sembunyikan saldo, slider kartu, aksi bulat Sesuaikan/Ubah/Riwayat/Transfer, arus bulan ini, transaksi per dompet, tambah/hapus dompet |
 | + (tengah) | Lembar pilihan cara mencatat; tahan = langsung pengeluaran |
 | Insight | Periode bulan/kuartal/tahun, perbandingan, rincian kategori, catatan otomatis, riwayat lengkap, ekspor |
 | Rencana | Anggaran, tabungan, tagihan rutin, kalkulator realita |
 
-Profil & Pengaturan (nama, profil keuangan, backup otomatis, keandalan notifikasi, kategori, batas bulanan, tema, sembunyikan saldo utama & dompet) dibuka dari avatar di Beranda.
+Profil & Pengaturan (nama, profil keuangan, backup otomatis, keandalan notifikasi, kategori, batas bulanan, suasana aplikasi, tema, sembunyikan saldo utama & dompet) dibuka dari avatar di Beranda.
 
 **Prinsip interaksi:**
 
@@ -209,8 +214,8 @@ Profil & Pengaturan (nama, profil keuangan, backup otomatis, keandalan notifikas
 
 **Identitas visual:**
 
-- Nama **Duitku**, package `com.aamnnr.duitku`; ikon adaptif logo v4 "Koko" (koin perak tersenyum di latar grafit) beserta versi monokrom.
-- Palet netral: latar `#F2F2F5` dengan gumpalan cahaya abu, kaca putih 72%, aksi hitam `#1C1C1E`, teks `#1C1C1E` / `#8E8E93`; pemasukan `#2F7D57`, pengeluaran `#C2453A`, transfer `#5A6B7D`. Mode gelap: latar `#0A0A0B`, kaca putih 7%, aksi putih.
+- Nama **Duitku**, package `com.aamnnr.duitku`; ikon adaptif logo v5 (koin perak Koko di depan koin limau, latar dongker) beserta versi monokrom.
+- Palet Ceria: latar `#EFF3F7`, dongker `#12355B`, limau `#B9E769` khusus tombol +. Palet Tenang: latar `#F2F2F5`, aksi hitam `#1C1C1E`. Di keduanya pemasukan `#2B7450`, pengeluaran `#B83E34`, transfer `#5A6B7D`. Nilai lengkap termasuk mode gelap ada di DESIGN.md.
 - Tipografi Plus Jakarta Sans (variable font, dibundel), sudut 16–26 dp.
 - Tema bisa dipilih: ikuti sistem, terang, gelap.
 

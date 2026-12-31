@@ -1,5 +1,20 @@
 package com.aamnnr.duitku.ui.screens.transaction
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
+import com.aamnnr.duitku.ui.theme.LocalCheerful
+import com.aamnnr.duitku.ui.components.REDUCED_FADE_MS
+import com.aamnnr.duitku.ui.components.LocalReduceMotion
+import com.aamnnr.duitku.ui.components.LocalCelebration
+import com.aamnnr.duitku.ui.components.Mood
+import com.aamnnr.duitku.ui.components.Koko
+import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.softSpring
 import com.aamnnr.duitku.ui.components.SwapContent
 import com.aamnnr.duitku.ui.components.RevealValue
@@ -155,6 +170,9 @@ class TransactionFormViewModel(
     var error by mutableStateOf<String?>(null)
     var isAdjustment by mutableStateOf(false)
         private set
+    /** Uang piutang/titipan: tampil seperti penyesuaian (hanya bisa dihapus). */
+    var isClaim by mutableStateOf(false)
+        private set
     private val _saved = MutableStateFlow(false)
     val saved: StateFlow<Boolean> = _saved
 
@@ -205,6 +223,7 @@ class TransactionFormViewModel(
         note = tx.note.orEmpty()
         amount = amountFieldValue(tx.amount)
         isAdjustment = tx.isAdjustment
+        isClaim = tx.claimId != null
         receiptPath = tx.receiptPath
         if (tx.linkedTransferId != null) {
             linkId = tx.linkedTransferId
@@ -288,6 +307,7 @@ fun TransactionFormScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val undo = LocalUndo.current
+    val celebration = LocalCelebration.current
     val container = appContainer()
     val amountFocus = remember { FocusRequester() }
     StatusBarIcons(lightIcons = true)
@@ -295,6 +315,7 @@ fun TransactionFormScreen(
     LaunchedEffect(saved) {
         if (saved) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (editId == null) celebration.play()
             onDone()
         }
     }
@@ -344,6 +365,7 @@ fun TransactionFormScreen(
                     IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = OnHeader) }
                     Text(
                         when {
+                            vm.isClaim -> "Piutang/titipan"
                             vm.isAdjustment -> "Penyesuaian saldo"
                             vm.isEditing -> "Ubah transaksi"
                             else -> "Catat transaksi"
@@ -363,6 +385,8 @@ fun TransactionFormScreen(
                     }, onSelect = vm::changeMode)
                 }
                 Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                 Text("Nominal", color = OnHeaderMuted, style = MaterialTheme.typography.bodyMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Rp ", color = OnHeader, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
@@ -391,6 +415,12 @@ fun TransactionFormScreen(
                     Text("${wallet.name} · saldo ${formatRupiah(wallet.balance)}", color = OnHeaderMuted,
                         style = MaterialTheme.typography.bodySmall)
                 }
+                }
+                // Nominal sangat panjang lebih penting daripada karakternya.
+                if (vm.amount.text.length <= 11) {
+                    FormCompanion(categories.firstOrNull { it.id == vm.categoryId }?.icon.takeIf { vm.mode != FormMode.TRANSFER })
+                }
+                }
             }
             // Lembar isian
             Column(
@@ -408,7 +438,9 @@ fun TransactionFormScreen(
                 ) {
                     if (vm.isAdjustment) {
                         Text(
-                            "Penyesuaian dibuat dari menu \"Sesuaikan saldo\" dan tidak dihitung sebagai pemasukan atau " +
+                            if (vm.isClaim) vm.note + ". Tidak dihitung sebagai pemasukan atau pengeluaran. Bila dihapus, saldo dompet dan sisa " +
+                                "piutang/titipan ikut kembali seperti sebelumnya."
+                            else "Penyesuaian dibuat dari menu \"Sesuaikan saldo\" dan tidak dihitung sebagai pemasukan atau " +
                                 "pengeluaran. Penyesuaian tidak bisa diubah, hanya bisa dihapus.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -490,6 +522,25 @@ fun TransactionFormScreen(
             },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+/** Koko menyambut; setelah kategori dipilih, karakter kategori mengambil tempatnya. Di Tenang Koko tetap di sana. */
+@Composable
+private fun FormCompanion(icon: String?) {
+    val cheerful = LocalCheerful.current
+    val reduce = LocalReduceMotion.current
+    AnimatedContent(
+        targetState = icon.takeIf { cheerful },
+        transitionSpec = {
+            if (reduce) fadeIn(tween(REDUCED_FADE_MS)) togetherWith fadeOut(tween(REDUCED_FADE_MS))
+            else (scaleIn(spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), 0.5f) + fadeIn(tween(120)))
+                .togetherWith(scaleOut(tween(120), 0.7f) + fadeOut(tween(120)))
+        },
+        label = "companion",
+    ) { key ->
+        if (key != null) KeyBadge(key, OnHeader, 76.dp, Mood.WOW)
+        else Koko(if (cheerful) Mood.HAPPY else Mood.CALM, size = 76.dp)
     }
 }
 
@@ -579,7 +630,7 @@ private fun WalletField(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
-                    leadingIcon = { IconBadge(AppIcons.get(w.icon), w.color.toColor(MaterialTheme.colorScheme.primary), 28.dp) },
+                    leadingIcon = { KeyBadge(w.icon, w.color.toColor(MaterialTheme.colorScheme.primary), 28.dp) },
                     onClick = { onSelect(w.id); open = false },
                 )
             }
@@ -652,7 +703,7 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selectedId: String?, 
                     .padding(vertical = 12.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                IconBadge(AppIcons.get(cat.icon), color, 32.dp)
+                KeyBadge(cat.icon, color, if (LocalCheerful.current) 40.dp else 32.dp, if (sel) Mood.WOW else Mood.HAPPY)
                 Spacer(Modifier.height(4.dp))
                 Text(cat.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,

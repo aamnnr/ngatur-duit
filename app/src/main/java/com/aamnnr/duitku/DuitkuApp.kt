@@ -13,6 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
@@ -29,6 +31,7 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val plans = com.aamnnr.duitku.data.repository.PlanRepository(db)
     val notificationDrafts = com.aamnnr.duitku.data.repository.NotificationDraftRepository(db)
     val debts = com.aamnnr.duitku.data.repository.DebtRepository(db, transactions)
+    val claims = com.aamnnr.duitku.data.repository.ClaimRepository(db)
     val database: AppDatabase get() = db
     /** Asisten AI & scan struk lewat Worker AI di Cloudflare Workers (tanpa akun, tanpa database). */
     val ai = com.aamnnr.duitku.data.remote.AiService()
@@ -65,6 +68,15 @@ class DuitkuApp : Application() {
         container.settings.payCycle
             .onEach {
                 com.aamnnr.duitku.domain.PayCycle.current = it
+                com.aamnnr.duitku.widget.SpendingWidget.refresh(this)
+            }
+            .launchIn(appScope)
+        // Warna widget mengikuti Suasana aplikasi.
+        container.settings.appMood
+            .distinctUntilChanged()
+            .drop(1)
+            .onEach {
+                com.aamnnr.duitku.widget.DuitkuWidget.refresh(this)
                 com.aamnnr.duitku.widget.SpendingWidget.refresh(this)
             }
             .launchIn(appScope)

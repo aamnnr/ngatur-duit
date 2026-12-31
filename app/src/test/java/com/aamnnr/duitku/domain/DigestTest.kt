@@ -33,6 +33,19 @@ class DigestTest {
     }
 
     @Test
+    fun streakSurvivesUntilTodayIsOver() {
+        val s = streakStatus(listOf(tx(today.minusDays(1), 10), tx(today.minusDays(2), 10), tx(today.minusDays(5), 10)), today, zone)
+        assertEquals(2, s.days)
+        assertEquals(false, s.todayDone)
+        assertEquals(listOf(false, true, false, false, true, true, false), s.week.map { it.second })
+        assertEquals(today, s.week.last().first)
+        val done = streakStatus(listOf(tx(today, 10), tx(today.minusDays(1), 10)), today, zone)
+        assertEquals(2, done.days)
+        assertTrue(done.todayDone)
+        assertEquals(0, streakStatus(emptyList(), today, zone).days)
+    }
+
+    @Test
     fun adjustmentsDoNotKeepAStreakAlive() {
         val items = listOf(tx(today, 10), tx(today.minusDays(1), 3_000, adjustment = true))
         assertEquals(1, streakDays(items, today, zone))

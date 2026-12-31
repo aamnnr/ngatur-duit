@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.components
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import com.aamnnr.duitku.ui.theme.Dongker
+import com.aamnnr.duitku.ui.theme.LocalCheerful
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -121,7 +125,7 @@ fun WalletHeroCard(
             .height(200.dp)
             .then(if (onClick != null) Modifier.pressScale(source) else Modifier)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF2E2E31), Color(0xFF1C1C1E))))
+            .background(Brush.verticalGradient(walletGradient(wallet.color)))
             .drawBehind { embossedCoin() }
             .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
             .then(if (onClick != null) Modifier.clickable(source, LocalIndication.current, onClick = onClick) else Modifier)
@@ -141,6 +145,22 @@ fun WalletHeroCard(
                 Text("•••• $it", color = muted, style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+}
+
+private val LEGACY_DEFAULTS = setOf(0xFF2A2421L, 0xFF3B2F2AL)
+
+/** Tenang: grafit untuk semua dompet. Ceria: warna dompet, digelapkan sampai teks putihnya terbaca jelas. */
+@Composable
+private fun walletGradient(argb: Long?): List<Color> {
+    // Cokelat tua = warna bawaan versi lama, artinya pengguna belum memilih warna sendiri.
+    if (!LocalCheerful.current || argb == null || argb in LEGACY_DEFAULTS) {
+        return if (LocalCheerful.current) listOf(Color(0xFF1C4570), Dongker) else listOf(Color(0xFF2E2E31), Color(0xFF1C1C1E))
+    }
+    return remember(argb) {
+        var top = Color(argb).copy(alpha = 1f)
+        while (1.05f / (top.luminance() + 0.05f) < 6.5f) top = lerp(top, Color.Black, 0.06f)
+        listOf(top, lerp(top, Color.Black, 0.22f))
     }
 }
 
@@ -176,7 +196,7 @@ private fun DrawScope.embossedCoin() {
             style = Stroke(r * 0.05f, cap = StrokeCap.Round))
     }
     face(Offset(1.dp.toPx(), 1.dp.toPx()), light.copy(alpha = 0.16f))
-    face(Offset.Zero, Color(0xFF161618))
+    face(Offset.Zero, Color.Black.copy(alpha = 0.72f))
 }
 
 /** Kartu progres pengeluaran terhadap batas bulanan. */

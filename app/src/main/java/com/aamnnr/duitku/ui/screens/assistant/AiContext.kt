@@ -68,7 +68,9 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
     // Dana darurat hanya dari tabungan likuid; dompet investasi tidak dihitung.
     val savingsBalance = wallets.filter { it.id in savingsWallets && it.id !in investmentWallets }.sumOf { it.balance }
         .let { if (savingsWallets.isEmpty()) goals.filterNot { g -> g.goal.isSinkingFund }.sumOf { g -> g.saved } else it }
-    val spendable = wallets.filter { it.id !in savingsWallets && it.id !in investmentWallets }.sumOf { it.balance }
+    val claims = c.claims.observeSummary(pid).first()
+    // Titipan orang lain bukan uang yang bisa dipakai.
+    val spendable = wallets.filter { it.id !in savingsWallets && it.id !in investmentWallets }.sumOf { it.balance } - claims.held
 
     val plan = c.settings.allocationPlan(pid).first()
     val allocation: AllocationResult? = plan?.let {
@@ -101,7 +103,7 @@ suspend fun buildSummary(c: AppContainer, today: LocalDate = LocalDate.now()): J
         it.isCashflow && it.type == TransactionType.INCOME && isInterestCategory(it.categoryName) &&
             java.time.Instant.ofEpochMilli(it.date).atZone(java.time.ZoneId.systemDefault()).toLocalDate() in current
     }.sumOf { it.amount }
-    val worth = com.aamnnr.duitku.domain.netWorth(wallets, savingsWallets, investmentWallets, debtSummary.totalRemaining)
+    val worth = com.aamnnr.duitku.domain.netWorth(wallets, savingsWallets, investmentWallets, debtSummary.totalRemaining, claims)
     val worthHistory = com.aamnnr.duitku.domain.NetWorthHistory.decode(c.settings.netWorthHistory(pid).first())
     val emergencyIdeal = com.aamnnr.duitku.domain.emergencyMultipliers(
         allocation?.salary ?: com.aamnnr.duitku.domain.salaryIn(items, current), allocation?.extraIncome ?: com.aamnnr.duitku.domain.extraIncomeIn(items, current),

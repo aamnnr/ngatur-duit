@@ -21,6 +21,7 @@ object NetWorths {
             c.settings.savingsWallets(pid).first(),
             c.settings.investmentWallets(pid).first(),
             remaining,
+            c.claims.observeSummary(pid).first(),
         )
         val old = c.settings.netWorthHistory(pid).first()
         val updated = NetWorthHistory.encode(NetWorthHistory.record(NetWorthHistory.decode(old), YearMonth.from(today), nw.net))
