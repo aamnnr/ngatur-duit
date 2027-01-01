@@ -1,5 +1,6 @@
 package com.aamnnr.duitku
 
+import kotlinx.coroutines.flow.first
 import com.aamnnr.duitku.data.repository.Flags
 import android.app.Application
 import com.aamnnr.duitku.data.local.AppDatabase
@@ -38,6 +39,17 @@ class AppContainer(app: Application, scope: CoroutineScope) {
     val drafts = DraftImporter(profiles, wallets, transactions, categories, settings)
 
     /** Dompet yang dipilih di tab Dompet (dipakai saat kartu di Beranda diketuk). */
+    /** Perkenalan hanya untuk pemasangan baru: belum ada nama, dompet tambahan, atau transaksi. Pengguna lama langsung ditandai selesai. */
+    suspend fun needsOnboarding(): Boolean {
+        if (settings.text(Flags.ONBOARDED) != null) return false
+        val wallets = wallets.observeWithBalance(profiles.activeProfileId.first()).first()
+        val fresh = settings.displayName.first().isBlank() && wallets.size <= 1 && wallets.all { this.wallets.transactionCount(it.id) == 0 }
+        if (!fresh) settings.setText(Flags.ONBOARDED, "1")
+        return fresh
+    }
+
+    /** Bagian yang dituju dari Semua menu (nama [com.aamnnr.duitku.ui.screens.menu.MenuItem]); dibaca sekali oleh layarnya. */
+    val menuFocus = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val walletSelection = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 

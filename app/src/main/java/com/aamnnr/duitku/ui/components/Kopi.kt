@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.components
 
+import com.aamnnr.duitku.ui.theme.Tone
+import com.aamnnr.duitku.ui.theme.LocalDarkTheme
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +79,8 @@ import kotlin.math.roundToInt
 fun StatusBarIcons(lightIcons: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
+    // Di tema gelap semua latar gelap, jadi ikonnya selalu putih.
+    @Suppress("NAME_SHADOWING") val lightIcons = lightIcons || LocalDarkTheme.current
     DisposableEffect(lightIcons) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
@@ -122,11 +126,13 @@ fun KopiCard(
     modifier: Modifier = Modifier,
     /** Bila diisi, kartu bisa diketuk dan mengecil tipis saat ditekan. */
     onClick: (() -> Unit)? = null,
+    /** Nada pastel di Ceria. */
+    tone: Tone? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
-            .then(if (onClick != null) Modifier.cardClickable(onClick) else Modifier.cardSurface())
+            .then(if (onClick != null) Modifier.cardClickable(onClick, tone = tone) else Modifier.cardSurface(tone = tone))
             .padding(16.dp),
         content = content,
     )

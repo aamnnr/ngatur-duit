@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.screens.inbox
 
+import androidx.compose.ui.text.style.TextAlign
+import com.aamnnr.duitku.ui.components.KeyBadge
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.HeroScaffold
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.sharedContainer
 import com.aamnnr.duitku.ui.components.revealExit
@@ -12,11 +16,9 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -26,25 +28,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,17 +56,13 @@ import com.aamnnr.duitku.domain.WalletWithBalance
 import com.aamnnr.duitku.ui.LocalUndo
 import com.aamnnr.duitku.ui.appContainer
 import com.aamnnr.duitku.ui.appViewModel
-import com.aamnnr.duitku.ui.components.EmptyState
-import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.KopiCard
-import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.theme.IncomeGreen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -136,17 +124,13 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (InboxDraft) -> Unit) {
     val localDrafts by vm.local.collectAsStateWithLifecycle()
     val all = localDrafts
     val confident = all.filter(vm::isConfident)
-    StatusBarIcons(lightIcons = false)
+    val waiting = all.isNotEmpty()
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("Inbox") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
+    HeroScaffold(
+        title = "Inbox", onBack = onBack,
+        act = if (waiting) TupiAct.IDLE else TupiAct.SLEEP,
+        headline = if (waiting) "${all.size} draf menunggu dicek" else "Semua sudah beres",
+        message = if (waiting) "Cek nominal dan kategorinya, lalu simpan." else "Aku bangunkan kalau ada yang baru.",
         bottomBar = {
             AnimatedVisibility(confident.size > 1, enter = revealEnter(), exit = revealExit()) {
                 Button(
@@ -158,20 +142,17 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (InboxDraft) -> Unit) {
                 ) { Text("Simpan ${confident.size} draf yang yakin") }
             }
         },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            Crossfade(all.isEmpty(), animationSpec = tween(260), label = "inbox") { empty ->
+    ) {
+            Crossfade(!waiting, animationSpec = tween(260), label = "inbox") { empty ->
                 val stagger = rememberStagger()
-                if (empty) EmptyState(
-                    "Inbox kosong",
-                    "Draf dari notifikasi bank/e-wallet muncul di sini untuk kamu setujui. Nyalakan auto-import di Profil & Pengaturan.",
-                )
+                if (empty) Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Tidak ada yang perlu dicek", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Transaksi dari notifikasi bank dan e-wallet akan muncul di sini. Nyalakan impor otomatis di Pengaturan bila belum.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
                 else LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item {
-                        Text("${all.size} draf menunggu", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
                     items(all, key = { it.id }) { d ->
                         DraftCard(
                             draft = d,
@@ -197,7 +178,6 @@ fun InboxScreen(onBack: () -> Unit, onEdit: (InboxDraft) -> Unit) {
                     }
                 }
             }
-        }
     }
 }
 
@@ -217,15 +197,8 @@ private fun DraftCard(
     val income = p.type == "INCOME"
     KopiCard(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "HP",
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF4E6E8E))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.width(8.dp))
+            KeyBadge(categories.firstOrNull { it.id == p.categoryId }?.icon ?: "phone", MaterialTheme.colorScheme.primary, 44.dp)
+            Spacer(Modifier.width(12.dp))
             Text(draft.rawText ?: p.note.orEmpty(), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f))

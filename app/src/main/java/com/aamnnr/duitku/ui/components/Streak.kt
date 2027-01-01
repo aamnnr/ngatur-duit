@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.components
 
+import com.aamnnr.duitku.ui.theme.Tone
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,7 @@ private val dayName = DateTimeFormatter.ofPattern("EEE", LocaleID)
 @Composable
 fun StreakCard(s: StreakStatus, modifier: Modifier = Modifier) {
     val cheerful = LocalCheerful.current
-    Column(modifier.fillMaxWidth().cardSurface().padding(16.dp)) {
+    Column(modifier.fillMaxWidth().cardSurface(tone = Tone.LEMON).padding(16.dp)) {
         Text(
             when {
                 s.days == 0 -> "Belum ada catatan hari ini"

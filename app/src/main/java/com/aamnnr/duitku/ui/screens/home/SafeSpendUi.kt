@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,36 +30,14 @@ import com.aamnnr.duitku.domain.SafeToSpend
 import com.aamnnr.duitku.domain.Verdict
 import com.aamnnr.duitku.domain.checkPurchase
 import com.aamnnr.duitku.ui.components.AmountField
-import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import com.aamnnr.duitku.ui.components.KopiCard
 import com.aamnnr.duitku.ui.components.MorphChip
 import com.aamnnr.duitku.ui.components.RevealValue
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
 import com.aamnnr.duitku.ui.components.signedAmount
-import com.aamnnr.duitku.ui.dayMonth
 import com.aamnnr.duitku.ui.theme.ExpenseRed
 import com.aamnnr.duitku.ui.theme.IncomeGreen
-
-/** Kartu Beranda: uang yang benar-benar bebas dipakai sampai akhir periode. */
-@Composable
-internal fun SafeSpendCard(s: SafeToSpend, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    KopiCard(modifier.fillMaxWidth(), onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Sisa aman sampai ${s.until.dayMonth()}", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AnimatedRupiah(s.free, MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                    if (s.free < 0) ExpenseRed else MaterialTheme.colorScheme.onSurface, hideable = true)
-                Text(
-                    if (s.free >= 0) "Sekitar ${money(s.perDay, hideable = true)} per hari" else "Kebutuhan sampai akhir periode melebihi uang yang ada",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text("Boleh beli?", style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
 
 /** Rincian Sisa Aman dan cek "Boleh beli nggak?". Hanya menghitung, tidak mencatat apa pun. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

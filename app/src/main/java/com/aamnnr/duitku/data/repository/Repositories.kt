@@ -282,6 +282,8 @@ class TransactionRepository(private val db: AppDatabase) {
 }
 
 object Flags {
+    /** Terisi setelah perkenalan selesai, dilewati, atau tidak perlu (pengguna lama). */
+    const val ONBOARDED = "onboarding_done"
     const val REDUCE_MOTION = "reduce_motion"
     const val AUTO_IMPORT = "auto_import_enabled"
     const val DAILY_REMINDER = "daily_reminder_enabled"
@@ -307,7 +309,7 @@ enum class ThemeMode(val label: String) { SYSTEM("Ikuti sistem"), LIGHT("Terang"
 
 /** Suasana aplikasi: tata letak sama, yang berbeda warna, ikon, dan perayaan. */
 enum class AppMood(val label: String, val description: String) {
-    CHEERFUL("Ceria", "Warna dongker dan limau, ikon berkarakter, perayaan singkat"),
+    CHEERFUL("Ceria", "Warna langit dan pastel, ikon berkarakter, perayaan singkat"),
     CALM("Tenang", "Warna netral, ikon garis, tanpa perayaan"),
 }
 

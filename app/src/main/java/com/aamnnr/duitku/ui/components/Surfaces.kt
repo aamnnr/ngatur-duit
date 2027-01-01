@@ -1,5 +1,8 @@
 package com.aamnnr.duitku.ui.components
 
+import com.aamnnr.duitku.ui.theme.LocalCheerful
+import com.aamnnr.duitku.ui.theme.pastel
+import com.aamnnr.duitku.ui.theme.Tone
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.CubicBezierEasing
@@ -54,10 +57,11 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     }
 }
 
-/** Permukaan kartu: pejal, satu tingkat di atas latar, dengan garis tepi tipis. */
+/** Permukaan kartu: pejal dengan garis tepi tipis. [tone] = nada pastel di Ceria (tanpa garis tepi). */
 @Composable
-fun Modifier.cardSurface(shape: Shape = MaterialTheme.shapes.medium): Modifier =
-    clip(shape)
+fun Modifier.cardSurface(shape: Shape = MaterialTheme.shapes.medium, tone: Tone? = null): Modifier =
+    if (tone != null && LocalCheerful.current) clip(shape).background(pastel(tone))
+    else clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
         .border(1.dp, Hairline, shape)
 
@@ -79,11 +83,12 @@ fun Modifier.cardClickable(
     onClick: () -> Unit,
     shape: Shape = MaterialTheme.shapes.medium,
     pressedScale: Float = 0.98f,
+    tone: Tone? = null,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     return this
         .pressScale(source, pressedScale)
-        .cardSurface(shape)
+        .cardSurface(shape, tone)
         .clickable(source, LocalIndication.current, onClick = onClick)
 }
 

@@ -144,7 +144,7 @@ fun EmptyState(title: String, message: String, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp).popIn(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Koko(Mood.CALM, size = 84.dp)
+        Tupi(Mood.CALM, size = 84.dp)
         Spacer(Modifier.size(8.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.size(4.dp))

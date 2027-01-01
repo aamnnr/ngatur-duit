@@ -1,6 +1,23 @@
 package com.aamnnr.duitku.ui.screens.home
 
-import androidx.compose.ui.graphics.Color
+import com.aamnnr.duitku.ui.dayMonth
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
+import com.aamnnr.duitku.ui.components.softSpring
+import com.aamnnr.duitku.ui.components.Shortcut
+import com.aamnnr.duitku.data.local.GoalWithSaved
+import com.aamnnr.duitku.domain.SafeToSpend
+import com.aamnnr.duitku.ui.screens.menu.MenuItem
+import com.aamnnr.duitku.ui.appContainer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +38,7 @@ import com.aamnnr.duitku.ui.components.STREAK_CAP
 import com.aamnnr.duitku.ui.components.StreakCard
 import com.aamnnr.duitku.ui.components.trackGaze
 import com.aamnnr.duitku.ui.components.LocalGaze
-import com.aamnnr.duitku.ui.components.KokoGreeting
+import com.aamnnr.duitku.ui.components.TupiGreeting
 import com.aamnnr.duitku.ui.components.staggerItem
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.sharedContainer
@@ -42,7 +59,6 @@ import com.aamnnr.duitku.ui.bottomBarSpace
 import com.aamnnr.duitku.ui.formatCompact
 import com.aamnnr.duitku.ui.components.HomeSkeleton
 import com.aamnnr.duitku.ui.components.Mood
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,12 +75,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Visibility
@@ -101,11 +113,9 @@ import com.aamnnr.duitku.ui.components.LocalHideBalance
 import com.aamnnr.duitku.ui.components.MonthlyProgressCard
 import com.aamnnr.duitku.ui.components.CircleButton
 import com.aamnnr.duitku.ui.components.cardClickable
-import com.aamnnr.duitku.ui.components.QuickActionCard
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.BackupStatus
 import com.aamnnr.duitku.ui.components.TransactionRow
-import com.aamnnr.duitku.ui.components.WalletDeck
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
 import com.aamnnr.duitku.ui.components.signedAmount
@@ -162,6 +172,11 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
     val safe = com.aamnnr.duitku.data.repository.SafeSpends.observe(c)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Target tabungan yang paling dekat tercapai. */
+    val nearestGoal = c.profiles.activeProfileId.flatMapLatest { c.plans.observeGoals(it) }
+        .map { list -> list.filter { !it.goal.isSinkingFund && it.goal.status != "DONE" && it.goal.targetAmount > 0 }.maxByOrNull { it.saved.toDouble() / it.goal.targetAmount } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** Kebiasaan mencatat tujuh hari terakhir. */
     val streak = c.profiles.activeProfileId.flatMapLatest { pid ->
         val today = LocalDate.now()
@@ -190,13 +205,12 @@ private val dayFormat = DateTimeFormatter.ofPattern("d MMM yyyy", LocaleID)
 fun HomeScreen(
     onOpenTransaction: (TransactionItem) -> Unit,
     onSeeAll: () -> Unit,
-    onOpenWallet: (String) -> Unit,
     onOpenProfile: () -> Unit,
     onOpenInbox: () -> Unit,
     onTransfer: () -> Unit,
     onScan: () -> Unit,
-    onBills: () -> Unit,
-    onInsight: () -> Unit,
+    onVoice: () -> Unit,
+    onAllMenu: () -> Unit,
     onPlan: () -> Unit,
 ) {
     val vm = appViewModel { HomeViewModel(it) }
@@ -206,10 +220,22 @@ fun HomeScreen(
     val hidden = LocalHideBalance.current
     val safe by vm.safe.collectAsStateWithLifecycle()
     val streak by vm.streak.collectAsStateWithLifecycle()
+    val goal by vm.nearestGoal.collectAsStateWithLifecycle()
+    val pager = rememberPagerState { 3 }
+    val scope = rememberCoroutineScope()
     val gaze = remember { mutableStateOf<Offset?>(null) }
     var editLimit by remember { mutableStateOf(false) }
     var safeSheet by remember { mutableStateOf(false) }
-    StatusBarIcons(lightIcons = LocalCheerful.current)
+    StatusBarIcons(lightIcons = false)
+    val menuFocus = appContainer().menuFocus
+    LaunchedEffect(Unit) {
+        when (menuFocus.value) {
+            MenuItem.SAFE.name -> pager.scrollToPage(1)
+            MenuItem.CAN_BUY.name -> { pager.scrollToPage(1); safeSheet = true }
+            else -> return@LaunchedEffect
+        }
+        menuFocus.value = null
+    }
 
     // Data hanya di HP: status menunjukkan apakah backup otomatis berjalan.
     val backupStatus = when {
@@ -242,28 +268,37 @@ fun HomeScreen(
                 onOpenProfile = onOpenProfile,
                 onOpenInbox = onOpenInbox,
             )
-            BalanceBlock(
-                total = s.totalBalance,
-                hidden = hidden,
-                status = backupStatus,
-                caption = backupCaption(backup),
-                onToggleHide = { vm.toggleHide(hidden) },
-            )
-            val (mood, message) = if (hidden) Mood.HIDDEN to "Aku tidak lihat, kok." else kokoSays(s.monthExpense, s.monthlyLimit)
-            KokoGreeting(mood, message, Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp).offset(y = if (LocalCheerful.current) 8.dp else 0.dp))
+            // Kepala yang digeser: saldo, sisa aman, lalu target terdekat. Tupi tetap berdiri dan ikut menanggapi.
+            HorizontalPager(pager, beyondViewportPageCount = 2, verticalAlignment = Alignment.Top) { page ->
+                when (page) {
+                    0 -> BalanceBlock(
+                        total = s.totalBalance,
+                        hidden = hidden,
+                        status = backupStatus,
+                        caption = backupCaption(backup),
+                        onToggleHide = { vm.toggleHide(hidden) },
+                    )
+                    1 -> SafeBlock(safe) { safeSheet = true }
+                    else -> GoalBlock(goal, onPlan)
+                }
+            }
+            PagerDots(pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
+            val (mood, message) = when {
+                hidden -> Mood.HIDDEN to "Aku tidak lihat, kok."
+                pager.currentPage == 1 -> safeSays(safe)
+                pager.currentPage == 2 -> goalSays(goal)
+                else -> tupiSays(s.monthExpense, s.monthlyLimit)
+            }
+            TupiGreeting(mood, message, hold = goal?.goal?.icon.takeIf { pager.currentPage == 2 && !hidden }, modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp).offset(y = if (LocalCheerful.current) 8.dp else 0.dp))
             }
         }
-        if (s.wallets.isNotEmpty()) {
-            staggerItem(stagger) {
-                WalletDeck(
-                    s.wallets, s.userName,
-                    onOpen = { onOpenWallet(it.id) },
-                    modifier = Modifier.padding(top = 12.dp),
-                )
+        staggerItem(stagger) {
+            Row(Modifier.padding(horizontal = 12.dp).padding(top = 4.dp)) {
+                Shortcut("mic", "Suara", onVoice, Modifier.weight(1f))
+                Shortcut("receipt", "Scan struk", onScan, Modifier.weight(1f))
+                Shortcut("payments", "Transfer", onTransfer, Modifier.weight(1f))
+                Shortcut("menu", "Semua menu", onAllMenu, Modifier.weight(1f))
             }
-        }
-        safe?.let { sf ->
-            staggerItem(stagger) { SafeSpendCard(sf, { safeSheet = true }, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
         }
         staggerItem(stagger) {
             MonthlyProgressCard(
@@ -280,20 +315,6 @@ fun HomeScreen(
         }
         streak?.let { st ->
             staggerItem(stagger) { StreakCard(st, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
-        }
-        staggerItem(stagger) { SectionHeader("Aksi cepat", "Lainnya", onPlan) }
-        staggerItem(stagger) {
-            val neutral = MaterialTheme.colorScheme.onSurface
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(Icons.AutoMirrored.Outlined.Send, "Transfer", "Antar dompet", neutral, onTransfer, Modifier.weight(1f))
-                    QuickActionCard(Icons.Outlined.DocumentScanner, "Scan struk", "Isi otomatis dari foto", neutral, onScan, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    QuickActionCard(Icons.Outlined.Bolt, "Tagihan", "Listrik, air & pulsa", neutral, onBills, Modifier.weight(1f))
-                    QuickActionCard(Icons.Outlined.BarChart, "Insight", "Tren pengeluaran", neutral, onInsight, Modifier.weight(1f))
-                }
-            }
         }
         staggerItem(stagger) { SectionHeader("Riwayat transaksi", "Lihat semua", onSeeAll) }
         if (days.isEmpty()) {
@@ -332,12 +353,12 @@ fun HomeScreen(
     }
 }
 
-/** Kepala Beranda: dongker dengan lembar isi melengkung di Ceria, menyatu dengan latar di Tenang. */
+/** Kepala Beranda: langit dengan lembar isi melengkung di Ceria, menyatu dengan latar di Tenang. */
 @Composable
 private fun Hero(content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth().background(HeroBg)) {
         Column(Modifier.statusBarsPadding().padding(bottom = 12.dp), content = content)
-        // Digambar setelah Koko, jadi Koko tampak berdiri di balik lembar isi.
+        // Digambar setelah Tupi, jadi Tupi tampak berdiri di balik lembar isi.
         if (LocalCheerful.current) {
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
@@ -347,8 +368,8 @@ private fun Hero(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** Ekspresi dan kalimat Koko sesuai kondisi pengeluaran bulan ini dan jam. */
-private fun kokoSays(spent: Long, limit: Long): Pair<Mood, String> {
+/** Ekspresi dan kalimat Tupi sesuai kondisi pengeluaran bulan ini dan jam. */
+private fun tupiSays(spent: Long, limit: Long): Pair<Mood, String> {
     val hour = LocalTime.now().hour
     val ratio = if (limit > 0) spent.toDouble() / limit else -1.0
     return when {
@@ -406,8 +427,7 @@ private fun initials(name: String): String =
 
 @Composable
 private fun BalanceBlock(total: Long, hidden: Boolean, status: BackupStatus, caption: String, onToggleHide: () -> Unit) {
-    // Merah biasa tidak terbaca di atas dongker.
-    val failed = if (LocalCheerful.current) Color(0xFFFFA79E) else ExpenseRed
+    val failed = ExpenseRed
     Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp)) {
         Text("Total saldo aktif", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -435,6 +455,78 @@ private fun BalanceBlock(total: Long, hidden: Boolean, status: BackupStatus, cap
                 color = if (status == BackupStatus.FAILED) failed else OnHeroMuted)
         }
     }
+}
+
+/** Kartu kepala kedua: uang yang benar-benar bebas dipakai sampai akhir periode. */
+@Composable
+private fun SafeBlock(s: SafeToSpend?, onOpen: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 24.dp)) {
+        Text(if (s == null) "Sisa aman" else "Sisa aman sampai ${s.until.dayMonth()}", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
+        AnimatedRupiah(s?.free ?: 0, MaterialTheme.typography.displaySmall, if ((s?.free ?: 0) < 0) ExpenseRed else OnHero, hideable = true)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if ((s?.free ?: 0) >= 0) "Sekitar ${money(s?.perDay ?: 0, hideable = true)} per hari" else "Kebutuhan melebihi uang yang ada",
+                style = MaterialTheme.typography.bodySmall, color = OnHeroMuted, modifier = Modifier.weight(1f),
+            )
+            HeroButton("Boleh beli nggak?", onOpen)
+        }
+    }
+}
+
+/** Kartu kepala ketiga: target tabungan terdekat. */
+@Composable
+private fun GoalBlock(g: GoalWithSaved?, onPlan: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 24.dp)) {
+        Text("Target terdekat", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
+        Text(
+            if (g == null) "Belum ada" else "${g.goal.name} ${(g.saved * 100 / g.goal.targetAmount).coerceIn(0, 100)}%",
+            style = MaterialTheme.typography.displaySmall, color = OnHero, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (g == null) "Liburan, dana darurat, atau gadget" else "Tinggal ${money((g.goal.targetAmount - g.saved).coerceAtLeast(0), hideable = true)} lagi",
+                style = MaterialTheme.typography.bodySmall, color = OnHeroMuted, modifier = Modifier.weight(1f),
+            )
+            HeroButton(if (g == null) "Buat target" else "Lihat rencana", onPlan)
+        }
+    }
+}
+
+@Composable
+private fun HeroButton(label: String, onClick: () -> Unit) {
+    Text(
+        label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary,
+        modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+}
+
+/** Penanda halaman; yang aktif memanjang. */
+@Composable
+private fun PagerDots(current: Int, onPick: (Int) -> Unit) {
+    val names = listOf("Saldo", "Sisa aman", "Target")
+    Row(Modifier.padding(start = 12.dp)) {
+        names.forEachIndexed { i, name ->
+            val width by animateDpAsState(if (i == current) 20.dp else 8.dp, softSpring(), label = "dot")
+            Box(
+                Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).selectable(i == current, role = Role.Tab) { onPick(i) }
+                    .semantics { contentDescription = name }.padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.width(width).height(8.dp).clip(CircleShape).background(OnHero.copy(alpha = if (i == current) 1f else 0.35f))) }
+        }
+    }
+}
+
+private fun safeSays(s: SafeToSpend?): Pair<Mood, String> = when {
+    s == null -> Mood.CALM to "Sebentar, aku hitung dulu."
+    s.free < 0 -> Mood.WORRIED to "Uangmu sudah punya tujuan semua. Tahan dulu belanja yang bisa ditunda."
+    else -> Mood.HAPPY to "Mau beli sesuatu? Tanya aku dulu."
+}
+
+private fun goalSays(g: GoalWithSaved?): Pair<Mood, String> = when {
+    g == null -> Mood.HAPPY to "Punya rencana besar? Buat targetnya, nanti aku bantu jaga."
+    g.saved * 5 >= g.goal.targetAmount * 4 -> Mood.WOW to "Sedikit lagi sampai."
+    else -> Mood.HAPPY to "Pelan-pelan saja, yang penting rutin."
 }
 
 @Composable

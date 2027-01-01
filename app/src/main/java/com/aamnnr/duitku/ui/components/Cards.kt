@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import com.aamnnr.duitku.ui.theme.Tone
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
 import com.aamnnr.duitku.ui.theme.Dongker
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -215,7 +216,7 @@ fun MonthlyProgressCard(
         ratio >= 0.75f -> "Mulai waspada" to WarnAmber
         else -> "Terkontrol rapi" to IncomeGreen
     }
-    Column(modifier.fillMaxWidth().cardClickable(onSetLimit).padding(16.dp)) {
+    Column(modifier.fillMaxWidth().cardClickable(onSetLimit, tone = Tone.BLUE).padding(16.dp)) {
         Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
         Row {
@@ -236,28 +237,6 @@ fun MonthlyProgressCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-    }
-}
-
-/** Kartu aksi cepat: ikon dalam kotak lembut + judul + subjudul. */
-@Composable
-fun QuickActionCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier.cardClickable(onClick).padding(16.dp)) {
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.06f)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)) }
-        Spacer(Modifier.height(12.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -282,5 +261,17 @@ fun LineArtReceipt(modifier: Modifier = Modifier, size: Dp = 88.dp) {
         // Koin.
         drawCircle(accent, radius = w * 0.17f, center = Offset(w * 0.7f, w * 0.68f), style = stroke)
         drawLine(accent, Offset(w * 0.7f, w * 0.6f), Offset(w * 0.7f, w * 0.76f), stroke.width, StrokeCap.Round)
+    }
+}
+
+/** Pintasan bulat di Beranda: karakter dan satu kata. */
+@Composable
+fun Shortcut(icon: String, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        KeyBadge(icon, MaterialTheme.colorScheme.onSurface, 48.dp)
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }

@@ -1,0 +1,102 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duitku: gerak Jali dan Tupi</title>
+<style>
+@font-face{font-family:PJS;src:url(../../app/src/main/res/font/plus_jakarta_sans.ttf);font-weight:200 800}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#12304F;font:15px/1.5 PJS,system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 20px 40px}h1{font-size:24px;font-weight:600;margin:0 0 4px}p{margin:0;color:#4A6078}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 14px}
+.stage{background:#A6DCFA;border-radius:24px;overflow:hidden;transition:background .5s;cursor:pointer;border:0;padding:0;width:100%;display:block}
+.stage svg{display:block;width:100%;height:min(46vh,380px);overflow:visible}.malam .stage{background:#5E7FA6}
+h2{font-size:17px;font-weight:600;margin:10px 0 0}#ket{min-height:46px}
+.b{display:flex;flex-wrap:wrap;gap:8px}.b button{font:inherit;font-weight:500;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:#E6F4FD;color:#12304F;cursor:pointer}
+.b button[aria-pressed=true]{background:#12355B;color:#fff}button:focus-visible{outline:3px solid #12355B;outline-offset:2px}
+.b.o{margin-top:14px}.b.o button{background:#fff;box-shadow:inset 0 0 0 1.5px #C4D6E4}.b.o button[aria-pressed=true]{background:#12355B}
+@media(max-width:560px){.g{gap:10px}.stage svg{height:180px}h2{font-size:15px}#tj,#tt{font-size:13px}}
+/* Bagian tubuh. Titik putar memakai koordinat gambar. */
+svg g{transition:transform .38s cubic-bezier(.3,1.35,.5,1),opacity .18s}
+.f,.prop,.tF,.zz,.coin,.rain{opacity:0}.f.on{opacity:1}
+.J .coin{transform-origin:31px 46px}.T .coin{transform-origin:56px 94px}.J .all{transform-origin:66px 114px}.J .wL{transform-origin:34px 72px}.J .wR{transform-origin:98px 72px}.J .tail{transform-origin:28px 70px}.J .comb{transform-origin:66px 27px}
+.T .all{transform-origin:56px 114px}.T .tail,.T .tF{transform-origin:86px 102px}.T .head{transform-origin:56px 74px}.T .eL{transform-origin:36px 32px}.T .eR{transform-origin:76px 32px}.T .aL{transform-origin:34px 86px}.T .aR{transform-origin:78px 86px}
+.mata{animation:kedip 5s infinite}.J .mata{transform-origin:0 50px}.T .mata{transform-origin:0 49px}@keyframes kedip{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.1)}}
+/* Menyapa */
+.J.sapa .wR{animation:jw 1.5s ease-in-out}@keyframes jw{0%,100%{transform:none}18%,46%,74%{transform:rotate(-150deg) scale(1.15)}32%,60%{transform:rotate(-112deg) scale(1.15)}}
+.J.sapa .all{animation:miring 1.5s ease-in-out}@keyframes miring{0%,100%{transform:none}25%,70%{transform:rotate(-5deg)}}
+.T.sapa .tail{animation:kibas 1.5s ease-in-out}@keyframes kibas{0%,100%{transform:none}18%,54%{transform:rotate(13deg)}36%,72%{transform:rotate(-13deg)}}
+.T.sapa .aR{animation:tw 1.5s ease-in-out}@keyframes tw{0%,100%{transform:none}20%,50%,80%{transform:rotate(-208deg) scale(1.5)}35%,65%{transform:rotate(-168deg) scale(1.5)}}
+/* Tersimpan */
+.J.simpan .coin{animation:jc .55s cubic-bezier(.5,0,.9,.6) both}@keyframes jc{0%{opacity:1;transform:translate(0,-96px) rotate(-90deg)}92%{opacity:1}100%{opacity:0;transform:translate(13px,16px)}}
+.J.simpan .all{animation:telan .5s .46s cubic-bezier(.3,1.3,.5,1)}@keyframes telan{0%,100%{transform:none}30%{transform:scale(1.1,.88)}62%{transform:scale(.95,1.07)}}
+.J.simpan .wL,.J.simpan .wR{animation:kepakL .46s .48s ease-out}.J.simpan .wR{animation-name:kepakR}@keyframes kepakL{50%{transform:rotate(62deg)}}@keyframes kepakR{50%{transform:rotate(-62deg)}}
+.T.simpan .coin{animation:tc .5s cubic-bezier(.5,0,.9,.6) both}@keyframes tc{0%{opacity:1;transform:translateY(-130px) rotate(-90deg)}100%{opacity:1;transform:none}}
+.T.simpan .aL{animation:pelukL .9s ease-out}.T.simpan .aR{animation:pelukR .9s ease-out}@keyframes pelukL{0%,42%{transform:rotate(70deg)}64%{transform:rotate(-14deg)}100%{transform:none}}@keyframes pelukR{0%,42%{transform:rotate(-70deg)}64%{transform:rotate(14deg)}100%{transform:none}}
+.T.simpan .all{animation:telan .45s .46s}
+/* Saldo disembunyikan */
+.J.tutup .wL{transform:translate(7px,-3px) rotate(203deg) scale(1.55)}.J.tutup .wR{transform:translate(-7px,-3px) rotate(-203deg) scale(1.55)}
+.T.tutup .tail{opacity:0;transform:rotate(-47deg)}.T.tutup .tF{opacity:1;transform:rotate(-47deg) scale(1.12)}.T .tF{transition:transform .42s cubic-bezier(.3,1.25,.5,1)}
+/* Mendengarkan */
+.J.dengar .all{transform:rotate(11deg)}.J.dengar .comb{animation:getar .5s infinite alternate ease-in-out}@keyframes getar{to{transform:scaleY(1.14)}}
+.J.dengar .wR{transform:rotate(-158deg) scale(1.05)}
+.T.dengar .eL,.T.dengar .eR{animation:telinga .55s infinite alternate ease-in-out}@keyframes telinga{from{transform:scaleY(1.2)}to{transform:scaleY(1.42)}}.T.dengar .head{transform:rotate(-7deg)}
+.dengar .suara{opacity:1}.suara path{transform-origin:0 64px;animation:bar .5s infinite alternate ease-in-out}.suara path:nth-child(2){animation-duration:.37s}.suara path:nth-child(3){animation-duration:.62s}@keyframes bar{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
+/* Membaca struk */
+.struk .nota{opacity:1}.nota .hl{opacity:0}.struk .hl{animation:baris 3.2s both}.struk .hl:nth-of-type(2){animation-delay:.62s}.struk .hl:nth-of-type(3){animation-delay:1.24s}.struk .hl:nth-of-type(4){animation-delay:1.86s}@keyframes baris{0%,8%{opacity:0}13%,100%{opacity:1}}
+.J.struk .all{animation:patuk .62s 4 ease-in-out}@keyframes patuk{0%,100%{transform:rotate(3deg)}45%{transform:translate(7px,0) rotate(17deg)}}
+.T.struk .head{animation:endus 2.5s ease-in-out both}@keyframes endus{0%{transform:translate(-5px,-7px) rotate(-7deg)}20%{transform:translate(-8px,-5px) rotate(-9deg)}40%{transform:translate(-5px,-1px) rotate(-9deg)}60%{transform:translate(-8px,2px) rotate(-11deg)}80%{transform:translate(-5px,6px) rotate(-12deg)}100%{transform:none}}
+/* Hampir lewat batas */
+.J.cemas .all{animation:gembung .5s cubic-bezier(.3,1.5,.5,1) both,gigil .16s .5s 5 alternate}@keyframes gembung{to{transform:scale(1.12,1.04)}}@keyframes gigil{from{transform:translateX(-1.4px) scale(1.12,1.04)}to{transform:translateX(1.4px) scale(1.12,1.04)}}
+.J.cemas .bulu{opacity:1}.J .bulu{opacity:0}.J.cemas .wL{transform:rotate(18deg)}.J.cemas .wR{transform:rotate(-18deg)}
+.T.cemas .tail{opacity:0}.T.cemas .tF{opacity:1;transform:translate(-30px,12px) rotate(-10deg) scale(.82)}.T.cemas .eL{transform:rotate(-34deg)}.T.cemas .eR{transform:rotate(34deg)}.T.cemas .all{animation:gigil2 .16s .4s 5 alternate}@keyframes gigil2{from{transform:translateX(-1.2px)}to{transform:translateX(1.2px)}}.T.cemas .head{transform:translateY(3px)}
+/* Target tercapai */
+.target .rain{opacity:1}.target .rain path,.target .rain circle{animation:hujan 1.25s var(--d) cubic-bezier(.35,.2,.8,.8) 2 both}@keyframes hujan{from{transform:translateY(-62px)}to{transform:translateY(160px)}}
+.J.target .all{animation:lompat .62s 4 ease-in-out}@keyframes lompat{0%,100%{transform:scale(1.05,.95)}45%{transform:translateY(-20px) scale(.97,1.04)}}
+.J.target .wL{animation:kL .2s 12 alternate}.J.target .wR{animation:kR .2s 12 alternate}@keyframes kL{from{transform:rotate(35deg)}to{transform:rotate(118deg) scale(1.1)}}@keyframes kR{from{transform:rotate(-35deg)}to{transform:rotate(-118deg) scale(1.1)}}
+.T.target .all{animation:lompat .62s 4 ease-in-out}.T.target .aL{transform:rotate(200deg) scale(1.5)}.T.target .aR{transform:rotate(-200deg) scale(1.5)}.T.target .coin{animation:lempar .62s 4 ease-out both}@keyframes lempar{0%,100%{opacity:1;transform:translateY(-86px)}50%{opacity:1;transform:translateY(-118px) rotate(180deg)}}.T.target .tail{animation:kibas .9s 3}
+/* Larut malam */
+.J.tidur .all{transform:scale(1.07,.84)}.J.tidur .comb{transform:rotate(24deg) translateY(5px)}
+.T.tidur .head{transform:translate(4px,20px) rotate(9deg)}.T.tidur .tail{opacity:0}.T.tidur .tF{opacity:1;transform:translate(-40px,20px) rotate(0deg) scale(.78)}
+.tidur .zz{opacity:1}.tidur .zz path{animation:zz 2.6s infinite both}.tidur .zz path:nth-child(2){animation-delay:.8s}@keyframes zz{0%{opacity:0;transform:translateY(8px)}35%,65%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.ketuk .all{animation:telan .42s}
+/* Kurangi animasi: tubuh diam, hanya ekspresi dan latar yang berganti. */
+.diam svg *{animation:none!important;transition:opacity .15s!important}.diam svg .gerak,.diam svg .all,.diam svg .gerak *{transform:none!important}.diam .tF,.diam .rain,.diam .suara{opacity:0!important}.diam .T .tail{opacity:1!important}
+.diam .struk .hl{opacity:1}
+</style><main><h1>Gerak Jali dan Tupi</h1><p>Pilih momennya, atau ketuk karakternya. Matanya mengikuti kursor atau jarimu.</p>
+<div class="g"><div><button class="stage" aria-label="Ketuk Jali" id="sj"></button><h2>Jali, celengan ayam</h2><p id="tj"></p></div><div><button class="stage" aria-label="Ketuk Tupi" id="st"></button><h2>Tupi, tupai penabung</h2><p id="tt"></p></div></div>
+<div class="b" id="m"></div><div class="b o"><button id="semua" aria-pressed="false">Putar semua</button><button id="kurangi" aria-pressed="false">Kurangi animasi</button></div></main>
+<script>
+const K='#1E2A38',$=s=>document.querySelector(s);
+function faces(x,y,w,beak){const E=(k,d)=>`<g class="f ${k}">${d}</g>`,at=f=>f(x-w,-1)+f(x+w,1),ln=(d,s=3)=>`<path d="${d}" fill="none" stroke="${K}" stroke-width="${s}" stroke-linecap="round"/>`;
+ const open=`<g class="gerak"><g class="mata">${at(a=>`<g class="pupil"><ellipse cx="${a}" cy="${y}" rx="4.6" ry="5.6" fill="${K}"/><circle cx="${a+1.5}" cy="${y-2}" r="1.6" fill="#fff"/></g>`)}</g></g>`;
+ const q=s=>beak?'':s;
+ return E('biasa',open+q(ln(`M${x-6} ${y+10}q6 6 12 0`)))+E('senang',at(a=>ln(`M${a-5} ${y+2}q5-8 10 0`,3.4))+q(`<path d="M${x-7} ${y+9}h14q-1 9-7 9t-7-9z" fill="${K}"/>`))+E('pejam',at(a=>ln(`M${a-5} ${y}q5 5 10 0`))+q(ln(`M${x-4} ${y+11}q4 3 8 0`)))+E('cemas',open+at((a,s)=>ln(`M${a-5} ${y-10-s*2}l10 ${s*4}`,2.6))+q(ln(`M${x-5} ${y+14}q5-5 10 0`)))+`<ellipse cx="${x-w-8}" cy="${y+9}" rx="5" ry="3.2" fill="#FF8F7A" opacity=".55"/><ellipse cx="${x+w+8}" cy="${y+9}" rx="5" ry="3.2" fill="#FF8F7A" opacity=".55"/>`}
+const coin=(x,y,r=12)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#9AA3AE"/><circle cx="${x}" cy="${y}" r="${r-1.6}" fill="#EEF1F4"/><path d="M${x-4} ${y-2}v2M${x+4} ${y-2}v2M${x-3} ${y+4}q3 3 6 0" stroke="${K}" stroke-width="1.8" stroke-linecap="round" fill="none"/>`;
+const nota=x=>`<g class="prop nota"><path d="M${x} 34h40v66l-5-4-5 4-5-4-5 4-5-4-5 4-5-4-5 4z" fill="#FFF9EC"/>${[46,58,70,82].map(y=>`<path d="M${x+7} ${y}h26" stroke="#D5C8A4" stroke-width="4" stroke-linecap="round"/>`).join('')}${[46,58,70,82].map(y=>`<path class="hl" d="M${x+7} ${y}h26" stroke="#2F7E8C" stroke-width="4" stroke-linecap="round"/>`).join('')}</g>`;
+const suara=x=>`<g class="prop suara">${[0,9,18].map((d,i)=>`<path d="M${x+d} ${64-[8,15,10][i]}v${2*[8,15,10][i]}" stroke="#12355B" stroke-width="4.5" stroke-linecap="round"/>`).join('')}</g>`;
+const zz=(x,y)=>`<g class="zz"><path d="M${x} ${y}h9l-9 11h9" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M${x+14} ${y-18}h12l-12 14h12" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
+const rain=`<g class="rain">${[-22,4,28,52,80,104,128,150,16,66,116].map((x,i)=>`<circle style="--d:${(i*.37%.9).toFixed(2)}s" cx="${x}" cy="0" r="${5+i%3}" fill="${['#EEF1F4','#F2B33D','#DDE2E8'][i%3]}" stroke="#9AA3AE" stroke-width="1.4"/>`).join('')}</g>`;
+const svg=(c,d)=>`<svg class="${c}" viewBox="-30 -44 188 172" aria-hidden="true">${d}</svg>`;
+sj.innerHTML=svg('J',rain+`<g class="all"><g class="gerak tail"><path d="M30 76Q2 70 4 32q12 2 18 14 0-14 13-22 9 14 5 34z" fill="#2F7E8C"/><path d="M28 70Q12 62 10 44M33 64Q27 50 32 36" stroke="#1F5F6B" stroke-width="2.4" fill="none" stroke-linecap="round"/></g><g class="gerak coin">${coin(31,46)}</g><g class="gerak comb"><path d="M52 30q-5-18 6-19 3-9 10-4 9-4 9 6 9 2 4 17z" fill="#D9412F"/></g><g class="bulu"><path d="M26 62l-9-4 7 11-9 1 9 7-8 6h12zM106 62l9-4-7 11 9 1-9 7 8 6h-12z" fill="#D9774A"/></g><path d="M26 74q0-26 18-34 4-20 22-20t24 20q16 8 16 34 0 38-40 38T26 74z" fill="#D9774A"/><path d="M33 92q33 13 66 0-7 20-33 20T33 92z" fill="#F4E3C8"/><circle cx="52" cy="102" r="2.4" fill="#D9774A"/><circle cx="66" cy="105" r="2.4" fill="#D9774A"/><circle cx="80" cy="102" r="2.4" fill="#D9774A"/>${faces(66,50,15,1)}<path d="M58 63l8-6 8 6-8 7z" fill="#F2B33D"/><path d="M62 71q4 12 8 0z" fill="#D9412F"/><g class="gerak wL"><path d="M36 68q-15 9-7 26 17-1 18-20-3-7-11-6z" fill="#2F7E8C"/><path d="M33 88q6-3 8-10" stroke="#1F5F6B" stroke-width="2.2" fill="none" stroke-linecap="round"/></g><g class="gerak wR"><path d="M96 68q15 9 7 26-17-1-18-20 3-7 11-6z" fill="#2F7E8C"/><path d="M99 88q-6-3-8-10" stroke="#1F5F6B" stroke-width="2.2" fill="none" stroke-linecap="round"/></g></g>`+nota(114)+suara(122)+zz(104,14));
+const ekor=`<path d="M84 104q34-4 32-42-2-32-26-32-16 0-15 15 1 10 11 9-4 12-10 22z" fill="#8E5232"/><path d="M90 92q16-8 15-30-1-20-14-22 6 8 4 20-2 16-11 24z" fill="#C58A5C"/>`;
+st.innerHTML=svg('T',rain+`<g class="all"><g class="gerak tail">${ekor}</g><ellipse cx="56" cy="90" rx="27" ry="24" fill="#A9653D"/><ellipse cx="56" cy="96" rx="16" ry="16" fill="#F4DDC2"/><g class="gerak head"><g class="gerak eL"><path d="M28 40l0-26 20 15z" fill="#8E5232"/></g><g class="gerak eR"><path d="M84 40l0-26-20 15z" fill="#8E5232"/></g><ellipse cx="56" cy="50" rx="33" ry="27" fill="#A9653D"/><ellipse cx="56" cy="60" rx="21" ry="15" fill="#F4DDC2"/>${faces(56,49,17)}<ellipse cx="56" cy="55" rx="3.2" ry="2.3" fill="${K}"/></g><g class="gerak coin">${coin(56,94)}</g><g class="gerak aL"><path d="M34 86q5 1 12 8" stroke="#8E5232" stroke-width="8" stroke-linecap="round" fill="none"/></g><g class="gerak aR"><path d="M78 86q-5 1-12 8" stroke="#8E5232" stroke-width="8" stroke-linecap="round" fill="none"/></g><g class="gerak tF">${ekor}</g></g>`+nota(-24)+suara(-20)+zz(104,10));
+// [nama, ekspresi, lama ms (0 = bertahan), keterangan Jali, keterangan Tupi]
+const M={sapa:['Menyapa','senang',1500,'Melambaikan sayap saat aplikasi dibuka.','Mengibas ekor dan melambaikan tangan.'],
+simpan:['Transaksi tersimpan','senang',1000,'Koin masuk ke punggungnya, lalu badannya memantul. Selesai dalam 1 detik.','Menangkap koin lalu memeluknya. Selesai dalam 1 detik.'],
+tutup:['Sembunyikan saldo','pejam',0,'Menutup mata dengan kedua sayap.','Menutup muka dengan ekornya.'],
+dengar:['Mendengarkan suara','biasa',0,'Memiringkan kepala, sayap di dekat telinga.','Telinganya tegak dan bergerak mengikuti suara.'],
+struk:['Membaca struk','biasa',2700,'Mematuk struk baris demi baris.','Mengendus struk dari atas ke bawah.'],
+cemas:['Hampir lewat batas','cemas',0,'Bulunya mengembang dan badannya menggigil sebentar.','Memeluk ekornya, telinganya turun.'],
+target:['Target tercapai','senang',2700,'Mengepakkan sayap di tengah hujan koin.','Melempar koin di tengah hujan koin.'],
+tidur:['Larut malam','pejam',0,'Badannya merendah, lalu tidur.','Tidur meringkuk, memeluk ekornya.']};
+const J=sj.firstChild,T=st.firstChild;let t,now='',q=[];
+function set(k){clearTimeout(t);now=k;const d=M[k];[[J,'J'],[T,'T']].forEach(([e,c])=>{e.setAttribute('class',c);void e.getBoundingClientRect();e.setAttribute('class',c+(k?' '+k:''));e.querySelectorAll('.f').forEach(f=>f.classList.toggle('on',f.classList.contains(d?d[1]:'biasa')))});
+ document.body.classList.toggle('malam',k=='tidur');document.querySelectorAll('#m button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==k));
+ if(d){tj.textContent=d[3];tt.textContent=d[4]}else if(!tj.textContent){tj.textContent=tt.textContent='Diam, sesekali berkedip.'}
+ const main=q.length>0||semua.getAttribute('aria-pressed')=='true';
+ if(d&&(d[2]||main))t=setTimeout(()=>{if(main&&q.length)set(q.shift());else{semua.setAttribute('aria-pressed',false);set('')}},(d[2]||1900)+(main?500:0))}
+m.innerHTML=Object.keys(M).map(k=>`<button data-k="${k}" aria-pressed="false">${M[k][0]}</button>`).join('');
+m.onclick=e=>{const k=e.target.dataset.k;if(!k)return;q=[];semua.setAttribute('aria-pressed',false);set(k==now&&!M[k][2]?'':k)};
+semua.onclick=()=>{if(semua.getAttribute('aria-pressed')=='true'){q=[];semua.setAttribute('aria-pressed',false);return set('')}q=Object.keys(M);semua.setAttribute('aria-pressed',true);set(q.shift())};
+kurangi.onclick=()=>kurangi.setAttribute('aria-pressed',document.body.classList.toggle('diam'));
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)kurangi.click();
+[[sj,J],[st,T]].forEach(([b,e])=>b.onclick=()=>{if(now)return;e.classList.add('ketuk');setTimeout(()=>e.classList.remove('ketuk'),430)});
+addEventListener('pointermove',e=>{const diam=document.body.classList.contains('diam');[J,T].forEach(s=>{const r=s.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height*.5,l=Math.hypot(x,y)||1,k=diam?0:Math.min(2.6,l/60);s.querySelectorAll('.pupil').forEach(p=>p.setAttribute('transform',`translate(${(x/l*k).toFixed(2)} ${(y/l*k).toFixed(2)})`))})});
+set('');
+</script></html>

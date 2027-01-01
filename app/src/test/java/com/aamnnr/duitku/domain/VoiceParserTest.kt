@@ -44,4 +44,21 @@ class VoiceParserTest {
         assertNull(VoiceParser.parse("beli kopi"))
         assertNull(VoiceParser.parse(""))
     }
+
+    private fun many(text: String) = VoiceParser.parseMany(text).map { it.second.note to it.second.amount }
+
+    @Test
+    fun severalTransactions() {
+        assertEquals(listOf("Bensin tunai" to 50_000L, "Kopi gopay" to 18_000L), many("bensin 50 ribu tunai, kopi 18 ribu pakai GoPay"))
+        assertEquals(listOf("Bensin tunai" to 50_000L, "Kopi gopay" to 18_000L), many("bensin 50 ribu tunai kopi 18 ribu pakai GoPay"))
+        assertEquals(listOf("Parkir" to 2_000L, "Bakso" to 20_000L), many("parkir 2 ribu terus bakso 20 ribu"))
+    }
+
+    @Test
+    fun keepsOneTransactionTogether() {
+        assertEquals(listOf("Makan minum" to 30_000L), many("makan dan minum 30 ribu"))
+        assertEquals(1, many("bayar kos 1,5 juta").size)
+        assertEquals(listOf("Bensin tunai" to 50_000L), many("bensin 50 ribu, tunai"))
+        assertEquals(emptyList<Any>(), many("halo apa kabar"))
+    }
 }

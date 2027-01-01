@@ -1,18 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Versi satu warna logo v5 "Koko" untuk ikon bertema (Android 13+). Sistem hanya memakai alpha,
-  jadi koin digambar penuh dan mata serta senyumnya dilubangi (evenOdd).
--->
+<!-- Versi satu warna untuk ikon bertema (Android 13+). Sistem hanya memakai alpha, jadi mata, hidung, dan senyumnya dilubangi. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Diperkecil 84% agar koin punya ruang napas di semua bentuk mask launcher. -->
-    <group android:pivotX="54" android:pivotY="52" android:scaleX="0.84" android:scaleY="0.84" android:translateY="1">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M24,52 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z M40.9,50.1 a3.4,4.8 0 1,0 6.8,0 a3.4,4.8 0 1,0 -6.8,0 Z M60.3,50.1 a3.4,4.8 0 1,0 6.8,0 a3.4,4.8 0 1,0 -6.8,0 Z M46.4,60.6 Q54,68 61.6,60.6 A1.2,1.2 0 0 0 60,58.8 Q54,65 48,58.8 A1.2,1.2 0 0 0 46.4,60.6 Z" />
+    <group android:pivotX="56" android:pivotY="43" android:scaleX="0.65" android:scaleY="0.65" android:translateX="-2" android:translateY="11">
+        <group>
+            <!-- Telinga dipotong di atas mata supaya lubang matanya tidak tertutup. -->
+            <clip-path android:pathData="M0,-20 H112 V39 H0 Z" />
+        <group android:translateX="33" android:translateY="30" android:scaleX="-1">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M-11 15C-17 -2 -10 -15 1 -19C12 -17 17 -2 11 17Q0 24 -11 15Z" />
+            <path android:fillColor="#FFFFFFFF" android:pathData="M-4 -17.5Q-1 -24 0 -29Q3 -26 3.5 -22Q5 -24 7 -25Q7 -19 7 -15.5Q1 -20 -4 -17.5Z" />
+        </group>
+        <group android:translateX="79" android:translateY="30" android:scaleX="1">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M-11 15C-17 -2 -10 -15 1 -19C12 -17 17 -2 11 17Q0 24 -11 15Z" />
+            <path android:fillColor="#FFFFFFFF" android:pathData="M-4 -17.5Q-1 -24 0 -29Q3 -26 3.5 -22Q5 -24 7 -25Q7 -19 7 -15.5Q1 -20 -4 -17.5Z" />
+        </group>
+        </group>
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M56 17C79 17 91 30 92 47C101 57 97 74 81 78.5C73 81 65 81.5 56 81.5C47 81.5 39 81 31 78.5C15 74 11 57 20 47C21 30 33 17 56 17Z M33.70,48.00 a5.8,7 0 1,0 11.6,0 a5.8,7 0 1,0 -11.6,0 Z M66.70,48.00 a5.8,7 0 1,0 11.6,0 a5.8,7 0 1,0 -11.6,0 Z M51.60,58.50 a4.4,3 0 1,0 8.8,0 a4.4,3 0 1,0 -8.8,0 Z M48.5,63.5 Q56,72.5 63.5,63.5 A1.4,1.4 0 0 0 61.6,61.8 Q56,68 50.4,61.8 A1.4,1.4 0 0 0 48.5,63.5 Z" />
     </group>
 </vector>

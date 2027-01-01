@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.ui.theme.Tone
+import com.aamnnr.duitku.ui.components.SlideToConfirm
 import com.aamnnr.duitku.ui.components.ProgressTrack
 import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import com.aamnnr.duitku.ui.components.MorphChip
@@ -70,7 +72,7 @@ data class DebtForm(
 /** Kartu "Utang & cicilan": ringkasan rasio cicilan dan daftar utang. */
 @Composable
 internal fun DebtCard(summary: DebtSummary, onAdd: () -> Unit, onOpen: (DebtProgress) -> Unit) {
-    KopiCard(Modifier.fillMaxWidth()) {
+    KopiCard(Modifier.fillMaxWidth(), tone = Tone.PEACH) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Utang & cicilan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f))
@@ -229,6 +231,7 @@ internal fun DebtDetailDialog(
     var mode by remember { mutableStateOf(0) } // 0 = ringkasan, 1 = bayar, 2 = tautkan
     var amount by remember { mutableStateOf(amountFieldValue(if (d.debt.monthly > 0) minOf(d.debt.monthly, d.remaining) else d.remaining)) }
     var wallet by remember { mutableStateOf(wallets.firstOrNull { it.isDefault }?.id ?: wallets.firstOrNull()?.id) }
+    val paysOff = d.remaining > 0 && amount.signedAmount() >= d.remaining
     // Yang catatannya memuat nama utang dicentang otomatis.
     var picked by remember { mutableStateOf(candidates.filter { it.note?.contains(d.debt.name, true) == true }.map { it.id }.toSet()) }
     AppDialog(
@@ -242,6 +245,11 @@ internal fun DebtDetailDialog(
                         Text("Dari dompet", style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             wallets.forEach { w -> MorphChip(wallet == w.id, { wallet = w.id }, label = { Text("${w.name} · ${formatCompact(w.balance)}") }) }
+                        }
+                        if (paysOff) {
+                            Text("Duitku hanya mencatat. Uangnya tetap kamu transfer sendiri.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            SlideToConfirm("Geser untuk melunasi", { wallet?.let { onPay(it, amount.signedAmount()) } }, enabled = wallet != null)
                         }
                     }
                     2 -> {
@@ -293,7 +301,7 @@ internal fun DebtDetailDialog(
         },
         confirmButton = {
             when (mode) {
-                1 -> TextButton(onClick = { wallet?.let { onPay(it, amount.signedAmount()) } },
+                1 -> if (!paysOff) TextButton(onClick = { wallet?.let { onPay(it, amount.signedAmount()) } },
                     enabled = wallet != null && amount.signedAmount() > 0) { Text("Catat pembayaran") }
                 2 -> TextButton(onClick = { onLink(picked) }, enabled = picked.isNotEmpty()) { Text("Tautkan ${picked.size}") }
                 else -> TextButton(onClick = onDismiss) { Text("Tutup") }

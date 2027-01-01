@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.aamnnr.duitku.ui.AppIcons
 import com.aamnnr.duitku.ui.theme.LocalCheerful
 
-// Keluarga koin Koko: benda sehari-hari dengan mata dan senyum yang sama. Digambar di kanvas 64×64 tanpa aset gambar.
+// Keluarga karakter: benda sehari-hari dengan mata dan senyum yang sama. Digambar di kanvas 64×64 tanpa aset gambar.
 // Kuncinya sama dengan AppIcons, jadi kategori, target, dan dompet yang sudah ada langsung punya karakter.
 
 private const val VIEW = 64f
@@ -56,6 +56,15 @@ private fun f(c: Long, d: String) = Shape64(0xFF000000 or c, d)
 private fun l(c: Long, w: Float, d: String) = Shape64(0xFF000000 or c, d, w)
 
 private val characters: Map<String, Character64> = mapOf(
+    "mic" to Character64(32f, 22f, 13f,
+        l(0x3F79A6, 3.4f, "M14 30q0 18 18 18t18 -18M32 48v10M22 59h20"), f(0x5E9BC9, "M20 16a12 12 0 0 1 24 0v14a12 12 0 0 1 -24 0z")),
+    "menu" to Character64(32f, 33f, 14f,
+        f(0x5E9BC9, rr(6, 6, 52, 52, 14)), f(0xF6C667, rr(11, 11, 9, 9, 3)), f(0xE8735A, rr(44, 11, 9, 9, 3)),
+        f(0x79AE52, rr(11, 44, 9, 9, 3)), f(0xF3E3D3, rr(44, 44, 9, 9, 3))),
+    "pie" to Character64(28f, 37f, 16f,
+        f(0x5B7FC0, "M29 11v24h24a24 24 0 1 1 -24 -24z"), f(0xF6C667, "M35 5a24 24 0 0 1 24 24H35z")),
+    "lock" to Character64(32f, 40f, 15f,
+        l(0x8D939B, 5f, "M20 28v-8a12 12 0 0 1 24 0v8"), f(0xE5A85B, "M16 26h32q6 0 6 6v20q0 6 -6 6H16q-6 0 -6 -6V32q0 -6 6 -6z")),
     "restaurant" to Character64(32f, 41f, 15f,
         l(0xC9B8A6, 2.6f, "M22 17q-4 -5 0 -9M32 15q-4 -5 0 -9M42 17q-4 -5 0 -9"),
         f(0xF6C667, "M10 28q4 -10 11 -6 5 -7 11 -1 7 -6 11 1 8 -3 11 6z"),
@@ -159,12 +168,16 @@ private val characters: Map<String, Character64> = mapOf(
         f(0x8D939B, ov(32, 32, 28)), f(0xE4E7EB, ov(32, 32, 26)), l(0xA9AFB7, 1.4f, ov(32, 32, 21.5))),
 )
 
+/** Karakter [key] berukuran [side]×[side] mulai dari titik nol; dipakai Tupi untuk memegang benda. */
+internal fun DrawScope.drawKey(key: String, side: Float, mood: Mood) =
+    drawCharacter(characters[key] ?: characters.getValue("more"), mood, side)
+
 /** Kunci ikon yang punya karakter sendiri. */
 internal val characterKeys: Set<String> get() = characters.keys
 
 /** Menggambar karakter [key] memenuhi kanvas persegi. */
-private fun DrawScope.drawCharacter(c: Character64, mood: Mood) {
-    scale(size.minDimension / VIEW, Offset.Zero) {
+private fun DrawScope.drawCharacter(c: Character64, mood: Mood, side: Float = size.minDimension) {
+    scale(side / VIEW, Offset.Zero) {
         c.shapes.forEach { s ->
             if (s.stroke > 0f) drawPath(s.path, s.color, style = Stroke(s.stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
             else drawPath(s.path, s.color)

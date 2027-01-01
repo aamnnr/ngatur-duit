@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.Duitku" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/brand_bg</item>
-        <!-- Layar pembuka Android 12+: latar dongker yang sama dengan ikon dan kepala Beranda. -->
-        <item name="android:windowSplashScreenBackground">@color/brand</item>
+        <!-- Layar pembuka Android 12+: latar langit yang sama dengan ikon dan kepala Beranda. -->
+        <item name="android:windowSplashScreenBackground">@color/brand_sky</item>
     </style>
 </resources>

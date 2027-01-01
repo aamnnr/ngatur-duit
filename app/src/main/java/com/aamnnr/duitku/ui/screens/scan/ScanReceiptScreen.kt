@@ -1,7 +1,10 @@
 package com.aamnnr.duitku.ui.screens.scan
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.aamnnr.duitku.ui.components.KeyBadge
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.HeroScaffold
 import com.aamnnr.duitku.ui.components.RevealValue
-import com.aamnnr.duitku.ui.components.Reveal
 import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,21 +30,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -66,9 +61,7 @@ import com.aamnnr.duitku.data.remote.AiException
 import com.aamnnr.duitku.data.remote.ScanRequest
 import com.aamnnr.duitku.data.remote.ScanResponse
 import com.aamnnr.duitku.ui.appViewModel
-import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.KopiCard
-import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.screens.assistant.AiConsentDialog
 import com.aamnnr.duitku.ui.screens.assistant.buildLedgerContext
@@ -193,45 +186,35 @@ fun ScanReceiptScreen(
             vm.scan(context, android.net.Uri.parse(sharedImage))
         }
     }
-    StatusBarIcons(lightIcons = false)
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("Scan struk") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
+    val done = vm.result?.draft != null
+    HeroScaffold(
+        title = "Scan struk", onBack = onBack,
+        act = when { vm.busy -> TupiAct.READ; vm.error != null -> TupiAct.WORRY; done -> TupiAct.HAPPY; else -> TupiAct.IDLE },
+        loop = vm.busy,
+        headline = when { vm.busy -> "Sebentar, aku baca dulu"; done -> "Ketemu"; vm.error != null -> "Belum terbaca"; else -> "Foto struk belanjamu" },
+        message = when {
+            vm.busy -> "Mencari nama toko, barang, dan total"
+            done -> "Cek dulu, lalu lanjut mencatat."
+            vm.error != null -> "Coba foto ulang dengan cahaya lebih terang."
+            else -> "Struk dibaca di HP. Foto hanya dikirim ke AI kalau kamu mengizinkan."
         },
-    ) { padding ->
+    ) {
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            KopiCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Outlined.DocumentScanner, MaterialTheme.colorScheme.primary, 44.dp)
-                    Column(Modifier.padding(start = 12.dp)) {
-                        Text("Foto struk belanja", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("Pastikan total terlihat jelas dan tidak terpotong.", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { camera.launch(photoUri) }, enabled = !vm.busy, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.PhotoCamera, null)
+                    Text("  Kamera")
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { camera.launch(photoUri) }, enabled = !vm.busy, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Outlined.PhotoCamera, null)
-                        Text("  Kamera")
-                    }
-                    OutlinedButton(
-                        onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        enabled = !vm.busy,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Outlined.PhotoLibrary, null)
-                        Text("  Galeri")
-                    }
+                OutlinedButton(
+                    onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    enabled = !vm.busy,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Outlined.PhotoLibrary, null)
+                    Text("  Galeri")
                 }
             }
             RevealValue(vm.preview) { bmp ->
@@ -241,20 +224,19 @@ fun ScanReceiptScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(MaterialTheme.shapes.medium),
                 )
             }
-            Reveal(vm.busy) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text("  Membaca struk…", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
             RevealValue(vm.error) { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             RevealValue(vm.result?.takeIf { it.draft != null }) { r ->
                 val d = r.draft!!
                 vm.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)) }
                 KopiCard(Modifier.fillMaxWidth()) {
-                    Text(r.merchant ?: "Struk", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(d.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        KeyBadge("receipt", MaterialTheme.colorScheme.primary, 44.dp)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(r.merchant ?: "Struk", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(d.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     r.items.take(8).forEach { item ->
                         Row(Modifier.fillMaxWidth()) {

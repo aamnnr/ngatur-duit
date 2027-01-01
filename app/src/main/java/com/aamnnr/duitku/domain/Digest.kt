@@ -56,13 +56,13 @@ fun streakStatus(items: List<TransactionItem>, today: LocalDate, zone: ZoneId = 
     )
 }
 
-/** Streak yang layak dirayakan; selain angka ini Koko diam saja agar tidak berisik. */
+/** Streak yang layak dirayakan; selain angka ini Tupi diam saja agar tidak berisik. */
 val streakMilestones = setOf(3, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365)
 
 fun streakDigest(days: Int): Digest = Digest(
     "$days hari berturut-turut mencatat",
     when {
-        days >= 30 -> "Kebiasaan sudah terbentuk. Koko bangga, catatanmu jadi cermin keuangan yang jujur."
+        days >= 30 -> "Kebiasaan sudah terbentuk. Tupi bangga, catatanmu jadi cermin keuangan yang jujur."
         days >= 7 -> "Seminggu lebih tanpa bolong. Pola belanjamu makin kelihatan di Insight."
         else -> "Awal yang bagus. Pertahankan, besok tinggal tiga ketukan lagi."
     },

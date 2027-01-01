@@ -1,5 +1,6 @@
 <resources>
-    <!-- Palet v5 Dongker dan limau, lihat DESIGN.md -->
+    <!-- Palet v6 Langit pagi, lihat DESIGN.md -->
     <color name="brand">#12355B</color>
-    <color name="brand_bg">#EFF3F7</color>
+    <color name="brand_sky">#A6DCFA</color>
+    <color name="brand_bg">#FFFFFF</color>
 </resources>

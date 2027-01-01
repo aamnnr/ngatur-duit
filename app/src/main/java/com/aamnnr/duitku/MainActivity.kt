@@ -1,5 +1,8 @@
 package com.aamnnr.duitku
 
+import com.aamnnr.duitku.ui.screens.onboarding.OnboardingScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import com.aamnnr.duitku.ui.components.systemReduceMotion
 import com.aamnnr.duitku.ui.components.LocalReduceMotion
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,13 +41,14 @@ class MainActivity : FragmentActivity() {
         openTarget = targetOf(intent)
         unlocked = savedInstanceState?.getBoolean(KEY_UNLOCKED) ?: false
         val settings = (application as DuitkuApp).container.settings
-        askNotificationPermissionOnce()
         setContent {
             val mode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
             val mood by settings.appMood.collectAsStateWithLifecycle(initialValue = null)
             val lockOn by settings.flag(Flags.APP_LOCK).collectAsStateWithLifecycle(initialValue = null)
             val bioOn by settings.flag(Flags.BIOMETRIC).collectAsStateWithLifecycle(initialValue = false)
             val pinHash by settings.observeText(Flags.PIN_HASH).collectAsStateWithLifecycle(initialValue = null)
+            val onboardedText by settings.observeText(Flags.ONBOARDED).collectAsStateWithLifecycle(initialValue = "")
+            val fresh by produceState<Boolean?>(null) { value = (application as DuitkuApp).container.needsOnboarding() }
             val reducePref by settings.flag(Flags.REDUCE_MOTION).collectAsStateWithLifecycle(initialValue = false)
             val reduceMotion = reducePref || systemReduceMotion()
             val dark = when (mode) {
@@ -55,9 +59,13 @@ class MainActivity : FragmentActivity() {
             DuitkuTheme(darkTheme = dark, cheerful = mood != AppMood.CALM) {
                 CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
                     when {
-                        lockOn == null || mood == null -> Unit // pengaturan belum terbaca: jangan tampilkan data atau warna yang salah sekejap
+                        lockOn == null || mood == null || fresh == null || onboardedText == "" -> Unit // pengaturan belum terbaca: jangan tampilkan data atau warna yang salah sekejap
                         lockOn == true && pinHash != null && !unlocked -> LockScreen(pinHash, bioOn, settings) { unlocked = true }
-                        else -> DuitkuNavHost(openTarget = openTarget, onTargetHandled = { openTarget = null })
+                        fresh == true && onboardedText == null -> OnboardingScreen((application as DuitkuApp).container, mood ?: AppMood.CHEERFUL)
+                        else -> {
+                            LaunchedEffect(Unit) { askNotificationPermissionOnce() }
+                            DuitkuNavHost(openTarget = openTarget, onTargetHandled = { openTarget = null })
+                        }
                     }
                 }
             }

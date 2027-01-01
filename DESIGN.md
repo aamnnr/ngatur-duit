@@ -1,9 +1,9 @@
 # DESIGN.md — Sistem Desain & Panduan UI/UX Duitku
 
-**Diperbarui:** 31 Desember 2026 · **Versi:** 5.0 (menggantikan v4 "Permukaan tenang", yang kini menjadi suasana Tenang)
+**Diperbarui:** 1 Januari 2027 · **Versi:** 6.0 "Langit pagi" (menggantikan palet dongker & limau v5; suasana Tenang tetap)
 **Aplikasi:** Duitku (Android, offline-first) · package `com.aamnnr.duitku`
-**Gaya UI:** Satu tata letak, dua suasana: **Ceria** (dongker & limau, bawaan) dan **Tenang** (netral). Permukaan pejal bergaris tipis; kaca buram hanya di bilah navigasi
-**Karakter:** ramah, jujur, sedikit jenaka · **Dunia:** koin perak, struk, buku tabungan · **Ciri khas:** Koko dan keluarga benda berwajah
+**Gaya UI:** Satu tata letak, dua suasana: **Ceria** (langit pagi dengan kartu pastel, bawaan) dan **Tenang** (netral). Permukaan pejal bergaris tipis; kaca buram hanya di bilah navigasi
+**Karakter:** ramah, jujur, sedikit jenaka · **Dunia:** langit pagi, koin perak, struk · **Ciri khas:** Tupi si tupai, koin Koko, dan keluarga benda berwajah
 **Referensi:** `design_md.md` dari pemilik produk + layar Beranda di Google Stitch (project 13383866570321283954, screen ae62ecfd…).
 
 ---
@@ -12,8 +12,8 @@
 
 1. **Catat dalam 3 ketukan.** Tombol `+` di tengah navigasi, area sentuh paling menonjol.
 2. **Jelas sekali lihat.** Total saldo, pengeluaran bulan ini, dan saldo dompet terbaca tanpa scroll.
-3. **Permukaan tenang.** Kartu pejal dengan garis tepi tipis, tanpa kilau dan bayangan. Yang menonjol hanya kartu dompet, grafik, dan Koko.
-5. **Bergerak, tidak melompat.** Pindah tab memudar + membesar halus, buka layar meluncur dari kanan (layar lama bergeser sedikit), memuat memakai skeleton, bukan layar kosong. Yang memantul hanya Koko, karakter yang baru dipilih, dan ikon tab aktif di Ceria.
+3. **Permukaan tenang.** Kartu pejal dengan garis tepi tipis, tanpa kilau dan bayangan. Di Ceria kartu ringkasan memakai nada pastel; baris daftar tetap putih. Yang menonjol hanya kartu dompet, grafik, dan Tupi.
+5. **Bergerak, tidak melompat.** Pindah tab memudar + membesar halus, buka layar meluncur dari kanan (layar lama bergeser sedikit), memuat memakai skeleton, bukan layar kosong. Yang memantul hanya Tupi, karakter yang baru dipilih, dan ikon tab aktif di Ceria.
 4. **Hierarki tegas.** Nominal besar, teks pendukung kecil abu-abu, warna konsisten: pemasukan hijau, pengeluaran terracotta, transfer biru slate.
 
 ---
@@ -25,23 +25,31 @@ Pengaturan › Tampilan › **Suasana aplikasi**. Tata letak dan alur **harus sa
 
 | | Ceria (bawaan) | Tenang |
 |---|---|---|
-| Kepala Beranda dan form | Dongker, lembar isi melengkung 24 dp | Menyatu dengan latar / hitam |
+| Kepala Beranda, form, suara, scan, Inbox, menu | Langit dengan teks dongker, lembar isi melengkung 24 dp | Menyatu dengan latar / hitam |
 | Tombol `+` | Limau, ikon hitam | Hitam |
 | Ikon kategori, target | Karakter berwarna dan berwajah | Ikon garis dalam kotak lembut |
 | Tab aktif | Terisi dongker, berwajah | Terisi hitam, tanpa wajah |
 | Kartu dompet | Warna dompet, digelapkan sampai teks putih terbaca (≥ 6,5:1) | Grafit |
-| Koko | Mata mengikuti jari, pipi koral | Berkedip dan bernapas saja, pipi abu |
-| Setelah menyimpan | Koin melompat 0,85 detik | Getar halus saja |
+| Kartu ringkasan | Pastel: biru, persik, mint, lemon, lavender, aqua | Permukaan biasa |
+| Tupi | Bergerak berpegas, mata mengikuti jari, memegang kategori | Diam, warnanya diredam, hanya ekspresi yang berganti |
+| Setelah menyimpan | Kartu kecil di atas, Tupi menangkap koin (1,9 detik) | Getar halus saja |
+| Target tercapai, utang lunas | Satu layar penuh dengan hujan koin sekali jalan | Pemberitahuan biasa |
 
 | Token Ceria | Terang | Gelap |
 |---|---|---|
-| `Dongker` (kepala layar) | `#12355B` | `#17395E` |
-| `Limau` (**hanya** tombol `+` dan "Catat" di widget) | `#B9E769` | `#B9E769` |
+| `HeaderBg` (kepala layar) | `Langit` `#A6DCFA` | `#17395E` |
+| `OnHeader` / `OnHeaderMuted` | `#12304F` / `#2C4A66` | `#F5F5F7` / 74% |
+| `Limau` (**hanya** tombol `+`) | `#B9E769` | `#B9E769` |
 | `primary` | `#12355B` | `#A9CBF0` |
-| `background` | `#EFF3F7` | `#0B131D` |
-| Kartu | `#FFFFFF` | `#16212E` |
+| `background` | `#FFFFFF` | `#0B131D` |
+| Kartu | `#FFFFFF` + garis tepi | `#16212E` |
+| Pastel BLUE / PEACH / MINT | `#DCE8FB` / `#FBE1DB` / `#DDF3E4` | `#1C2F4A` / `#3D2A28` / `#1E3829` |
+| Pastel LEMON / LAVENDER / AQUA | `#FDEFCB` / `#E8DFF8` / `#D2EEF1` | `#3A321C` / `#2E2944` / `#1A373B` |
+| `income` / `expense` | `#24663F` / `#A8352B` | `#7ED3A0` / `#FF8A80` |
 
-Di kode: `LocalCheerful`, `HeroBg`, `OnHero`, `AddButtonBg` di `ui/theme/Theme.kt`. Warna pemasukan, pengeluaran, dan transfer sama di kedua suasana. Tabel berikut adalah palet Tenang.
+Nada pastel tetap per bagian: biru = mencatat dan batas, mint = tabungan dan arus dompet, persik = kebutuhan dan utang, lavender = keinginan, lemon = kebiasaan dan kalkulator, aqua = piutang. Hijau dan merah di Ceria sedikit lebih gelap supaya terbaca di atas pastel.
+
+Di kode: `LocalCheerful`, `HeroBg`, `OnHero`, `AddButtonBg`, `pastel(Tone.X)` di `ui/theme/Theme.kt`; kartu memakai `cardSurface(tone = …)`. Tabel berikut adalah palet Tenang.
 
 Palet netral; warna hanya dipakai untuk makna (masuk/keluar/transfer/waspada), dan diredam.
 
@@ -95,13 +103,15 @@ Bottom bar **pill kaca buram** (melayang 16 dp dari tepi, sudut penuh). Konten m
 
 | Posisi | Tab | Isi |
 |---|---|---|
-| 1 | **Beranda** | Nama + periode berjalan, total saldo (bisa disembunyikan), kartu dompet, progres pengeluaran bulan ini, aksi cepat, riwayat |
+| 1 | **Beranda** | Nama + periode berjalan, kepala yang digeser (saldo, sisa aman, target terdekat), pintasan, progres pengeluaran bulan ini, kebiasaan mencatat, riwayat |
 | 2 | **Dompet** | Slider kartu dompet, 4 aksi bulat (Sesuaikan, Anggaran, Detail, Transfer), progres bulanan, transaksi per dompet, tambah dompet |
 | 3 | **+** | Ketuk: lembar opsi (Manual, Scan Struk, Asisten AI, Suara). Tahan: langsung form pengeluaran |
 | 4 | **Insight** | Tren, rincian kategori, catatan otomatis, riwayat lengkap, ekspor |
 | 5 | **Rencana** | Anggaran, tabungan, tagihan, kalkulator realita |
 
 **Profil & Pengaturan** (backup otomatis, keandalan notifikasi, kategori, profil keuangan, nama, batas bulanan, tema, otomatisasi, keamanan) dibuka dari **avatar** di kiri atas Beranda. Inbox dibuka dari **lonceng** di kanan atas.
+
+**Semua menu** (pintasan keempat di Beranda) memuat 27 fitur dalam empat kelompok dan bisa dicari dengan kata sehari-hari ("hutang", "pin"). Fitur di dalam tab Rencana, Beranda, atau Pengaturan langsung digulir ke bagiannya lewat `menuFocus`. Fitur baru **wajib** ditambahkan ke `MenuItem`.
 
 > Keputusan: layar referensi memuat app bar "Beranda" *dan* baris sapaan dengan lonceng kedua. Di Duitku dipakai **satu** header (avatar + periode + lonceng) agar tidak ada dua lonceng dan ruang atas tidak terbuang.
 
@@ -112,6 +122,9 @@ Bottom bar **pill kaca buram** (melayang 16 dp dari tepi, sudut penuh). Konten m
 ### Header Beranda
 - Avatar inisial + nama pengguna (kecil) dan periode berjalan, mis. "Desember 2026", sebagai judul.
 - Lonceng (tombol bulat) dengan **titik merah** bila ada draf di Inbox.
+
+### Kepala Beranda yang digeser
+Tiga halaman dengan tinggi sama: total saldo, **Sisa aman** (tombol "Boleh beli nggak?"), dan **target terdekat**. Penanda halaman bisa diketuk. Tupi berdiri tetap di bawahnya; kalimat, ekspresi, dan benda yang dipegang mengikuti halaman.
 
 ### Ringkasan saldo
 - Label "Total saldo aktif".
@@ -127,23 +140,35 @@ Bottom bar **pill kaca buram** (melayang 16 dp dari tepi, sudut penuh). Konten m
 - "Pengeluaran bulan ini", lalu `Rp 8.545.000 dari Rp 15.000.000`, progress bar membulat.
 - Status: hijau "Terkontrol rapi" (< 75%), kuning tua "Mulai waspada" (75–99%), merah "Melewati batas" (≥ 100%). Tanpa batas: ajakan "Atur batas bulanan".
 
-### Koko (maskot interaktif)
-- Koin perak kecil berwajah, digambar dengan Canvas (tanpa aset). Bernapas, berkedip acak, sesekali melirik.
-- Ketuk: melompat dengan pegas + goyang + getar halus, lalu gelembung bicara berganti ke tips berikutnya.
-- Ekspresi mengikuti kondisi: senang (< 75% batas), cemas (75–99%), sedih (≥ 100%), tenang (belum ada batas), tidur dengan "z" melayang (pukul 23.00–05.00).
-- Berdiri di kepala Beranda dengan gelembung bicara, di form catat, dan di setiap status kosong. Saat saldo disembunyikan, Koko menutup mata.
+### Tupi (maskot)
+- Tupai bersyal dongker, digambar dengan Canvas dari kerangka berpegas (`TupiRig` = gerak, `TupiDraw` = gambar). Sketsa asalnya `branding/concepts/tupi.html`. Tubuhnya satu bentuk; ekornya satu kurva, tidak pernah dipotong.
+- Momen (`TupiAct`): menyapa, menangkap koin, menutup mata dengan ekor saat saldo disembunyikan, mendengarkan, membaca struk, memeluk ekor saat khawatir, merayakan, dan tidur (pukul 23.00–05.00 atau Inbox kosong).
+- Ekspresi di Beranda mengikuti kondisi: senang (< 75% batas), khawatir (75–99%), sedih (≥ 100%).
+- **Form catat:** Tupi tetap ada dan **memegang karakter kategori yang dipilih**. Saat kategori diganti, bendanya ikut berganti.
+- **Koko** tetap ada sebagai koin: yang ditangkap Tupi, gagang tombol geser, dan hujan koin.
 - Menyentuh layar tidak mengubah apa pun selain arah mata; gulir dan ketuk tetap biasa.
+
+### Papan angka
+Tombol 4×4: angka, `000`, `+`, `−`, `=`, `C`, hapus. Hitungan tampil di atas nominal (`25.000 + 8.000`). Terbuka saat mencatat baru, tertutup saat mengubah; ketuk nominal untuk membuka. Tidak pernah tampil bersamaan dengan papan ketik HP.
+
+### Geser untuk konfirmasi
+`SlideToConfirm`, hanya untuk melunasi utang dan memakai dana cadangan. Dilepas sebelum 80% = kembali. Pembaca layar cukup mengetuk dua kali. **Menyimpan transaksi biasa tetap satu ketukan.**
+
+### Perayaan
+Transaksi biasa: kartu kecil yang tidak menghalangi sentuhan. Layar penuh hanya untuk target tercapai dan utang lunas. Jangan ditambah untuk hal yang terjadi setiap hari.
+
+### Perkenalan
+Lima langkah untuk pemasangan baru: kenalan, suasana, dompet, tanggal gajian, siap. Bisa dilewati kapan saja dan isian yang sudah ada tetap disimpan. Pengguna lama tidak pernah melihatnya.
 
 ### Keluarga karakter
 - Benda sehari-hari dengan wajah yang sama: mata oval, senyum, pipi koral. Digambar lewat kode di kanvas 64×64 (`ui/components/Characters.kt`), kuncinya sama dengan `AppIcons`. Ikon baru **wajib** punya karakter (dijaga `CharactersTest`).
 - Ekspresi target tabungan: tidur (< 5%), tenang (< 40%), senang (< 80%), tertawa (≥ 80%).
-- Form catat: Koko menyambut, karakter kategori menggantikannya saat dipilih, lalu koin Koko melompat setelah tersimpan.
 
 ### Kartu kebiasaan mencatat
 Tujuh koin untuk tujuh hari terakhir di Beranda. Hari ini yang masih kosong belum memutus hitungan; teksnya mengajak, tidak menegur.
 
-### Aksi cepat
-Grid 2×2 kartu: ikon abu dalam kotak lembut + judul + subjudul abu. Default: Transfer, Scan struk, Tagihan, Insight.
+### Pintasan
+Empat karakter bulat di Beranda: Suara, Scan struk, Transfer, Semua menu.
 
 ### Riwayat transaksi
 - Dikelompokkan per hari ("Hari ini, 20 Okt 2026") dengan total net hari itu di kanan.
@@ -159,9 +184,9 @@ Grid 2×2 kartu: ikon abu dalam kotak lembut + judul + subjudul abu. Default: Tr
 
 ## 6. Gerak & mikro-interaksi
 1. **Transisi layar:** pindah tab = pudar + skala 0,97 → 1 (320 ms). Buka layar = meluncur dari kanan dengan kurva `EmphasizedEasing` (0,2, 0, 0, 1; 380 ms) sementara layar lama bergeser ¼ dan meredup; kembali = kebalikannya.
-2. **Pegas:** semua elemen memakai pegas tanpa pantulan (redaman 1). Pengecualian: Koko, karakter yang baru dipilih, dan ikon tab aktif di Ceria.
+2. **Pegas:** semua elemen memakai pegas tanpa pantulan (redaman 1). Pengecualian: Tupi, karakter yang baru dipilih, dan ikon tab aktif di Ceria.
 3. **Skeleton:** Beranda, Dompet, Insight, Rencana, dan Riwayat menampilkan kerangka berkilau yang meniru bentuk kontennya selama data pertama dimuat, lalu memudar ke konten (320 ms).
-4. **Haptic** saat menyimpan, menggeser item, berpindah tab, menekan/menahan `+`, dan mengetuk Koko.
+4. **Haptic** saat menyimpan, menggeser item, berpindah tab, menekan/menahan `+`, mengetuk Tupi, dan tiap tombol papan angka.
 5. **Count-up** angka saldo & pengeluaran saat layar pertama dimuat dan saat berubah.
 6. **Daftar hidup:** item transaksi yang ditambah/dihapus bergeser dan memudar (`animateItem`); kartu kalkulator membuka/menutup dengan animasi tinggi.
 7. **Snackbar** hapus 4 detik dengan Urungkan, muncul di atas bilah navigasi; tidak ada dialog konfirmasi kecuali hapus dompet/profil dan keluar akun.
@@ -169,13 +194,13 @@ Grid 2×2 kartu: ikon abu dalam kotak lembut + judul + subjudul abu. Default: Tr
 ---
 
 ## 7. Ikon aplikasi
-Logo **v5 "Koko dan limau"**: koin perak Koko (gradasi `#FFFFFF → #DDE1E6 → #A9B1BA`, pipi `#EE9A86`, mata & senyum `#1C1C1E`) di depan koin limau `#B9E769`, di atas gradasi dongker `#1F4C7C → #0C2743`. Layar pembuka Android 12+ memakai latar dongker yang sama. Ikonnya tidak berubah saat suasana diganti.
+Logo **v6 "Tupi"**: kepala Tupi di atas gradasi langit `#C4E9FD → #8CCDF3`. Hanya kepala, karena badan utuh kehilangan detail di ukuran kecil. Layar pembuka Android 12+ memakai latar `#A6DCFA`. Ikonnya tidak berubah saat suasana diganti.
 
 | Berkas | Isi |
 |---|---|
 | `branding/duitku-icon.svg` | Master vektor (108×108, area aman lingkaran r=33) |
-| `res/drawable/ic_launcher_background.xml` | Latar gradasi dongker ikon adaptif |
-| `res/drawable/ic_launcher_foreground.xml` | Koin Koko dan koin limau (koordinat sama dengan master, diskalakan 77%) |
-| `res/drawable/ic_launcher_monochrome.xml` | Versi satu warna Android 13+ (koin penuh, mata & senyum dilubangi) |
-| `branding/concepts/` | Konsep Ceria/Tenang (`ceria-tenang.html`), konsep logo v4, dan pratinjau mask launcher |
-| `branding/archive/` | Logo lama (v1 dompet, v2 uang & koin, v3 dompet karamel, v4 Koko hitam) |
+| `res/drawable/ic_launcher_background.xml` | Latar langit ikon adaptif |
+| `res/drawable/ic_launcher_foreground.xml` | Kepala Tupi (bentuk sama dengan `TupiDraw.kt`) |
+| `res/drawable/ic_launcher_monochrome.xml` | Versi satu warna Android 13+ (mata, hidung, dan senyum dilubangi) |
+| `branding/concepts/` | Sketsa Tupi (`tupi.html`), alur interaktif (`alur-interaktif.html`), calon karakter, konsep Ceria/Tenang |
+| `branding/archive/` | Logo lama (v1 dompet, v2 uang & koin, v3 dompet karamel, v4 Koko hitam, v5 Koko & limau) |

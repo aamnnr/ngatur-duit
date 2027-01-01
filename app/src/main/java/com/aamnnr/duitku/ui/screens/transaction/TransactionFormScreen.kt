@@ -1,31 +1,38 @@
 package com.aamnnr.duitku.ui.screens.transaction
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.animation.AnimatedVisibility
+import com.aamnnr.duitku.ui.components.revealExit
+import com.aamnnr.duitku.ui.components.revealEnter
+import com.aamnnr.duitku.ui.components.Keypad
+import com.aamnnr.duitku.domain.AmountExpr
 import com.aamnnr.duitku.ui.theme.LocalCheerful
-import com.aamnnr.duitku.ui.components.REDUCED_FADE_MS
-import com.aamnnr.duitku.ui.components.LocalReduceMotion
 import com.aamnnr.duitku.ui.components.LocalCelebration
 import com.aamnnr.duitku.ui.components.Mood
-import com.aamnnr.duitku.ui.components.Koko
+import com.aamnnr.duitku.ui.components.Tupi
 import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.softSpring
 import com.aamnnr.duitku.ui.components.SwapContent
 import com.aamnnr.duitku.ui.components.RevealValue
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
 import com.aamnnr.duitku.domain.BucketMap
 import androidx.compose.foundation.BorderStroke
@@ -36,8 +43,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -49,11 +54,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -86,18 +89,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,21 +106,16 @@ import com.aamnnr.duitku.data.local.CategoryEntity
 import com.aamnnr.duitku.domain.TransactionType
 import com.aamnnr.duitku.domain.TransferType
 import com.aamnnr.duitku.domain.WalletWithBalance
-import com.aamnnr.duitku.ui.AppIcons
 import com.aamnnr.duitku.ui.LocalUndo
 import com.aamnnr.duitku.ui.appContainer
 import com.aamnnr.duitku.ui.appViewModel
 import com.aamnnr.duitku.ui.components.ConfirmDialog
-import com.aamnnr.duitku.ui.components.IconBadge
-import com.aamnnr.duitku.ui.components.SoonBadge
 import com.aamnnr.duitku.ui.components.StatusBarIcons
-import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.toColor
 import com.aamnnr.duitku.ui.formatRupiah
-import com.aamnnr.duitku.ui.formatThousands
-import com.aamnnr.duitku.ui.parseAmount
 import com.aamnnr.duitku.ui.shortLabel
 import com.aamnnr.duitku.ui.theme.HeaderBg
+import com.aamnnr.duitku.ui.theme.HeaderIsLight
 import com.aamnnr.duitku.ui.theme.OnHeader
 import com.aamnnr.duitku.ui.theme.OnHeaderMuted
 import com.aamnnr.duitku.ui.toLocalDate
@@ -160,7 +153,8 @@ class TransactionFormViewModel(
     private val prefill: FormPrefill = FormPrefill(),
 ) : ViewModel() {
     var mode by mutableStateOf(initialMode ?: FormMode.EXPENSE)
-    var amount by mutableStateOf(TextFieldValue(""))
+    /** Isi papan angka, mis. "25000+8000" ([AmountExpr]). */
+    var expr by mutableStateOf("")
     var categoryId by mutableStateOf<String?>(null)
     var walletId by mutableStateOf<String?>(null)
     var toWalletId by mutableStateOf<String?>(null)
@@ -200,7 +194,7 @@ class TransactionFormViewModel(
 
     init {
         if (editId == null) {
-            prefill.amount?.let { amount = amountFieldValue(it) }
+            prefill.amount?.let { expr = it.toString() }
             categoryId = prefill.categoryId
             prefill.note?.let { note = it }
             prefill.date?.let { date = it }
@@ -221,7 +215,7 @@ class TransactionFormViewModel(
         originalDateMillis = tx.transactionDate
         date = tx.transactionDate.toLocalDate()
         note = tx.note.orEmpty()
-        amount = amountFieldValue(tx.amount)
+        expr = tx.amount.toString()
         isAdjustment = tx.isAdjustment
         isClaim = tx.claimId != null
         receiptPath = tx.receiptPath
@@ -245,15 +239,13 @@ class TransactionFormViewModel(
         error = null
     }
 
-    fun onAmountChange(new: TextFieldValue) {
-        val digits = parseAmount(new.text)
-        val text = if (digits == 0L) "" else formatThousands(digits)
-        amount = TextFieldValue(text, TextRange(text.length))
+    fun onAmountChange(new: String) {
+        expr = new
         error = null
     }
 
     fun save() {
-        val value = parseAmount(amount.text)
+        val value = AmountExpr.value(expr)
         val from = walletId
         error = when {
             value <= 0 -> "Masukkan nominal dulu"
@@ -287,7 +279,7 @@ class TransactionFormViewModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TransactionFormScreen(
     editId: String?,
@@ -309,31 +301,38 @@ fun TransactionFormScreen(
     val undo = LocalUndo.current
     val celebration = LocalCelebration.current
     val container = appContainer()
-    val amountFocus = remember { FocusRequester() }
-    StatusBarIcons(lightIcons = true)
+    // Papan angka terbuka saat mencatat baru; saat mengubah atau dari draf, nominalnya sudah ada.
+    var keypad by remember { mutableStateOf(editId == null && prefill.amount == null) }
+    val focus = LocalFocusManager.current
+    val typing = WindowInsets.isImeVisible
+    StatusBarIcons(lightIcons = !HeaderIsLight)
 
     LaunchedEffect(saved) {
         if (saved) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            if (editId == null) celebration.play()
+            if (editId == null) celebration.saved("Tercatat ${formatRupiah(AmountExpr.value(vm.expr))}", "${vm.mode.label}, ${vm.date.shortLabel().lowercase()}")
             onDone()
         }
     }
-    LaunchedEffect(Unit) { if (editId == null) amountFocus.requestFocus() }
 
-    val amountValue = parseAmount(vm.amount.text)
+    val amountValue = AmountExpr.value(vm.expr)
     val wallet = wallets.firstOrNull { it.id == vm.walletId }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         bottomBar = {
-            Column(Modifier.navigationBarsPadding().imePadding().padding(16.dp)) {
+            Column(Modifier.navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 RevealValue(vm.error) {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(bottom = 8.dp))
                 }
                 if (!vm.isAdjustment) {
+                    // Papan ketik HP dan papan angka tidak pernah tampil bersamaan.
+                    AnimatedVisibility(keypad && !typing, enter = revealEnter(), exit = revealExit()) {
+                        val tall = LocalConfiguration.current.screenHeightDp >= 720
+                        Keypad(vm.expr, vm::onAmountChange, Modifier.padding(bottom = 12.dp), if (tall) 48.dp else 40.dp)
+                    }
                     Button(
                         onClick = vm::save,
                         shape = RoundedCornerShape(12.dp),
@@ -358,7 +357,7 @@ fun TransactionFormScreen(
                     .fillMaxWidth()
                     .background(HeaderBg)
                     .statusBarsPadding()
-                    .padding(start = 8.dp, end = 8.dp, bottom = 28.dp),
+                    .padding(start = 8.dp, end = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -384,42 +383,35 @@ fun TransactionFormScreen(
                         !vm.isEditing || (vm.mode == FormMode.TRANSFER) == (m == FormMode.TRANSFER)
                     }, onSelect = vm::changeMode)
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                Text("Nominal", color = OnHeaderMuted, style = MaterialTheme.typography.bodyMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rp ", color = OnHeader, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-                    BasicTextField(
-                        value = vm.amount,
-                        onValueChange = vm::onAmountChange,
-                        enabled = !vm.isAdjustment,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.displaySmall.copy(color = OnHeader, fontWeight = FontWeight.SemiBold),
-                        cursorBrush = SolidColor(OnHeader),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        // Lebar mengikuti isi, agar "Rp" tetap menempel di depan angka.
-                        modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = 24.dp).focusRequester(amountFocus),
-                        decorationBox = { inner ->
-                            Box {
-                                if (vm.amount.text.isEmpty()) {
-                                    Text("0", color = OnHeader.copy(alpha = 0.4f), style = MaterialTheme.typography.displaySmall,
-                                        fontWeight = FontWeight.SemiBold)
-                                }
-                                inner()
-                            }
-                        },
-                    )
-                }
-                if (wallet != null && vm.mode != FormMode.TRANSFER) {
-                    Text("${wallet.name} · saldo ${formatRupiah(wallet.balance)}", color = OnHeaderMuted,
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                }
-                // Nominal sangat panjang lebih penting daripada karakternya.
-                if (vm.amount.text.length <= 11) {
-                    FormCompanion(categories.firstOrNull { it.id == vm.categoryId }?.icon.takeIf { vm.mode != FormMode.TRANSFER })
-                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(
+                        Modifier.weight(1f).padding(bottom = 24.dp)
+                            .clickable(
+                                remember { MutableInteractionSource() }, null, enabled = !vm.isAdjustment,
+                                onClickLabel = if (keypad) "Tutup papan angka" else "Buka papan angka",
+                            ) { focus.clearFocus(); keypad = typing || !keypad },
+                    ) {
+                        Text(if (AmountExpr.isSum(vm.expr)) AmountExpr.pretty(vm.expr) else "Nominal", color = OnHeaderMuted,
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.StartEllipsis)
+                        val digits = amountValue.toString().length
+                        Text(
+                            formatRupiah(amountValue), color = if (amountValue > 0) OnHeader else OnHeader.copy(alpha = 0.55f),
+                            style = if (digits <= 7) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        if (wallet != null && vm.mode != FormMode.TRANSFER) {
+                            Text("${wallet.name} · saldo ${formatRupiah(wallet.balance)}", color = OnHeaderMuted,
+                                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    // Tupi berdiri di tepi lembar isian dan memegang kategori yang dipilih.
+                    val picked = categories.firstOrNull { it.id == vm.categoryId }?.icon.takeIf { vm.mode != FormMode.TRANSFER }
+                    Tupi(if (picked != null) Mood.WOW else Mood.HAPPY, size = 124.dp, hold = picked)
                 }
             }
             // Lembar isian
@@ -525,25 +517,6 @@ fun TransactionFormScreen(
     }
 }
 
-/** Koko menyambut; setelah kategori dipilih, karakter kategori mengambil tempatnya. Di Tenang Koko tetap di sana. */
-@Composable
-private fun FormCompanion(icon: String?) {
-    val cheerful = LocalCheerful.current
-    val reduce = LocalReduceMotion.current
-    AnimatedContent(
-        targetState = icon.takeIf { cheerful },
-        transitionSpec = {
-            if (reduce) fadeIn(tween(REDUCED_FADE_MS)) togetherWith fadeOut(tween(REDUCED_FADE_MS))
-            else (scaleIn(spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), 0.5f) + fadeIn(tween(120)))
-                .togetherWith(scaleOut(tween(120), 0.7f) + fadeOut(tween(120)))
-        },
-        label = "companion",
-    ) { key ->
-        if (key != null) KeyBadge(key, OnHeader, 76.dp, Mood.WOW)
-        else Koko(if (cheerful) Mood.HAPPY else Mood.CALM, size = 76.dp)
-    }
-}
-
 @Composable
 private fun ModeChips(selected: FormMode, enabledFor: (FormMode) -> Boolean, onSelect: (FormMode) -> Unit) {
     val markerColor = OnHeader
@@ -596,7 +569,7 @@ private fun FieldBox(label: String, value: String, icon: ImageVector, modifier: 
             Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                .background(fieldFill())
                 .clickable(onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -647,7 +620,7 @@ private fun NoteField(value: String, onChange: (String) -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                .background(fieldFill())
                 .padding(horizontal = 12.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -673,46 +646,45 @@ private fun NoteField(value: String, onChange: (String) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Dua baris kategori yang digeser ke samping, yang paling sering dipakai di depan, supaya muat bersama papan angka. */
 @Composable
 private fun CategoryGrid(categories: List<CategoryEntity>, selectedId: String?, onSelect: (String) -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        maxItemsInEachRow = 3,
+    val state = rememberLazyGridState()
+    // Kategori yang sudah terpilih dari draf atau saat mengubah langsung terlihat.
+    LaunchedEffect(categories.isNotEmpty()) {
+        val i = categories.indexOfFirst { it.id == selectedId }
+        if (i > 7) state.scrollToItem(i)
+    }
+    LazyHorizontalGrid(
+        GridCells.Fixed(2), Modifier.fillMaxWidth().height(184.dp), state,
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        categories.forEach { cat ->
-            val color = cat.color.toColor(MaterialTheme.colorScheme.primary)
+        items(categories, key = { it.id }) { cat ->
             val sel = cat.id == selectedId
             val fill by animateColorAsState(
-                if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
-                tween(200), label = "categoryFill",
+                if (sel) MaterialTheme.colorScheme.primaryContainer else fieldFill(), tween(200), label = "categoryFill",
             )
-            val shape = RoundedCornerShape(12.dp)
+            val shape = RoundedCornerShape(14.dp)
             Column(
-                Modifier
-                    .weight(1f)
-                    .clip(shape)
-                    .background(fill)
-                    .border(
-                        if (sel) 1.5.dp else 0.dp,
-                        if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest,
-                        shape,
-                    )
-                    .clickable { onSelect(cat.id) }
-                    .padding(vertical = 12.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier.width(84.dp).fillMaxHeight().clip(shape).background(fill)
+                    .border(if (sel) 1.5.dp else 0.dp, if (sel) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
+                    .selectable(sel, role = Role.RadioButton) { onSelect(cat.id) }
+                    .padding(horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                KeyBadge(cat.icon, color, if (LocalCheerful.current) 40.dp else 32.dp, if (sel) Mood.WOW else Mood.HAPPY)
+                KeyBadge(cat.icon, cat.color.toColor(MaterialTheme.colorScheme.primary), if (LocalCheerful.current) 44.dp else 34.dp, if (sel) Mood.WOW else Mood.HAPPY)
                 Spacer(Modifier.height(4.dp))
                 Text(cat.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
         }
-        repeat((3 - categories.size % 3) % 3) { Spacer(Modifier.weight(1f)) }
     }
 }
+
+/** Isian di atas latar putih Ceria butuh abu tipis supaya batasnya terlihat. */
+@Composable
+private fun fieldFill() = if (LocalCheerful.current) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
 
 /** Lampiran foto struk: ambil dari kamera/galeri, lihat, atau hapus. Foto disimpan di penyimpanan internal. */
 @Composable

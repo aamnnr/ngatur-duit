@@ -38,6 +38,28 @@ object VoiceParser {
         return VoiceDraft(type, amount, note)
     }
 
+    private const val UNIT = """\d\s*(?:ribu|rb|k|juta|jt)\b"""
+    private val separators = Regex("""\s*(?:[,;.](?=\s|$)|\b(?:terus|lalu|kemudian|dan|sama)\b)\s*""", RegexOption.IGNORE_CASE)
+    /** Pengenal suara jarang memberi koma: "bensin 50 ribu tunai kopi 18 ribu" dipisah setelah nominal dan cara bayarnya. */
+    private val afterAmount = Regex("""($UNIT(?:\s+(?:tunai|cash|(?:pakai|pake|via|dengan|dari)\s+[^\s,;]+))?+)\s+(?!\d)(?=.*$UNIT)""", RegexOption.IGNORE_CASE)
+
+    /** Beberapa transaksi dalam satu kalimat; tiap hasil disertai potongan kalimatnya untuk menebak kategori dan dompet. */
+    fun parseMany(text: String): List<Pair<String, VoiceDraft>> {
+        val out = mutableListOf<Pair<String, VoiceDraft>>()
+        var waiting = ""
+        for (part in afterAmount.replace(text, "$1, ").split(separators).filter { it.isNotBlank() }) {
+            val sentence = "$waiting $part".trim()
+            val draft = parse(sentence)
+            // Potongan tanpa nominal ("makan dan minum 30 ribu") digabung dengan potongan berikutnya.
+            if (draft == null) waiting = sentence else { out += sentence to draft; waiting = "" }
+        }
+        if (waiting.isNotEmpty() && out.isNotEmpty()) {
+            val sentence = "${out.last().first} $waiting"
+            parse(sentence)?.let { out[out.lastIndex] = sentence to it }
+        }
+        return out
+    }
+
     private fun numericAmount(lower: String): Pair<Long, String>? {
         // Pilih angka dengan satuan bila ada; kalau tidak, angka terbesar (≥ 100) agar "2 kopi 30 ribu" → 30.000.
         val matches = numericRegex.findAll(lower).toList()

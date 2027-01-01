@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui
 
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalance
@@ -89,10 +93,13 @@ object AppIcons {
         "more" to Icons.Filled.MoreHoriz,
     )
 
+    /** Hanya untuk menu, tidak ditawarkan di pemilih ikon. */
+    private val menu = mapOf("mic" to Icons.Filled.Mic, "menu" to Icons.Filled.Apps, "pie" to Icons.Filled.PieChart, "lock" to Icons.Filled.Lock)
+
     val categoryKeys: List<String> = all.keys.filterNot { it in setOf("wallet", "card", "phone", "qr") }
     val walletKeys: List<String> = listOf("wallet", "bank", "card", "phone", "qr", "payments", "savings", "store")
 
-    fun get(key: String?): ImageVector = all[key] ?: Icons.Filled.Category
+    fun get(key: String?): ImageVector = all[key] ?: menu[key] ?: Icons.Filled.Category
 }
 
 val PaletteColors: List<Long> = listOf(

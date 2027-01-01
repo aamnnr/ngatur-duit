@@ -22,9 +22,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aamnnr.duitku.R
 
-// Sistem desain v5: satu tata letak, dua suasana. Ceria = dongker & limau dengan karakter; Tenang = netral v4.
+// Sistem desain v6: satu tata letak, dua suasana. Ceria = Langit pagi dengan kartu pastel dan Tupi; Tenang = netral v4.
 // Nilai dan aturannya ada di DESIGN.md.
-/** Dongker: kepala layar, aksi utama, dan tab aktif di suasana Ceria. */
+/** Langit: latar kepala layar di suasana Ceria. */
+val Langit = Color(0xFFA6DCFA)
+/** Dongker: teks kepala layar, aksi utama, dan tab aktif di suasana Ceria. */
 val Dongker = Color(0xFF12355B)
 /** Limau: hanya untuk tombol +, supaya tidak tertukar dengan hijau pemasukan. */
 val Limau = Color(0xFFB9E769)
@@ -37,19 +39,24 @@ val Graphite = Color(0xFF48484A)
 /** True bila tema gelap aktif (mengikuti pilihan tema di Pengaturan, bukan hanya sistem). */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
-/** True di suasana Ceria (bawaan): warna dongker & limau, ikon berkarakter, dan perayaan. */
+/** True di suasana Ceria (bawaan): warna Langit pagi, ikon berkarakter, dan perayaan. */
 val LocalCheerful = staticCompositionLocalOf { true }
 
-/** Latar kepala form: dongker di Ceria, hitam lembut di Tenang. */
+/** True bila kepala layar terang, jadi teks dan ikon status bar di atasnya harus gelap. */
+val HeaderIsLight: Boolean
+    @Composable @ReadOnlyComposable
+    get() = LocalCheerful.current && !LocalDarkTheme.current
+
+/** Latar kepala form: langit di Ceria, hitam lembut di Tenang. */
 val HeaderBg: Color
     @Composable @ReadOnlyComposable
     get() = when {
-        LocalCheerful.current -> if (LocalDarkTheme.current) Color(0xFF17395E) else Dongker
+        LocalCheerful.current -> if (LocalDarkTheme.current) Color(0xFF17395E) else Langit
         LocalDarkTheme.current -> Color(0xFF2C2C2E)
         else -> Ink
     }
 
-/** Latar kepala layar utama: dongker di Ceria, menyatu dengan latar di Tenang. */
+/** Latar kepala layar utama: langit di Ceria, menyatu dengan latar di Tenang. */
 val HeroBg: Color
     @Composable @ReadOnlyComposable
     get() = if (LocalCheerful.current) HeaderBg else MaterialTheme.colorScheme.background
@@ -60,7 +67,7 @@ val OnHero: Color
 
 val OnHeroMuted: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalCheerful.current) OnHeader.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
+    get() = if (LocalCheerful.current) OnHeaderMuted else MaterialTheme.colorScheme.onSurfaceVariant
 
 /** Tombol + di bilah navigasi. */
 val AddButtonBg: Color
@@ -73,11 +80,25 @@ val OnAddButton: Color
 
 val OnHeader: Color
     @Composable @ReadOnlyComposable
-    get() = Color(0xFFF5F5F7)
+    get() = if (HeaderIsLight) Color(0xFF12304F) else Color(0xFFF5F5F7)
 
 val OnHeaderMuted: Color
     @Composable @ReadOnlyComposable
-    get() = OnHeader.copy(alpha = 0.66f)
+    get() = if (HeaderIsLight) Color(0xFF2C4A66) else OnHeader.copy(alpha = 0.74f)
+
+private val PastelLight = listOf(0xFFDCE8FB, 0xFFFBE1DB, 0xFFDDF3E4, 0xFFFDEFCB, 0xFFE8DFF8, 0xFFD2EEF1).map(::Color)
+private val PastelDark = listOf(0xFF1C2F4A, 0xFF3D2A28, 0xFF1E3829, 0xFF3A321C, 0xFF2E2944, 0xFF1A373B).map(::Color)
+
+/** Nada pastel kartu di Ceria. */
+enum class Tone { BLUE, PEACH, MINT, LEMON, LAVENDER, AQUA }
+
+/** Latar kartu bernada [tone]; di Tenang semua kartu kembali ke permukaan biasa. */
+@Composable @ReadOnlyComposable
+fun pastel(tone: Tone): Color = when {
+    !LocalCheerful.current -> MaterialTheme.colorScheme.surfaceContainerLowest
+    LocalDarkTheme.current -> PastelDark[tone.ordinal]
+    else -> PastelLight[tone.ordinal]
+}
 
 /** Garis tepi tipis semua permukaan. */
 val Hairline: Color
@@ -92,11 +113,11 @@ val CardShadow: Color
 // Warna status tetap ada (hijau/merah/biru keabuan) tapi diredam agar menyatu dengan palet netral.
 val IncomeGreen: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color(0xFF7ED3A0) else Color(0xFF2B7450)
+    get() = if (LocalDarkTheme.current) Color(0xFF7ED3A0) else if (LocalCheerful.current) Color(0xFF24663F) else Color(0xFF2B7450)
 
 val ExpenseRed: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalDarkTheme.current) Color(0xFFFF8A80) else Color(0xFFB83E34)
+    get() = if (LocalDarkTheme.current) Color(0xFFFF8A80) else if (LocalCheerful.current) Color(0xFFA8352B) else Color(0xFFB83E34)
 
 val TransferBlue: Color
     @Composable @ReadOnlyComposable
@@ -155,18 +176,20 @@ private val DarkColors = darkColorScheme(
     outlineVariant = Color(0xFF3A3A3C),
 )
 
-// Ceria: latar dan garis ikut kebiruan supaya menyatu dengan dongker; hijau dan merah tetap sama.
+// Ceria: dasar putih supaya kartu pastel menonjol; hijau dan merah sedikit lebih gelap agar terbaca di atas pastel.
 private val CheerLightColors = LightColors.copy(
     primary = Dongker,
-    primaryContainer = Color(0xFFD5E0EC),
+    primaryContainer = Color(0xFFD3ECFB),
     onPrimaryContainer = Dongker,
     secondary = Color(0xFF3F5873),
-    secondaryContainer = Color(0xFFDDE6F0),
+    secondaryContainer = Color(0xFFD3ECFB),
     onSecondaryContainer = Dongker,
-    background = Color(0xFFEFF3F7),
-    surface = Color(0xFFF6F8FB),
+    tertiary = Color(0xFF24663F),
+    error = Color(0xFFA8352B),
+    background = Color.White,
+    surface = Color.White,
     surfaceVariant = Color(0xFFE6ECF2),
-    onSurfaceVariant = Color(0xFF586270),
+    onSurfaceVariant = Color(0xFF4A5A6B),
     surfaceContainerLow = Color(0xFFFAFCFE),
     surfaceContainer = Color(0xFFEAEFF5),
     surfaceContainerHigh = Color(0xFFF4F7FA),

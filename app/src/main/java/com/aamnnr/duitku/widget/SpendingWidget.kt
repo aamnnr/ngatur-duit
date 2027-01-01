@@ -113,8 +113,8 @@ class SpendingWidget : GlanceAppWidget() {
 
     @Composable
     private fun Content(context: Context, d: SpendingData, period: Period) {
-        val ink = ColorProvider(Color(0xFFF5F5F7))
-        val muted = ColorProvider(Color(0xFFF5F5F7).copy(alpha = 0.65f))
+        val ink = ColorProvider(widgetInk(d.cheerful))
+        val muted = ColorProvider(widgetInk(d.cheerful).copy(alpha = if (d.cheerful) 0.85f else 0.65f))
         val small = LocalSize.current.width < WIDE.width
         val total = d.totals.getValue(period)
         fun money(v: Long, compact: Boolean = false) =
@@ -141,7 +141,7 @@ class SpendingWidget : GlanceAppWidget() {
                 Text("Duitku", style = TextStyle(color = muted, fontSize = 12.sp), modifier = GlanceModifier.defaultWeight())
                 Period.entries.forEach { p ->
                     Spacer(GlanceModifier.width(4.dp))
-                    Chip(p.chip, selected = p == period, action = selectAction(p))
+                    Chip(p.chip, selected = p == period, cheerful = d.cheerful, action = selectAction(p))
                 }
             }
             Spacer(GlanceModifier.height(10.dp))
@@ -157,7 +157,7 @@ class SpendingWidget : GlanceAppWidget() {
                         "${p.chip}: ${money(d.totals.getValue(p).expense, compact = true)}",
                         style = TextStyle(color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
                         modifier = GlanceModifier.defaultWeight().cornerRadius(12.dp)
-                            .background(ColorProvider(Color(0x1FFFFFFF))).padding(vertical = 6.dp)
+                            .background(ColorProvider(widgetChip(d.cheerful))).padding(vertical = 6.dp)
                             .clickable(selectAction(p)),
                     )
                 }
@@ -175,16 +175,16 @@ class SpendingWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Chip(label: String, selected: Boolean, action: androidx.glance.action.Action) {
+    private fun Chip(label: String, selected: Boolean, cheerful: Boolean, action: androidx.glance.action.Action) {
         Text(
             label,
             style = TextStyle(
-                color = ColorProvider(if (selected) Color(0xFF1C1C1E) else Color(0xFFF5F5F7)),
+                color = ColorProvider(if (!selected) widgetInk(cheerful) else if (cheerful) Color.White else Color(0xFF1C1C1E)),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
             ),
             modifier = GlanceModifier.cornerRadius(50.dp)
-                .background(ColorProvider(if (selected) Color(0xFFF2F2F7) else Color(0x22FFFFFF)))
+                .background(ColorProvider(if (!selected) widgetChip(cheerful) else if (cheerful) com.aamnnr.duitku.ui.theme.Dongker else Color(0xFFF2F2F7)))
                 .padding(horizontal = 10.dp, vertical = 5.dp)
                 .clickable(action),
         )

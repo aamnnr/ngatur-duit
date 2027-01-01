@@ -8,9 +8,9 @@ Semua fitur di [PRD.md](PRD.md) sudah dibuat dan terkompilasi; uji menyeluruh di
 - Pencatatan offline: transaksi, transfer, dompet (kartu dengan 4 digit akhir & institusi), kategori, multi-profil, riwayat, foto struk
 - Analisa: Beranda, Insight, proyeksi, ekspor CSV/PDF
 - Rencana (satu halaman): alokasi gaji bersih 50/30/20 dengan periode mengikuti tanggal gajian, batas bulanan, anggaran per kategori, target tabungan, tagihan rutin, kalkulator realita
-- Otomatisasi: auto-import notifikasi bank/e-wallet, scan struk & asisten AI (Gemini lewat Cloudflare Worker), ketik cepat, Bagikan ke Duitku, Inbox, input suara
+- Otomatisasi: auto-import notifikasi bank/e-wallet, scan struk & asisten AI (Gemini lewat Cloudflare Worker), ketik cepat, Bagikan ke Duitku, Inbox, catat suara (beberapa transaksi sekaligus)
 - Data & keamanan: semua data di HP (tanpa akun & database cloud), backup otomatis harian ke folder pilihan, PIN & sidik jari, backup/restore JSON
-- Kenyamanan: dua suasana tampilan (Ceria dan Tenang) dengan maskot Koko dan ikon berkarakter ([DESIGN.md](DESIGN.md)), widget saldo & widget pengeluaran (hari/minggu/bulan), pengingat malam, ringkasan mingguan/bulanan & tagihan, streak, peringatan anggaran, sembunyikan saldo
+- Kenyamanan: perkenalan untuk pengguna baru, halaman Semua menu dengan pencarian, papan angka dengan hitungan, dua suasana tampilan (Ceria dan Tenang) dengan maskot Tupi dan ikon berkarakter ([DESIGN.md](DESIGN.md)), widget saldo & widget pengeluaran (hari/minggu/bulan), pengingat malam, ringkasan mingguan/bulanan & tagihan, streak, peringatan anggaran, sembunyikan saldo
 
 ## Setup & build
 Butuh JDK 17+ dan Android SDK (platform 36).

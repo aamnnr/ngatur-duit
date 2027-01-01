@@ -53,12 +53,12 @@ fun SkeletonCard(height: Int, modifier: Modifier = Modifier, radius: Int = 16) {
     SkeletonBox(modifier.fillMaxWidth().height(height.dp), RoundedCornerShape(radius.dp))
 }
 
-/** Bentuk Beranda: header, saldo, kartu dompet, progres, aksi cepat, riwayat. */
+/** Bentuk Beranda: kepala, pintasan, progres, riwayat. */
 @Composable
 fun HomeSkeleton(bottom: PaddingValues = PaddingValues()) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom)) {
-        // Di Ceria kepala layar langsung dongker supaya tidak berkedip dari terang ke gelap.
-        if (LocalCheerful.current) Box(Modifier.fillMaxWidth().height(280.dp).background(HeroBg))
+        // Di Ceria kepala layar langsung berwarna langit supaya tidak berkedip dari terang ke gelap.
+        if (LocalCheerful.current) Box(Modifier.fillMaxWidth().height(400.dp).background(HeroBg))
         else Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             SkeletonBox(Modifier.size(48.dp), CircleShape)
             Spacer(Modifier.width(12.dp))
@@ -73,7 +73,6 @@ fun HomeSkeleton(bottom: PaddingValues = PaddingValues()) {
             SkeletonLine(0.65f, 30)
             SkeletonLine(0.5f, 10)
         }
-        SkeletonCard(200, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp), radius = 20)
         SkeletonCard(96, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
         Spacer(Modifier.height(16.dp))
         repeat(3) { SkeletonTransactionRow() }
@@ -88,7 +87,6 @@ fun WalletsSkeleton() {
             SkeletonLine(0.4f, 22)
             SkeletonLine(0.3f, 10)
         }
-        SkeletonCard(200, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp), radius = 20)
         Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             repeat(4) { SkeletonBox(Modifier.size(52.dp), CircleShape) }
         }

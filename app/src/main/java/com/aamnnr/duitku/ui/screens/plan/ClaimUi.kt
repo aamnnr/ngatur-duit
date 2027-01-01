@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.ui.theme.Tone
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,7 +56,7 @@ data class ClaimForm(val kind: ClaimKind, val person: String, val note: String, 
 /** Kartu "Piutang & titipan" di Rencana. */
 @Composable
 internal fun ClaimCard(s: ClaimSummary, onAdd: () -> Unit, onOpen: (ClaimProgress) -> Unit) {
-    KopiCard(Modifier.fillMaxWidth()) {
+    KopiCard(Modifier.fillMaxWidth(), tone = Tone.AQUA) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Piutang & titipan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButton(onClick = onAdd) { Text("+ Catat") }

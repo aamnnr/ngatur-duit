@@ -116,7 +116,7 @@ fun systemReduceMotion(): Boolean {
 
 // ---- Pegas ----
 
-/** Pegas tanpa pantulan untuk respons sentuhan; langsung ke tujuan bila animasi dikurangi. Hanya Koko yang memantul. */
+/** Pegas tanpa pantulan untuk respons sentuhan; langsung ke tujuan bila animasi dikurangi. Hanya Tupi yang memantul. */
 @Composable
 @ReadOnlyComposable
 fun <T> softSpring(

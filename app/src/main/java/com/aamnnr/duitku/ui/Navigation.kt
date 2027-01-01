@@ -1,5 +1,8 @@
 package com.aamnnr.duitku.ui
 
+import com.aamnnr.duitku.ui.screens.voice.VoiceScreen
+import com.aamnnr.duitku.ui.screens.menu.MenuItem
+import com.aamnnr.duitku.ui.screens.menu.AllMenuScreen
 import com.aamnnr.duitku.ui.theme.OnAddButton
 import com.aamnnr.duitku.ui.theme.AddButtonBg
 import com.aamnnr.duitku.ui.components.LocalCelebration
@@ -33,7 +36,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,20 +45,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,7 +65,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -107,7 +102,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
@@ -161,6 +155,8 @@ object Routes {
     const val WALLETS = "wallets"
     const val CATEGORIES = "categories"
     const val INBOX = "inbox"
+    const val MENU = "menu"
+    const val VOICE = "voice"
     const val ASSISTANT = "assistant"
     const val SCAN = "scan?image={image}"
 
@@ -293,19 +289,25 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
         }
     }
 
-    // Catat dengan suara: pengenal suara Android → [quickEntry].
-    val voice = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(quickEntry)
-    }
-    val startVoice: () -> Unit = {
-        val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
-            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Sebutkan transaksi, mis. \"kopi 25 ribu\"")
-        runCatching { voice.launch(intent) }.onFailure {
-            undo.run("Pengenal suara tidak tersedia di HP ini.") {}
+    // Semua menu → layarnya; bagian di dalam layar dititipkan lewat menuFocus.
+    val openMenu: (MenuItem) -> Unit = { m ->
+        fun focus(go: () -> Unit) { container.menuFocus.value = m.name; go() }
+        when (m) {
+            MenuItem.RECORD -> nav.navigate(Routes.transaction(mode = FormMode.EXPENSE))
+            MenuItem.VOICE -> nav.navigate(Routes.VOICE)
+            MenuItem.SCAN -> nav.navigate(Routes.scan())
+            MenuItem.ASSISTANT -> nav.navigate(Routes.ASSISTANT)
+            MenuItem.TRANSFER -> nav.navigate(Routes.transaction(mode = FormMode.TRANSFER))
+            MenuItem.INBOX -> nav.navigate(Routes.INBOX)
+            MenuItem.ALLOCATION, MenuItem.BUDGETS, MenuItem.GOALS, MenuItem.SINKING, MenuItem.BILLS, MenuItem.DEBTS, MenuItem.CLAIMS ->
+                focus { nav.switchTab(Routes.PLAN) }
+            MenuItem.SAFE, MenuItem.CAN_BUY -> focus { nav.popBackStack(Routes.HOME, inclusive = false) }
+            MenuItem.NET_WORTH, MenuItem.WALLETS -> nav.switchTab(Routes.WALLETS)
+            MenuItem.INSIGHT, MenuItem.EXPORT -> nav.switchTab(Routes.INSIGHT)
+            MenuItem.HISTORY -> nav.navigate(Routes.history())
+            MenuItem.REALITY -> nav.navigate(Routes.REALITY)
+            MenuItem.CATEGORIES -> nav.navigate(Routes.CATEGORIES)
+            MenuItem.PROFILES, MenuItem.BACKUP, MenuItem.SECURITY, MenuItem.AUTOMATION, MenuItem.MOOD -> focus { nav.navigate(Routes.SETTINGS) }
         }
     }
 
@@ -334,16 +336,12 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                     HomeScreen(
                         onOpenTransaction = openTx,
                         onSeeAll = { nav.navigate(Routes.history()) },
-                        onOpenWallet = {
-                            container.walletSelection.value = it
-                            nav.switchTab(Routes.WALLETS)
-                        },
                         onOpenProfile = { nav.navigate(Routes.SETTINGS) },
                         onOpenInbox = { nav.navigate(Routes.INBOX) },
                         onTransfer = { nav.navigate(Routes.transaction(mode = FormMode.TRANSFER)) },
                         onScan = { nav.navigate(Routes.scan()) },
-                        onBills = { nav.navigate(Routes.transaction(mode = FormMode.EXPENSE, note = "Tagihan")) },
-                        onInsight = { nav.switchTab(Routes.INSIGHT) },
+                        onVoice = { nav.navigate(Routes.VOICE) },
+                        onAllMenu = { nav.navigate(Routes.MENU) },
                         onPlan = { nav.switchTab(Routes.PLAN) },
                     )
                 }
@@ -428,6 +426,8 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                         onHistory = { nav.navigate(Routes.history(walletId = it)) },
                     )
                 }
+                screen(Routes.MENU) { AllMenuScreen(onBack = { nav.popBackStack() }, onOpen = openMenu) }
+                screen(Routes.VOICE) { VoiceScreen(onBack = { nav.popBackStack() }) }
                 screen(Routes.CATEGORIES) { CategoriesScreen(onBack = { nav.popBackStack() }) }
                 screen(Routes.INBOX) {
                     InboxScreen(
@@ -476,7 +476,7 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showBar) 92.dp else 8.dp),
             )
-            CelebrationOverlay(celebration)
+            CelebrationOverlay(celebration, Modifier.align(Alignment.TopCenter))
         }
 
         if (showAdd) {
@@ -492,7 +492,7 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
                     nav.navigate(Routes.ASSISTANT)
                 },
                 onVoice = {
-                    startVoice()
+                    nav.navigate(Routes.VOICE)
                 },
                 onQuickText = { text ->
                     quickEntry(text)
@@ -514,10 +514,14 @@ private fun optionalArg(name: String) = navArgument(name) {
     defaultValue = null
 }
 
-private fun NavHostController.switchTab(route: String) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+private fun NavHostController.switchTab(route: String) {
+    // Dari layar di atas tab (Semua menu, Pengaturan): tutup dulu, supaya tab Beranda tidak membukanya lagi nanti.
+    if (currentDestination?.route !in tabRoutes) popBackStack(graph.findStartDestination().id, inclusive = false)
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 /** Durasi transisi dorong (buka layar baru / kembali). */
@@ -541,7 +545,7 @@ private val NavBackStackEntry.motion: ScreenMotion
         Routes.TRANSACTION ->
             if (arguments?.getString("id") != null || arguments?.getString("draftId") != null) ScreenMotion.CONTAINER else ScreenMotion.SHEET
         Routes.REALITY -> ScreenMotion.CONTAINER
-        Routes.ASSISTANT, Routes.SCAN -> ScreenMotion.SHEET
+        Routes.ASSISTANT, Routes.SCAN, Routes.VOICE -> ScreenMotion.SHEET
         else -> ScreenMotion.PUSH
     }
 

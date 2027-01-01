@@ -1,5 +1,12 @@
 package com.aamnnr.duitku.ui.screens.more
 
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import com.aamnnr.duitku.ui.screens.menu.MenuItem
 import com.aamnnr.duitku.ui.components.systemReduceMotion
 import com.aamnnr.duitku.ui.components.sharedContainer
 import com.aamnnr.duitku.ui.components.AVATAR_KEY
@@ -152,7 +159,19 @@ fun SettingsScreen(
     var limitDialog by remember { mutableStateOf(false) }
     var paydayDialog by remember { mutableStateOf(false) }
     StatusBarIcons(lightIcons = false)
+    val menuFocus = com.aamnnr.duitku.ui.appContainer().menuFocus
+    var focusGroup by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        when (menuFocus.value) {
+            MenuItem.MOOD.name -> moodDialog = true
+            MenuItem.PROFILES.name -> profileDialog = true
+            MenuItem.BACKUP.name, MenuItem.SECURITY.name -> focusGroup = "Keamanan dan data"
+            MenuItem.AUTOMATION.name -> focusGroup = "Otomatis"
+        }
+        menuFocus.value = null
+    }
 
+    CompositionLocalProvider(LocalFocusGroup provides focusGroup) {
     Column(
         Modifier
             .fillMaxSize()
@@ -258,6 +277,7 @@ fun SettingsScreen(
             SettingRow(Icons.Outlined.Info, "Duitku ${BuildConfig.VERSION_NAME}", value = "Data tersimpan di perangkat ini")
         }
         Spacer(Modifier.height(16.dp))
+    }
     }
 
     if (profileDialog) {
@@ -381,6 +401,9 @@ fun SettingsScreen(
     }
 }
 
+/** Judul kelompok yang dituju dari Semua menu. */
+internal val LocalFocusGroup = staticCompositionLocalOf<String?> { null }
+
 @Composable
 internal fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     Text(
@@ -389,8 +412,16 @@ internal fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
     )
+    val bring = remember { BringIntoViewRequester() }
+    val focused = LocalFocusGroup.current == title
+    LaunchedEffect(focused) {
+        if (focused) {
+            delay(250) // setelah layar selesai masuk
+            bring.bringIntoView()
+        }
+    }
     Column(
-        Modifier.fillMaxWidth().cardSurface(),
+        Modifier.fillMaxWidth().bringIntoViewRequester(bring).cardSurface(),
         content = content,
     )
 }

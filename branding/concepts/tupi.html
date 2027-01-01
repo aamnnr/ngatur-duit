@@ -1,0 +1,115 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duitku: Tupi versi 2</title>
+<style>
+@font-face{font-family:PJS;src:url(../../app/src/main/res/font/plus_jakarta_sans.ttf);font-weight:200 800}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#12304F;font:15px/1.5 PJS,system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:20px 20px 36px}h1{font-size:24px;font-weight:600;margin:0 0 2px}p{margin:0;color:#4A6078}
+.stage{background:#A6DCFA;border-radius:24px;overflow:hidden;transition:background .6s;cursor:pointer;border:0;padding:0;width:100%;display:block;margin:14px 0 10px;touch-action:manipulation}
+.stage svg{display:block;width:100%;height:min(48vh,400px)}.malam .stage,.malam .k{background:#5E7FA6}
+#ket{min-height:46px}.b{display:flex;flex-wrap:wrap;gap:8px}.b button{font:inherit;font-weight:500;min-height:44px;padding:0 15px;border-radius:12px;border:0;background:#E6F4FD;color:#12304F;cursor:pointer}
+.b button[aria-pressed=true]{background:#12355B;color:#fff}button:focus-visible{outline:3px solid #12355B;outline-offset:2px}
+.b.o{margin-top:12px}.b.o button{background:#fff;box-shadow:inset 0 0 0 1.5px #C4D6E4}.b.o button[aria-pressed=true]{background:#12355B}
+.u{display:flex;gap:16px;align-items:end;margin-top:18px}.k{background:#A6DCFA;border-radius:22%;overflow:hidden;transition:background .6s}.k svg{display:block;width:100%;height:100%}.u span{display:block;font-size:13px;color:#4A6078;margin-top:4px}
+</style><main><h1>Tupi, tupai penabung</h1><p>Pilih momennya, atau ketuk Tupi. Matanya mengikuti kursor atau jarimu.</p>
+<button class="stage" id="s" aria-label="Ketuk Tupi"></button><p id="ket"></p><div class="b" id="m"></div>
+<div class="b o"><button id="semua" aria-pressed="false">Putar semua</button><button id="lambat" aria-pressed="false">Gerak lambat</button><button id="kurangi" aria-pressed="false">Kurangi animasi</button></div>
+<div class="u"><div><div class="k" id="k1" style="width:112px;height:112px"></div><span>Di Beranda</span></div><div><div class="k" id="k2" style="width:64px;height:64px"></div><span>Ikon aplikasi</span></div><div><div class="k" id="k3" style="width:40px;height:40px"></div><span>Terkecil</span></div></div></main>
+<script>
+const K='#1E2A38',FUR='#BC7442',FURD='#8C502D',CREAM='#FCEBD5',$=s=>document.querySelector(s),sin=Math.sin,lerp=(a,b,t)=>a+(b-a)*t;
+// Pose = angka sasaran. Tiap angka dikejar pegas, jadi gerak selalu bersambung walau momennya berganti di tengah jalan.
+// t0..t4 = arah ekor (derajat) dari pangkal ke ujung; makin ke ujung pegasnya makin lemah, sehingga ujungnya menyusul.
+const DIAM={y:0,sq:1,lean:0,hx:0,hy:0,hr:0,el:0,er:0,es:1,lx:48,ly:100,rx:64,ry:100,t0:-6,t1:-54,t2:-104,t3:-88,t4:-34,tl:1,tw:1,m:0,gx:0,gy:0,brow:0,smile:1,open:0,coin:0,cx:56,cy:96,nota:0,blush:.5};
+const KS={m:125,t0:170,t1:125,t2:95,t3:72,t4:56,lx:250,ly:250,rx:250,ry:250,y:330,sq:330,gx:380,gy:380,es:300,el:200,er:170,nota:220,coin:420,blush:90,brow:260,smile:260,open:320};
+const ZS={m:.78,t0:.62,t1:.52,t2:.48,t3:.42,t4:.36,gx:1,gy:1,nota:.75,coin:.8,y:.5,sq:.42,lx:.66,ly:.66,rx:.62,ry:.62,el:.38,er:.34,blush:1,smile:.8,open:.75};
+let P={...DIAM},S={...DIAM},V=Object.fromEntries(Object.keys(DIAM).map(k=>[k,0]));
+let now='',T=0,clock=0,eye='buka',layer='belakang',blink=0,nextBlink=2.4,nextFlick=3.5,gaze=[0,0],q=[],still=false,slow=false,baris=0,hujan=-1,suara=0,zz=0;
+// Jalur ekor untuk pose yang dipeluk: titik-titik kurva dan tebalnya dari pangkal ke ujung.
+const PELUK={p:[[78,100],[95,95],[106,103],[97,112],[76,112],[59,107],[54,96],[56,86],[61,79]],w:[7,10,12,13,14.5,16.5,17,14.5,8]},SELIMUT={p:[[78,98],[98,91],[111,98],[104,110],[80,113.5],[52,114],[27,110],[13,99],[13,87]],w:[7,11,14.500,16,17,16.500,14,10,4]};
+let jalur=PELUK;const TUTUP={t0:-18,t1:-72,t2:-155,t3:-191,t4:-200,tl:1.17,tw:1.1};
+// Momen: n nama, d durasi (0 = bertahan), k keterangan, f(t) mengatur pose sasaran pada detik ke-t.
+const M={
+sapa:{n:'Menyapa',d:2.3,k:'Ancang-ancang sebentar, lalu melambai. Ekornya ikut mengibas dan ujungnya menyusul.',f:t=>{if(t<.13)return{sq:.9,hy:3,lx:42,ly:104};const a=t<1.75,w=sin((t-.13)*17);return{sq:1.015,lean:a?3:0,hr:a?-6+w*1.5:0,eye:t>.3&&a?'senang':'buka',open:a?1:0,lx:a?8+w*6:48,ly:a?66-Math.abs(w)*2:100,el:a?w*5:0,...wag(t,a?15:0,8.5),blush:.8}}},
+simpan:{n:'Transaksi tersimpan',d:1.5,k:'Melihat koin jatuh, menangkapnya, lalu memeluknya ke dada. Selesai dalam 1,5 detik.',f:t=>{
+ if(t<.42){const u=t/.42;return{set:{cx:56,cy:lerp(-34,92,u*u),coin:1},gy:-3.2,hr:0,hy:-2,sq:1.03,lx:42,ly:82,rx:70,ry:82,open:.5,es:1.1}}
+ const h=t<1.12;return{sq:t<.54?.88:1.01,hy:h?3:0,hr:h?-6:0,lean:h?2:0,lx:h?50:48,ly:h?97:100,rx:h?63:64,ry:h?99:100,cx:56,cy:94,coin:h?1:0,eye:'senang',open:h?.35:.9,tw:t<.8?1.22:1.05,t3:-96,t4:-40,blush:1}}},
+tutup:{n:'Sembunyikan saldo',d:0,k:'Ekornya melingkar ke depan dan menutupi mata. Tidak mengintip.',f:t=>({layer:'depan',...TUTUP,hy:5,hr:3,eye:'pejam',smile:.8,sq:t<.12?.94:1,el:-8,er:8,lx:46,ly:97,rx:67,ry:96,t4:-198+sin(t*2.1)*5})},
+dengar:{n:'Mendengarkan suara',d:0,k:'Condong ke arah suara, tangan di dekat telinga. Telinganya bergerak mengikuti keras-pelannya suara.',f:t=>{const v=suaraPada(t);return{lean:-5,hr:-9+v*2,hx:-3,el:-5-v*6,er:3+v*5,es:1.1+v*.16,lx:17,ly:58,rx:62,ry:101,gx:-2.4,gy:-.4,suara:v,open:0,smile:.8,...wag(t,4,2.2)}}},
+struk:{n:'Membaca struk',d:3.9,k:'Memegang struknya dan membaca baris demi baris dari kiri ke kanan, lalu mengangguk.',f:t=>{const r=t-.45,i=Math.min(3,Math.max(0,Math.floor(r/.68))),u=Math.min(1,Math.max(0,(r/.68)%1*1.25)),ok=r>2.72;return{nota:t<3.55?1:0,lx:35,ly:96,rx:77,ry:96,hy:ok?(t<3.3?6:1):2+i*1.1,hr:ok?0:lerp(-3,3,u),gx:ok?0:r>0?lerp(-2.8,2.8,u):0,gy:ok?0:3.2,baris:r<0?0:ok?4:i+u,eye:ok?'senang':'buka',open:ok?.7:0,...wag(t,3,2)}}},
+cemas:{n:'Hampir lewat batas',d:0,k:'Menarik ekornya ke depan perut, lalu merangkulnya seperti boneka. Telinganya turun dan matanya melirik gelisah.',f:t=>({layer:'depan',jalur:PELUK,...(t<.2?{rx:91,ry:86,lx:50,ly:98}:{m:1,lx:49,ly:103,rx:64,ry:103}),el:-38,er:38,es:.94,hy:2,hr:sin(t*1.3)*2,brow:1,smile:-.75,blush:.2,sq:.97,gx:t%3.2<1.5?-2.2:2.2,gy:.6,lean:t>.35&&t<1.15?sin(t*58)*1.1:0})},
+target:{n:'Target tercapai',d:3.5,k:'Jongkok, melompat, dan melempar koin di tengah hujan koin. Telinga dan ekornya tertinggal saat naik.',f:t=>{const c=.78,u=(t%c)/c,on=t<c*4,air=u>.2&&u<.78,a=(u-.2)/.58;if(!on)return{eye:'senang',open:.9,blush:1,hujan:t,coin:0};
+ return{y:air?-30*4*a*(1-a):0,sq:u<.2?.86:air?1.07:.9,lx:air?17:30,ly:air?62:82,rx:air?95:82,ry:air?62:82,el:air?-12:6,er:air?12:-6,hr:sin(t*4)*4,eye:'senang',open:1,blush:1,hujan:t,set:{coin:1,cx:56,cy:-8-32*4*u*(1-u)},t1:air?-40:-72,t2:air?-70:-112,t3:air?-48:-88,t4:air?0:-34,tw:1.12}}},
+tidur:{n:'Larut malam',d:0,k:'Menguap dulu, lalu meringkuk berselimut ekornya sendiri. Napasnya pelan.',f:t=>{if(t<1.1)return{eye:'pejam',open:t>.15&&t<.85?1.25:0,hy:-3,hr:-5,ry:84,rx:66,sq:1.03,el:-10,er:10,malam:1};const n=sin((t-1.1)*1.7);return{layer:'selimut',jalur:SELIMUT,m:1,tw:1+n*.025,hy:19+n*1.2,hx:-1,hr:-6,el:-24,er:20,es:.95,sq:.93+n*.012,eye:'pejam',smile:.5,lx:46,ly:104,rx:66,ry:104,zz:t-1.1,malam:1}}}};
+function wag(t,a,w){return{t0:-6+sin(t*w)*a*.4,t1:-54+sin(t*w)*a*.8,t2:-104+sin(t*w)*a,t3:-88+sin(t*w)*a*1.2,t4:-34+sin(t*w)*a*1.3}}
+function suaraPada(t){return Math.abs(sin(t*5.3)*.6+sin(t*8.9+1)*.4)*(sin(t*1.1)>-.55?1:.12)}
+function tick(dt){
+ clock+=dt;if(now)T+=dt;const m=M[now],o=m?m.f(T):{};
+ P={...DIAM};if(!m){Object.assign(P,wag(clock,3,1.5));P.sq=1+sin(clock*2)*.008;P.gx=gaze[0];P.gy=gaze[1];P.hr=gaze[0]*1.1;
+  if(clock>nextFlick){const u=clock-nextFlick;if(u<.1)P.er=16;else if(u<.22)P.t4=-80;else if(u>.3)nextFlick=clock+3+Math.random()*4}}
+ eye=o.eye||'buka';if(o.layer)layer=o.jalur&&S.m<.3&&layer=='belakang'?layer:o.layer;else if(Math.abs(S.t2-P.t2)<45&&S.m<.22)layer='belakang';if(o.jalur)jalur=o.jalur;baris=o.baris||0;hujan=o.hujan??-1;suara=o.suara||0;zz=o.zz||0;
+ for(const k in o)if(k in DIAM)P[k]=o[k];
+ if(still){for(const k in DIAM){S[k]=['brow','smile','open','blush'].includes(k)?P[k]:DIAM[k];V[k]=0}layer='belakang';hujan=-1;zz=0;if(now=='struk'){S.nota=1;S.gy=3;baris=4;S.lx=35;S.ly=96;S.rx=77;S.ry=96}blink=0}
+ else{const n=Math.max(1,Math.ceil(dt/.006)),h=dt/n;for(let i=0;i<n;i++)for(const k in DIAM){const ks=KS[k]||210,z=ZS[k]??.58;let acc=ks*(P[k]-S[k])-2*z*Math.sqrt(ks)*V[k];
+   // Gerak naik-turun badan ikut menarik ekor dan telinga.
+   if(k=='t3'||k=='t4')acc+=V.y*(k=='t4'?9:5);if(k=='el')acc+=V.y*3;if(k=='er')acc-=V.y*3;V[k]+=acc*h;S[k]+=V[k]*h}
+  if(o.set)for(const k in o.set){S[k]=o.set[k];V[k]=0}
+  if(clock>nextBlink){const u=(clock-nextBlink)/.17;blink=u<1?sin(u*Math.PI):0;if(u>=1)nextBlink=clock+2+Math.random()*3.5}}
+ document.body.classList.toggle('malam',!!o.malam);
+ if(m&&(m.d||semua.ariaPressed=='true')&&T>(m.d||3.4)){if(q.length)set(q.shift());else{semua.ariaPressed='false';set('')}}}
+const n1=x=>x.toFixed(1),pt=p=>n1(p[0])+' '+n1(p[1]);
+function halus(a){let d='M'+pt([(a[0][0]+a.at(-1)[0])/2,(a[0][1]+a.at(-1)[1])/2]);a.forEach((p,i)=>{const r=a[(i+1)%a.length];d+='Q'+pt(p)+' '+pt([(p[0]+r[0])/2,(p[1]+r[1])/2])});return d+'Z'}
+// Membagi kurva menjadi titik berjarak sama (Catmull-Rom), sekali per jalur.
+function sepanjang(j){if(j.s)return j.s;const q=j.p.map((p,i)=>[...p,j.w[i]]),d=[];for(let i=0;i<q.length-1;i++)for(let u=0;u<1;u+=.04){const a=q[Math.max(0,i-1)],b=q[i],c=q[i+1],e=q[Math.min(q.length-1,i+2)];d.push([0,1,2].map(k=>.5*(2*b[k]+(c[k]-a[k])*u+(2*a[k]-5*b[k]+4*c[k]-e[k])*u*u+(3*b[k]-a[k]-3*c[k]+e[k])*u*u*u)))}d.push(q.at(-1));
+ const l=[0];for(let i=1;i<d.length;i++)l.push(l[i-1]+Math.hypot(d[i][0]-d[i-1][0],d[i][1]-d[i-1][1]));let k=0;return j.s=Array.from({length:85},(_,i)=>{const g=l.at(-1)*i/84;while(k<l.length-2&&l[k+1]<g)k++;const u=(g-l[k])/((l[k+1]-l[k])||1);return d[k].map((v,n)=>lerp(v,d[k+1][n],Math.min(1,u)))})}
+function ekor(dari=0){const N=84,L=124*S.tl,A=[S.t0,S.t1,S.t2,S.t3,S.t4];let x=76,y=109;const sp=[];for(let i=0;i<=N;i++){const t=i/N,f=Math.min(3.999,t*4),j=Math.floor(f),u=f-j,e=u*.65+u*u*(3-2*u)*.35,a=lerp(A[j],A[j+1],e)*Math.PI/180;sp.push([x,y,a,t]);x+=Math.cos(a)*L/N;y+=sin(a)*L/N}
+ // Pose dipeluk: tiap titik ekor bergeser dari ayunan bebas ke kurva rancangan, ujungnya sedikit menyusul.
+ const mx=i=>Math.max(0,Math.min(1.04,S.m*1.25-.25*i/N)),kv=S.m>.005?sepanjang(jalur):null;if(kv)sp.forEach((p,i)=>{const u=mx(i);p[0]=lerp(p[0],kv[i][0],u);p[1]=lerp(p[1],kv[i][1],u)});
+ const arah=sp.map((_,i)=>{const p=sp[Math.max(0,i-1)],n=sp[Math.min(N,i+1)];return Math.atan2(n[1]-p[1],n[0]-p[0])});sp.forEach((p,i)=>p[2]=arah[i]);
+ const bentuk=(a,b,w)=>{const l=[],r=[];sp.forEach(([x,y,g,t])=>{if(t<a||t>b)return;const u=(t-a)/(b-a),v=w(t,u),nx=-sin(g)*v,ny=Math.cos(g)*v;l.push([x+nx,y+ny]);r.unshift([x-nx,y-ny])});return halus([...l,...r])};
+ const W0=t=>S.tw*(8+15*sin(Math.PI*Math.min(1,t*.66+.02)))*Math.sqrt(Math.max(.02,1-Math.pow(t,6))),W=t=>{if(!kv)return W0(t);const i=Math.min(N,Math.round(t*N));return lerp(W0(t),kv[i][2]*S.tw,Math.min(1,mx(i)))},mulai=lerp(.14,.3,Math.min(1,Math.max(0,S.m)));
+ // Sapuan kuas: ruas bulat yang saling menumpuk, jadi tidak pernah terlipat di tikungan tajam.
+ const sapu=(a,b,w,c)=>{let d='';for(let i=0;i<N;i++){const [x,y,,t]=sp[i],q=sp[i+1];if(t<a||q[3]>b+.001)continue;d+=`<path d="M${x.toFixed(2)} ${y.toFixed(2)}L${q[0].toFixed(2)} ${q[1].toFixed(2)}" stroke-width="${(2*w((t+q[3])/2)).toFixed(2)}"/>`}return `<g fill="none" stroke="${c}" stroke-linecap="round">${d}</g>`};
+ // Warna tengah selalu digambar utuh dengan lebar yang sama, di belakang maupun di depan badan, supaya tidak ada sambungan.
+ const polos=t=>W(t)*.5*Math.pow(Math.max(0,sin(Math.PI*Math.min(1,Math.max(0,(t-mulai)/(.95-mulai))))),.6);
+ // Di tikungan tajam lebarnya dibatasi jari-jari lengkungan, lalu diratakan agar menyempit perlahan.
+ const sempit=sp.map(([,,a,t],i)=>{const p=sp[Math.max(0,i-1)],n=sp[Math.min(N,i+1)],R=(n[3]-p[3])*L/Math.max(.001,Math.abs(Math.atan2(sin(n[2]-p[2]),Math.cos(n[2]-p[2]))));return Math.min(1,R*.4/Math.max(.1,polos(t)))});
+ const rata=sempit.map((_,i)=>{let j=0,c=0;for(let k=-13;k<=13;k++)if(sempit[i+k]!=null){const b=14-Math.abs(k);j+=sempit[i+k]*b;c+=b}return j/c});
+ const tengah=t=>polos(t)*rata[Math.min(N,Math.round(t*N))];
+ const tepi=dari?sapu(dari+.14,.97,t=>W(t)+1.1*Math.min(1,Math.max(0,(t-dari-.16)/.15)),'#6B3A20'):'';
+ return `${tepi}<path d="${bentuk(dari,1,W)}" fill="url(#ge)"/>${sapu(dari?dari+.14:0,.97,W,'url(#ge)')}${sapu(mulai,.95,tengah,'#D9A06C')}`}
+function lengan(sx,sy,hx,hy,o){const dx=hx-sx,dy=hy-sy,d=Math.hypot(dx,dy)||1,b=Math.sqrt(Math.max(0,34*34-d*d))*.55,ex=(sx+hx)/2+o*Math.abs(dy/d)*b*.7+o*2,ey=(sy+hy)/2+Math.abs(dx/d)*b*.55+2;
+ // Lengan meruncing dari bahu ke pergelangan. Bayangan tepinya baru muncul setelah bahu, supaya bahunya menyatu dengan badan.
+ const q=Array.from({length:15},(_,i)=>{const t=i/14,u=1-t;return[u*u*sx+2*u*t*ex+t*t*hx,u*u*sy+2*u*t*ey+t*t*hy,t]}),garis=(c,w,a,op)=>`<g stroke="${c}" opacity="${op}" stroke-linecap="round">${q.slice(0,-1).map((p,i)=>p[2]<a?'':`<path d="M${p[0].toFixed(2)} ${p[1].toFixed(2)}L${q[i+1][0].toFixed(2)} ${q[i+1][1].toFixed(2)}" stroke-width="${w(p[2]).toFixed(2)}"/>`).join('')}</g>`;
+ const arah=Math.atan2(hy-ey,hx-ex)*180/Math.PI,w=t=>13-3*t;
+ return garis('#96592F',t=>w(t)+1.7*Math.min(1,(t-.28)/.25),.3,1)+garis(FUR,w,0,1)+`<g transform="translate(${n1(hx)} ${n1(hy)}) rotate(${n1(arah)})"><path d="M-3.500-5.200Q3-6.600 6.200-3.200Q8 0 6.200 3.200Q3 6.600-3.500 5.200Q-1.800 0-3.500-5.200Z" fill="#A4623A" stroke="#6B3A20" stroke-width="1" stroke-opacity=".7" stroke-linejoin="round"/><path d="M4.300-1.900h2.300M4.300 1.700h2.300" stroke="#5F341B" stroke-width="1.100" stroke-linecap="round"/></g>`}
+const koin=(x,y,s,r=12)=>s<.03?'':`<g transform="translate(${n1(x)} ${n1(y)}) scale(${Math.max(0,s).toFixed(2)})"><circle r="${r}" fill="#8F99A5"/><circle r="${r-1.7}" fill="#EEF1F4"/><path d="M-4-2v2.4M4-2v2.4M-3 4q3 3 6 0" stroke="${K}" stroke-width="1.9" stroke-linecap="round" fill="none"/></g>`;
+function kepala(){const gx=S.gx,gy=S.gy,ln=(d,w=3.2)=>`<path d="${d}" fill="none" stroke="${K}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+ const kuping=(s,r)=>`<g transform="translate(${56+s*23} 30) rotate(${n1(r)}) scale(${s} ${S.es.toFixed(3)})"><path d="M-11 15C-17-2-10-15 1-19C12-17 17-2 11 17Q0 24-11 15Z" fill="${FUR}"/><path d="M-6 7C-7-3-3-10 2-12.5C8-9 9-1 8.500 9Z" fill="#E9A98A"/><path d="M-4-17.5Q-1-24 0-29Q3-26 3.500-22Q5-24 7-25Q7-19 7-15.500Q1-20-4-17.500Z" fill="${FURD}"/></g>`;
+ const mata=s=>{const x=56+s*16.5,y=48;if(eye=='senang')return ln(`M${x-6} ${y+2.5}Q${x} ${y-7} ${x+6} ${y+2.5}`,3.6);if(eye=='pejam')return ln(`M${x-5.5} ${y}Q${x} ${y+6} ${x+5.5} ${y}`);
+  return `<g transform="translate(${n1(x+gx*.5)} ${n1(y+gy*.5)}) scale(1 ${Math.max(.08,1-blink).toFixed(2)})"><ellipse rx="5.8" ry="7" fill="${K}"/><circle cx="${n1(1.7+gx*.45)}" cy="${n1(-2.4+gy*.45)}" r="2.1" fill="#fff"/><circle cx="${n1(-1.8+gx*.45)}" cy="${n1(2.6+gy*.3)}" r="1" fill="#fff" opacity=".8"/></g>`};
+ const alis=s=>S.brow<.05?'':`<g opacity="${Math.min(1,S.brow).toFixed(2)}">${ln(`M${56+s*22} ${37.5}Q${56+s*17} ${34} ${56+s*11} ${33.5}`,2.8)}</g>`;
+ const o=Math.max(0,S.open),my=62+gy*.25,mx=56+gx*.35,mulut=o>.12?`<path d="M${n1(mx-7.5)} ${n1(my)}Q${n1(mx)} ${n1(my+2.5)} ${n1(mx+7.5)} ${n1(my)}Q${n1(mx+6.5)} ${n1(my+12*o)} ${n1(mx)} ${n1(my+12*o)}T${n1(mx-7.5)} ${n1(my)}Z" fill="#5A2530"/><path d="M${n1(mx-3)} ${n1(my+1)}h6v${n1(3.6*Math.min(1,o))}h-6z" fill="#fff"/><path d="M${n1(mx)} ${n1(my+1)}v3" stroke="#D9DDE2" stroke-width=".8"/>`:(S.smile>.3&&eye!='pejam'?`<path d="M${n1(mx-3.2)} ${n1(my+1.5)}h6.4v3.6q0 1.6-1.6 1.6h-3.2q-1.6 0-1.6-1.6z" fill="#fff" stroke="#D8C3A6" stroke-width=".7"/><path d="M${n1(mx)} ${n1(my+2)}v4" stroke="#D8C3A6" stroke-width=".8"/>`:'')+ln(`M${n1(mx-6.5)} ${n1(my+(S.smile<0?3:0))}Q${n1(mx-3)} ${n1(my+5*S.smile+(S.smile<0?2:0))} ${n1(mx)} ${n1(my+.8)}Q${n1(mx+3)} ${n1(my+5*S.smile+(S.smile<0?2:0))} ${n1(mx+6.5)} ${n1(my+(S.smile<0?3:0))}`,2.7);
+ return `<g transform="translate(${n1(S.hx)} ${n1(S.hy)}) rotate(${n1(S.hr)} 56 76)">${kuping(-1,S.el)}${kuping(1,S.er)}<path d="M56 17C79 17 91 30 92 47C101 57 97 74 81 78.5C73 81 65 81.5 56 81.5C47 81.5 39 81 31 78.5C15 74 11 57 20 47C21 30 33 17 56 17Z" fill="url(#gk)"/><path d="M50 19Q53 12 58 9Q57 13 60 15Q63 12 66 12Q63 16 63 20Z" fill="url(#gk)"/><g fill="${CREAM}"><ellipse cx="39.5" cy="47.5" rx="10.2" ry="11.4"/><ellipse cx="72.5" cy="47.5" rx="10.2" ry="11.4"/><path d="M56 53C52 50 47 51 43 55C31 51 20 57 21 66C23 75 40 79.5 56 79.5C72 79.5 89 75 91 66C92 57 81 51 69 55C65 51 60 50 56 53Z"/></g><path d="M56 20Q59 31 56 41Q53 31 56 20Z" fill="${FURD}" opacity=".75"/><path d="M46 22Q50 29 49 36Q44 30 46 22ZM66 22Q62 29 63 36Q68 30 66 22Z" fill="${FURD}" opacity=".45"/><g fill="#FF8F7A" opacity="${Math.max(0,Math.min(1,S.blush)).toFixed(2)}"><ellipse cx="29" cy="63" rx="6" ry="3.8"/><ellipse cx="83" cy="63" rx="6" ry="3.8"/></g>${mata(-1)}${mata(1)}${alis(-1)}${alis(1)}${mulut}<path d="M${n1(mx-3.8)} ${n1(my-7)}Q${n1(mx)} ${n1(my-9)} ${n1(mx+3.8)} ${n1(my-7)}Q${n1(mx+3)} ${n1(my-2.8)} ${n1(mx)} ${n1(my-2.4)}Q${n1(mx-3)} ${n1(my-2.8)} ${n1(mx-3.8)} ${n1(my-7)}Z" fill="${K}"/></g>`}
+function nota(){if(S.nota<.04)return'';const y=[88,95,102,109];return `<g transform="translate(56 92) scale(${Math.max(0,S.nota).toFixed(3)}) translate(-56 -92)"><path d="M35 79Q56 82 77 79V117l-5.2-3.6-5.3 3.6-5.2-3.6-5.3 3.6-5.2-3.6-5.3 3.6-5.2-3.6-5.3 3.6Z" fill="#FFFBF2" stroke="#E3D6B8" stroke-width="1"/>${y.map((v,i)=>{const u=Math.max(0,Math.min(1,baris-i));return `<path d="M43 ${v}h${i==3?16:26}" stroke="#DDD0AF" stroke-width="3.2" stroke-linecap="round"/>`+(u>0?`<path d="M43 ${v}h${n1((i==3?16:26)*u)}" stroke="#12355B" stroke-width="3.2" stroke-linecap="round"/>`:'')}).join('')}</g>`}
+function tupi(penuh){const sy=S.sq,sx=1+(1-sy)*.75,f=layer;
+ const badan=`<path d="M56 62C76 62 89 84 89 102C89 116 76 121 56 121C36 121 23 116 23 102C23 84 36 62 56 62Z" fill="url(#gb)"/><path d="M56 78C68 78 75 90 75 102C75 114 67 118 56 118C45 118 37 114 37 102C37 90 44 78 56 78Z" fill="${CREAM}"/>`;
+ const syal=`<path d="M70 84Q80 92 77 104Q73 106 69 103Q69 94 63 88Z" fill="#0E2A49"/><path d="M33 74Q56 92 79 74Q83 79 80 84Q56 103 32 84Q29 79 33 74Z" fill="#17406D"/><path d="M36 83Q56 97 76 83" stroke="#A6DCFA" stroke-width="1.8" fill="none" opacity=".75" stroke-linecap="round"/>`;
+ const kaki=`<g fill="${FURD}"><path d="M28 120Q27 112 38 112Q49 112 50 120Q49 124 39 124T28 120Z"/><path d="M62 120Q63 112 74 112Q85 112 84 120Q83 124 73 124T62 120Z"/></g>`;
+ const g=`translate(0 ${n1(S.y)}) rotate(${n1(S.lean)} 56 122) translate(56 122) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(-56 -122)`;
+ const bayang=1+S.y/70,tangan=lengan(32.5,90,S.lx,S.ly,-1)+lengan(79.5,90,S.rx,S.ry,1);
+ return (penuh?`<ellipse cx="62" cy="124" rx="${n1(44*bayang)}" ry="${n1(5*bayang)}" fill="#12355B" opacity="${(.16*bayang).toFixed(2)}"/>`:'')+
+ `<g transform="${g}">${ekor()}${badan}${kaki}${f=='selimut'&&S.m<.6?tangan:''}${syal}${f=='tengah'||f=='selimut'?ekor(.3):''}${f=='selimut'&&S.m>=.6?lengan(45,92,42,104.5,-.2)+lengan(63,91,66,104.5,.2):''}${S.coin>.03&&S.cy>40?koin(S.cx,S.cy,S.coin):''}${kepala()}${nota()}${f=='depan'?ekor(.27):''}${f=='selimut'?'':tangan}</g>`+(S.cy<=40?koin(S.cx,S.cy,S.coin):'')+
+ (penuh?extra():'')}
+function extra(){let d='';if(suara||now=='dengar'&&!still)d+=[0,1,2,3].map(i=>{const h=4+22*suaraPada(T+i*.13);return `<path d="M${-34+i*9} ${n1(58-h/2)}v${n1(h)}" stroke="#12355B" stroke-width="4.6" stroke-linecap="round"/>`}).join('');
+ if(hujan>=0)d+=Array.from({length:18},(_,i)=>{const t=hujan-(i*.618%1)*1.9;if(t<0)return'';const x=-62+(i*.382%1)*236,y=-52+52*t+75*t*t,s=Math.abs(Math.cos(t*6+i));return y>150?'':`<ellipse cx="${n1(x+sin(t*3+i)*5)}" cy="${n1(y)}" rx="${n1((5.5+i%3)*(.25+.75*s))}" ry="${5.5+i%3}" fill="${['#EEF1F4','#F2B33D','#FF9DBF'][i%3]}" stroke="#12355B" stroke-opacity=".25"/>`}).join('');
+ if(zz)d+=[0,.9,1.8].map(o=>{const t=((zz+o)%2.7)/2.7,s=.6+t*.8;return `<path transform="translate(${n1(92+t*22)} ${n1(34-t*40)}) scale(${s.toFixed(2)})" d="M0 0h10L0 12h10" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity="${sin(t*Math.PI).toFixed(2)}"/>`}).join('');return d}
+const defs=`<defs><linearGradient id="gk" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="82"><stop stop-color="#CB8550"/><stop offset="1" stop-color="${FUR}"/></linearGradient><linearGradient id="gb" gradientUnits="userSpaceOnUse" x1="0" y1="70" x2="0" y2="122"><stop stop-color="${FUR}"/><stop offset="1" stop-color="#AB6537"/></linearGradient><linearGradient id="ge" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="120"><stop stop-color="#A9633A"/><stop offset="1" stop-color="${FURD}"/></linearGradient></defs>`;
+function gambar(){s.innerHTML=`<svg viewBox="-70 -52 254 188" aria-hidden="true">${defs}${tupi(1)}</svg>`;k1.innerHTML=`<svg viewBox="-12 -16 152 152">${tupi(0)}</svg>`;k2.innerHTML=`<svg viewBox="-12 -14 152 152">${tupi(0)}</svg>`;k3.innerHTML=k2.innerHTML}
+function set(k){now=k;T=0;document.querySelectorAll('#m button').forEach(b=>b.ariaPressed=b.dataset.k==k);ket.textContent=k?M[k].k:'Diam: bernapas pelan, berkedip, dan sesekali menggerakkan telinga atau ujung ekornya.'}
+m.innerHTML=Object.keys(M).map(k=>`<button data-k="${k}" aria-pressed="false">${M[k].n}</button>`).join('');
+m.onclick=e=>{const k=e.target.dataset.k;if(!k)return;q=[];semua.ariaPressed='false';set(k==now&&!M[k].d?'':k)};
+semua.onclick=()=>{if(semua.ariaPressed=='true'){q=[];semua.ariaPressed='false';return set('')}q=Object.keys(M);semua.ariaPressed='true';set(q.shift())};
+lambat.onclick=()=>lambat.ariaPressed=String(slow=!slow);kurangi.onclick=()=>kurangi.ariaPressed=String(still=!still);
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)kurangi.click();
+s.onclick=()=>{if(still)return;V.sq=-3.2;V.el=-260;V.er=260;V.t4=500;V.t3=260;nextBlink=clock};
+addEventListener('pointermove',e=>{const r=s.getBoundingClientRect(),x=e.clientX-r.left-r.width*.5,y=e.clientY-r.top-r.height*.53,l=Math.hypot(x,y)||1,k=Math.min(3,l/45);gaze=[x/l*k,y/l*k]});
+set('');let last=0,beku=false;requestAnimationFrame(function f(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!beku){tick(dt*(slow?.3:1));gambar()}requestAnimationFrame(f)});
+</script></html>

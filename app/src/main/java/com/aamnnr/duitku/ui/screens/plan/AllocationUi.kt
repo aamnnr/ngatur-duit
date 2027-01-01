@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.ui.theme.Tone
 import com.aamnnr.duitku.ui.components.softSpring
 import com.aamnnr.duitku.ui.components.revealExit
 import com.aamnnr.duitku.ui.components.revealEnter
@@ -67,7 +68,7 @@ import com.aamnnr.duitku.domain.WalletWithBalance
 import com.aamnnr.duitku.domain.allocationPresets
 import com.aamnnr.duitku.domain.emergencyTarget
 import com.aamnnr.duitku.ui.components.EmphasizedEasing
-import com.aamnnr.duitku.ui.components.KokoCard
+import com.aamnnr.duitku.ui.components.TupiCard
 import com.aamnnr.duitku.ui.components.Mood
 import com.aamnnr.duitku.ui.components.WarnAmber
 import com.aamnnr.duitku.ui.components.cardSurface
@@ -94,8 +95,8 @@ data class AllocationState(
 @Composable
 internal fun AllocationSetupCard(onSetup: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        KokoCard(Mood.CALM, "Bagi gaji jadi tiga: kebutuhan, keinginan, dan dana darurat & tabungan. Aku bantu pantau.")
-        Column(Modifier.fillMaxWidth().cardSurface().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TupiCard(Mood.CALM, "Bagi gaji jadi tiga: kebutuhan, keinginan, dan dana darurat & tabungan. Aku bantu pantau.")
+        Column(Modifier.fillMaxWidth().cardSurface(tone = Tone.BLUE).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Alokasi gaji", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Setiap gajian, catat gaji bersih yang masuk. Duitku membaginya (misalnya 50/30/20) dan memantau " +
@@ -115,7 +116,7 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
     val today = LocalDate.now()
     val range = a.cycle.periodOf(today)
     val daysLeft = (range.endInclusive.toEpochDay() - today.toEpochDay() + 1).coerceAtLeast(1)
-    Column(Modifier.fillMaxWidth().cardSurface().padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().cardSurface(tone = Tone.BLUE).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Dasar pembagian ${a.cycle.label(a.cycle.monthOf(today))}", style = MaterialTheme.typography.labelLarge,
@@ -206,6 +207,12 @@ private fun SourceRow(label: String, value: String) {
     }
 }
 
+private fun bucketTone(b: Bucket): Tone = when (b) {
+    Bucket.NEEDS -> Tone.PEACH
+    Bucket.WANTS -> Tone.LAVENDER
+    Bucket.SAVINGS -> Tone.MINT
+}
+
 @Composable
 private fun bucketColor(b: Bucket): Color = when (b) {
     Bucket.NEEDS -> MaterialTheme.colorScheme.onSurface
@@ -247,7 +254,7 @@ internal fun GroupCard(
         b.ratio >= 0.85f -> WarnAmber
         else -> MaterialTheme.colorScheme.onSurface
     }
-    Column(Modifier.fillMaxWidth().cardSurface()) {
+    Column(Modifier.fillMaxWidth().cardSurface(tone = bucketTone(progress.bucket))) {
         Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.bucket.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))

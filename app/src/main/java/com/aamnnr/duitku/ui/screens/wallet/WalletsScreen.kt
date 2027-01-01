@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.screens.wallet
 
+import com.aamnnr.duitku.ui.theme.Tone
 import com.aamnnr.duitku.ui.components.walletKey
 import com.aamnnr.duitku.ui.components.staggerItem
 import com.aamnnr.duitku.ui.components.staggerIn
@@ -339,7 +340,7 @@ fun WalletsScreen(
                 }
             }
             staggerItem(stagger) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).cardSurface().padding(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).cardSurface(tone = Tone.MINT).padding(16.dp)) {
                     Text("Arus ${YearMonth.now().label()}", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(12.dp))
                     Row {
