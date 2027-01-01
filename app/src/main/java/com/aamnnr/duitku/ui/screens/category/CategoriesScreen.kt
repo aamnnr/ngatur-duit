@@ -1,43 +1,46 @@
 package com.aamnnr.duitku.ui.screens.category
 
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
+import com.aamnnr.duitku.ui.components.cardClickable
+import com.aamnnr.duitku.ui.components.keyTone
+import com.aamnnr.duitku.ui.components.CircleButton
+import com.aamnnr.duitku.ui.components.SlidingTabs
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.HeroScaffold
+import com.aamnnr.duitku.ui.components.SoftField
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.components.KeyBadge
-import com.aamnnr.duitku.ui.components.staggerIn
-import com.aamnnr.duitku.ui.components.rememberStagger
-import com.aamnnr.duitku.ui.components.motionItem
 import com.aamnnr.duitku.ui.components.MorphChip
 import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.domain.Bucket
 import com.aamnnr.duitku.domain.BucketMap
 import kotlinx.coroutines.flow.combine
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +61,6 @@ import com.aamnnr.duitku.ui.AppIcons
 import com.aamnnr.duitku.ui.appViewModel
 import com.aamnnr.duitku.ui.components.ColorPicker
 import com.aamnnr.duitku.ui.components.ConfirmDialog
-import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.IconPicker
 import com.aamnnr.duitku.ui.components.toColor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -93,55 +95,40 @@ class CategoriesViewModel(private val c: AppContainer) : ViewModel() {
     fun delete(id: String) = viewModelScope.launch { c.categories.delete(id) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoriesScreen(onBack: () -> Unit) {
     val vm = appViewModel { CategoriesViewModel(it) }
     val all by vm.categories.collectAsStateWithLifecycle()
     val buckets by vm.buckets.collectAsStateWithLifecycle()
-    var tab by remember { mutableStateOf(TransactionType.EXPENSE) }
     var editing by remember { mutableStateOf<CategoryEntity?>(null) }
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Pair<CategoryEntity, Int>?>(null) }
     val scope = rememberCoroutineScope()
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("Kategori") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "Tambah kategori") }
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding)) {
-            PrimaryTabRow(selectedTabIndex = if (tab == TransactionType.EXPENSE) 0 else 1) {
-                Tab(selected = tab == TransactionType.EXPENSE, onClick = { tab = TransactionType.EXPENSE },
-                    text = { Text("Pengeluaran") })
-                Tab(selected = tab == TransactionType.INCOME, onClick = { tab = TransactionType.INCOME },
-                    text = { Text("Pemasukan") })
-            }
-            val stagger = rememberStagger()
-            LazyColumn {
-                items(all.filter { it.type == tab }, key = { it.id }) { cat ->
-                    Row(
-                        motionItem().staggerIn(stagger).fillMaxWidth().clickable { editing = cat }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+    val pager = rememberPagerState { 2 }
+    val types = listOf(TransactionType.EXPENSE, TransactionType.INCOME)
+    HeroScaffold(
+        "Kategori", onBack, TupiAct.IDLE, "Ketuk untuk mengubah", "Ikon dan warnanya dipakai di semua catatan.", size = 92.dp, hold = "tag",
+        actions = { CircleButton(Icons.Outlined.Add, "Tambah kategori", { creating = true }) },
+        controls = { SlidingTabs(listOf("Pengeluaran", "Pemasukan"), pager, Modifier.fillMaxWidth()) },
+    ) {
+        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+            LazyVerticalGrid(
+                GridCells.Adaptive(104.dp), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(all.filter { it.type == types[page] }, key = { it.id }) { cat ->
+                    Column(
+                        Modifier.animateItem().fillMaxWidth().heightIn(min = 124.dp).cardClickable({ editing = cat }, MaterialTheme.shapes.large, tone = keyTone(cat.icon))
+                            .padding(horizontal = 6.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        KeyBadge(cat.icon, cat.color.toColor(MaterialTheme.colorScheme.primary))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(cat.name, style = MaterialTheme.typography.bodyLarge)
-                            buckets[cat.id]?.let {
-                                Text(it.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        IconButton(onClick = { scope.launch { deleting = cat to vm.usageCount(cat.id) } }) {
-                            Icon(Icons.Filled.Delete, "Hapus", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        KeyBadge(cat.icon, cat.color.toColor(MaterialTheme.colorScheme.primary), 48.dp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(cat.name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        buckets[cat.id]?.let {
+                            Text(it.short, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -150,11 +137,12 @@ fun CategoriesScreen(onBack: () -> Unit) {
     }
 
     if (creating || editing != null) {
-        val type = editing?.type ?: tab
+        val type = editing?.type ?: types[pager.currentPage]
         CategoryEditDialog(
             category = editing,
             bucket = if (type == TransactionType.EXPENSE) (editing?.let { buckets[it.id] } ?: Bucket.NEEDS) else null,
             onDismiss = { creating = false; editing = null },
+            onDelete = editing?.let { cat -> { editing = null; scope.launch { deleting = cat to vm.usageCount(cat.id) } } },
         ) { name, icon, color, bucket ->
             vm.save(editing?.id, name, type, icon, color, bucket)
             creating = false
@@ -179,6 +167,8 @@ private fun CategoryEditDialog(
     /** Kelompok alokasi; null untuk kategori pemasukan. */
     bucket: Bucket?,
     onDismiss: () -> Unit,
+    /** Null untuk kategori baru. */
+    onDelete: (() -> Unit)?,
     onSave: (name: String, icon: String, color: Long, bucket: Bucket?) -> Unit,
 ) {
     var group by remember { mutableStateOf(bucket) }
@@ -188,9 +178,10 @@ private fun CategoryEditDialog(
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (category == null) "Kategori baru" else "Ubah kategori") },
+        icon = icon,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nama kategori") }, singleLine = true,
+                SoftField(name, { name = it }, label = { Text("Nama kategori") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
                 if (group != null) {
                     Text("Kelompok alokasi", style = MaterialTheme.typography.labelLarge)
@@ -206,11 +197,12 @@ private fun CategoryEditDialog(
                 IconPicker(AppIcons.categoryKeys, icon, Color(color)) { icon = it }
                 Text("Warna", style = MaterialTheme.typography.labelLarge)
                 ColorPicker(color) { color = it }
+                onDelete?.let { ActionButton(it) { Text("Hapus kategori", color = MaterialTheme.colorScheme.error) } }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name.trim(), icon, color, group) }, enabled = name.isNotBlank()) { Text("Simpan") }
+            ActionButton(onClick = { onSave(name.trim(), icon, color, group) }, enabled = name.isNotBlank()) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
 }

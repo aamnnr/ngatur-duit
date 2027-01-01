@@ -1,5 +1,11 @@
 package com.aamnnr.duitku.ui.screens.home
 
+import androidx.compose.foundation.layout.Arrangement
+import com.aamnnr.duitku.ui.theme.Tone
+import com.aamnnr.duitku.ui.components.SkyStatusBar
+import com.aamnnr.duitku.ui.components.Sky
+import com.aamnnr.duitku.ui.components.ActionTile
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.dayMonth
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -13,7 +19,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.HorizontalPager
 import com.aamnnr.duitku.ui.components.softSpring
-import com.aamnnr.duitku.ui.components.Shortcut
 import com.aamnnr.duitku.data.local.GoalWithSaved
 import com.aamnnr.duitku.domain.SafeToSpend
 import com.aamnnr.duitku.ui.screens.menu.MenuItem
@@ -22,18 +27,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.flow.map
 import com.aamnnr.duitku.domain.streakStatus
 import com.aamnnr.duitku.ui.theme.OnHeroMuted
 import com.aamnnr.duitku.ui.theme.OnHero
-import com.aamnnr.duitku.ui.theme.HeroBg
-import com.aamnnr.duitku.ui.theme.LocalCheerful
 import com.aamnnr.duitku.ui.components.STREAK_CAP
 import com.aamnnr.duitku.ui.components.StreakCard
 import com.aamnnr.duitku.ui.components.trackGaze
@@ -84,7 +83,6 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -282,22 +280,24 @@ fun HomeScreen(
                     else -> GoalBlock(goal, onPlan)
                 }
             }
-            PagerDots(pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
             val (mood, message) = when {
                 hidden -> Mood.HIDDEN to "Aku tidak lihat, kok."
                 pager.currentPage == 1 -> safeSays(safe)
                 pager.currentPage == 2 -> goalSays(goal)
                 else -> tupiSays(s.monthExpense, s.monthlyLimit)
             }
-            TupiGreeting(mood, message, hold = goal?.goal?.icon.takeIf { pager.currentPage == 2 && !hidden }, modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp).offset(y = if (LocalCheerful.current) 8.dp else 0.dp))
+            // Tupi naik ke samping angka dan berdiri tepat di tepi lembar isi.
+            TupiGreeting(mood, message, hold = goal?.goal?.icon.takeIf { pager.currentPage == 2 && !hidden }, modifier = Modifier.padding(start = 20.dp, end = 8.dp)) {
+                PagerDots(pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
+            }
             }
         }
         staggerItem(stagger) {
-            Row(Modifier.padding(horizontal = 12.dp).padding(top = 4.dp)) {
-                Shortcut("mic", "Suara", onVoice, Modifier.weight(1f))
-                Shortcut("receipt", "Scan struk", onScan, Modifier.weight(1f))
-                Shortcut("payments", "Transfer", onTransfer, Modifier.weight(1f))
-                Shortcut("menu", "Semua menu", onAllMenu, Modifier.weight(1f))
+            Row(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionTile("mic", "Suara", Tone.LAVENDER, Modifier.weight(1f), onVoice)
+                ActionTile("receipt", "Scan struk", Tone.PEACH, Modifier.weight(1f), onScan)
+                ActionTile("transfer", "Transfer", Tone.AQUA, Modifier.weight(1f), onTransfer)
+                ActionTile("menu", "Semua menu", Tone.MINT, Modifier.weight(1f), onAllMenu)
             }
         }
         staggerItem(stagger) {
@@ -340,7 +340,7 @@ fun HomeScreen(
     }
     }
     // Isi yang digulir lewat di belakang bilah status, bukan di bawah jam dan ikonnya.
-    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(HeroBg))
+    SkyStatusBar()
     }
     }
 
@@ -355,18 +355,7 @@ fun HomeScreen(
 
 /** Kepala Beranda: langit dengan lembar isi melengkung di Ceria, menyatu dengan latar di Tenang. */
 @Composable
-private fun Hero(content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxWidth().background(HeroBg)) {
-        Column(Modifier.statusBarsPadding().padding(bottom = 12.dp), content = content)
-        // Digambar setelah Tupi, jadi Tupi tampak berdiri di balik lembar isi.
-        if (LocalCheerful.current) {
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
-                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(MaterialTheme.colorScheme.background),
-            )
-        }
-    }
-}
+private fun Hero(content: @Composable ColumnScope.() -> Unit) = Sky { Column(Modifier.statusBarsPadding().padding(bottom = 12.dp), content = content) }
 
 /** Ekspresi dan kalimat Tupi sesuai kondisi pengeluaran bulan ini dan jam. */
 private fun tupiSays(spent: Long, limit: Long): Pair<Mood, String> {
@@ -428,7 +417,7 @@ private fun initials(name: String): String =
 @Composable
 private fun BalanceBlock(total: Long, hidden: Boolean, status: BackupStatus, caption: String, onToggleHide: () -> Unit) {
     val failed = ExpenseRed
-    Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp)) {
+    Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp)) {
         Text("Total saldo aktif", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
         Row(verticalAlignment = Alignment.CenterVertically) {
             AnimatedRupiah(total, MaterialTheme.typography.displaySmall, OnHero, modifier = Modifier.weight(1f), hideable = true)
@@ -460,7 +449,7 @@ private fun BalanceBlock(total: Long, hidden: Boolean, status: BackupStatus, cap
 /** Kartu kepala kedua: uang yang benar-benar bebas dipakai sampai akhir periode. */
 @Composable
 private fun SafeBlock(s: SafeToSpend?, onOpen: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 24.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp)) {
         Text(if (s == null) "Sisa aman" else "Sisa aman sampai ${s.until.dayMonth()}", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
         AnimatedRupiah(s?.free ?: 0, MaterialTheme.typography.displaySmall, if ((s?.free ?: 0) < 0) ExpenseRed else OnHero, hideable = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -476,7 +465,7 @@ private fun SafeBlock(s: SafeToSpend?, onOpen: () -> Unit) {
 /** Kartu kepala ketiga: target tabungan terdekat. */
 @Composable
 private fun GoalBlock(g: GoalWithSaved?, onPlan: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 24.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp)) {
         Text("Target terdekat", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
         Text(
             if (g == null) "Belum ada" else "${g.goal.name} ${(g.saved * 100 / g.goal.targetAmount).coerceIn(0, 100)}%",
@@ -533,7 +522,7 @@ private fun goalSays(g: GoalWithSaved?): Pair<Mood, String> = when {
 private fun SectionHeader(title: String, action: String, onAction: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        TextButton(onClick = onAction) {
+        ActionButton(onClick = onAction) {
             Text(action, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -545,6 +534,7 @@ fun LimitDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Batas pengeluaran bulanan") },
+        icon = "gauge",
         text = {
             Column {
                 Text("Dipakai untuk progres \"Pengeluaran bulan ini\". Isi 0 untuk menonaktifkan.",
@@ -553,7 +543,7 @@ fun LimitDialog(current: Long, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
                 AmountField(value, { value = it }, label = "Batas per bulan")
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(value.signedAmount().coerceAtLeast(0)) }) { Text("Simpan") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        confirmButton = { ActionButton(onClick = { onSave(value.signedAmount().coerceAtLeast(0)) }) { Text("Simpan") } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
 }

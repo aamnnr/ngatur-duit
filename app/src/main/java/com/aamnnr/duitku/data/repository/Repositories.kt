@@ -286,6 +286,8 @@ object Flags {
     const val ONBOARDED = "onboarding_done"
     const val REDUCE_MOTION = "reduce_motion"
     const val AUTO_IMPORT = "auto_import_enabled"
+    /** Aplikasi yang dinyalakan/dimatikan sendiri oleh pengguna untuk dibaca notifikasinya (lihat FinanceApps). */
+    const val IMPORT_APPS = "auto_import_apps"
     const val DAILY_REMINDER = "daily_reminder_enabled"
     const val BUDGET_ALERTS = "budget_alerts_enabled"
     const val APP_LOCK = "app_lock_enabled"

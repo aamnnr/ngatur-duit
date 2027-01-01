@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.screens.voice
 
+import androidx.compose.material3.FilledTonalButton
+import com.aamnnr.duitku.ui.components.ActionButton
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -43,9 +45,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -307,7 +307,7 @@ internal fun VoiceContent(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(onMic, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("Ulangi") }
+            FilledTonalButton(onMic, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(14.dp)) { Text("Ulangi") }
             Button(
                 onSave, Modifier.weight(1.4f).height(52.dp), shape = RoundedCornerShape(14.dp),
                 enabled = !vm.saving && vm.rows.all { it.categoryId != null && it.amount > 0 },
@@ -383,7 +383,7 @@ private fun Review(vm: VoiceViewModel, modifier: Modifier) {
                     )
                     IconButton({ vm.remove(row) }) { Icon(Icons.Filled.Close, "Buang", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                TextButton({ picking = if (picking == row.id) null else row.id }) {
+                ActionButton({ picking = if (picking == row.id) null else row.id }) {
                     Text(if (cat == null) "Pilih kategorinya dulu" else "Kategori: ${cat.name}")
                 }
                 Reveal(open) {
@@ -403,9 +403,9 @@ private fun Review(vm: VoiceViewModel, modifier: Modifier) {
             title = { Text(if (AmountExpr.isSum(expr)) AmountExpr.pretty(expr) else formatRupiah(AmountExpr.value(expr))) },
             text = { Keypad(expr, { expr = it }) },
             confirmButton = {
-                TextButton({ vm.update(row.copy(amount = AmountExpr.value(expr))); editing = null }, enabled = AmountExpr.value(expr) > 0) { Text("Pakai") }
+                ActionButton({ vm.update(row.copy(amount = AmountExpr.value(expr))); editing = null }, enabled = AmountExpr.value(expr) > 0) { Text("Pakai") }
             },
-            dismissButton = { TextButton({ editing = null }) { Text("Batal") } },
+            dismissButton = { ActionButton({ editing = null }) { Text("Batal") } },
         )
     }
 }

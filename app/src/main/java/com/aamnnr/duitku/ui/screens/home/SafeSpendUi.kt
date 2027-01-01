@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.screens.home
 
+import androidx.compose.ui.Alignment
+import com.aamnnr.duitku.ui.theme.Tone
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.Tupi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -54,7 +58,21 @@ internal fun SafeSpendSheet(s: SafeToSpend, onDismiss: () -> Unit) {
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Boleh beli nggak?", style = MaterialTheme.typography.titleLarge)
+            val result = price.signedAmount().takeIf { it > 0 }?.let { checkPurchase(s, it, budget) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Boleh beli nggak?", style = MaterialTheme.typography.titleLarge)
+                    Text("Tulis harganya, aku hitung dulu.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Tupi(
+                    when (result?.verdict) {
+                        null, Verdict.THINK -> TupiAct.IDLE
+                        Verdict.YES -> TupiAct.HAPPY
+                        Verdict.WAIT, Verdict.SHORT -> TupiAct.WORRY
+                    },
+                    size = 100.dp,
+                )
+            }
             AmountField(price, { price = it }, label = "Harga barang", modifier = Modifier.fillMaxWidth())
             if (s.budgets.isNotEmpty()) {
                 Text("Pakai jatah kategori (opsional)", style = MaterialTheme.typography.labelLarge)
@@ -64,8 +82,12 @@ internal fun SafeSpendSheet(s: SafeToSpend, onDismiss: () -> Unit) {
                     }
                 }
             }
-            RevealValue(price.signedAmount().takeIf { it > 0 }?.let { checkPurchase(s, it, budget) }) { r ->
-                KopiCard(Modifier.fillMaxWidth()) {
+            RevealValue(result) { r ->
+                KopiCard(Modifier.fillMaxWidth(), tone = when (r.verdict) {
+                    Verdict.YES -> Tone.MINT
+                    Verdict.THINK -> Tone.LEMON
+                    Verdict.WAIT, Verdict.SHORT -> Tone.PEACH
+                }) {
                     Text(r.verdict.title, style = MaterialTheme.typography.titleMedium, color = when (r.verdict) {
                         Verdict.YES -> IncomeGreen
                         Verdict.THINK -> MaterialTheme.colorScheme.onSurface

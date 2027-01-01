@@ -35,10 +35,10 @@ fun SkeletonLine(width: Float, height: Int = 14, modifier: Modifier = Modifier) 
 fun SkeletonTransactionRow(modifier: Modifier = Modifier) {
     Row(
         modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth()
-            .cardSurface(RoundedCornerShape(16.dp)).padding(16.dp),
+            .then(if (LocalCheerful.current) Modifier.padding(horizontal = 4.dp, vertical = 8.dp) else Modifier.cardSurface(RoundedCornerShape(16.dp)).padding(16.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SkeletonBox(Modifier.size(44.dp), RoundedCornerShape(12.dp))
+        SkeletonBox(Modifier.size(48.dp), RoundedCornerShape(16.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SkeletonLine(0.6f)
@@ -58,7 +58,7 @@ fun SkeletonCard(height: Int, modifier: Modifier = Modifier, radius: Int = 16) {
 fun HomeSkeleton(bottom: PaddingValues = PaddingValues()) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom)) {
         // Di Ceria kepala layar langsung berwarna langit supaya tidak berkedip dari terang ke gelap.
-        if (LocalCheerful.current) Box(Modifier.fillMaxWidth().height(400.dp).background(HeroBg))
+        if (LocalCheerful.current) Box(Modifier.fillMaxWidth().height(356.dp).background(HeroBg))
         else Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             SkeletonBox(Modifier.size(48.dp), CircleShape)
             Spacer(Modifier.width(12.dp))
@@ -82,13 +82,14 @@ fun HomeSkeleton(bottom: PaddingValues = PaddingValues()) {
 /** Bentuk tab Dompet: judul, kartu, empat tombol bulat, arus kas, transaksi. */
 @Composable
 fun WalletsSkeleton() {
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(Modifier.padding(start = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().then(if (LocalCheerful.current) Modifier else Modifier.statusBarsPadding())) {
+        if (LocalCheerful.current) Box(Modifier.fillMaxWidth().height(236.dp).background(HeroBg))
+        else Column(Modifier.padding(start = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SkeletonLine(0.4f, 22)
             SkeletonLine(0.3f, 10)
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            repeat(4) { SkeletonBox(Modifier.size(52.dp), CircleShape) }
+            repeat(4) { SkeletonBox(Modifier.size(80.dp), RoundedCornerShape(20.dp)) }
         }
         SkeletonCard(110, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(16.dp))
@@ -99,11 +100,15 @@ fun WalletsSkeleton() {
 /** Bentuk umum layar daftar (Insight, Rencana, Riwayat): judul lalu beberapa kartu. */
 @Composable
 fun ListSkeleton(cards: List<Int> = listOf(150, 220, 120), title: Boolean = true) {
+    val sky = title && LocalCheerful.current
+    Column(Modifier.fillMaxSize()) {
+    if (sky) Box(Modifier.fillMaxWidth().height(220.dp).background(HeroBg))
     Column(
-        Modifier.fillMaxSize().then(if (title) Modifier.statusBarsPadding() else Modifier).padding(16.dp),
+        Modifier.fillMaxWidth().then(if (title && !sky) Modifier.statusBarsPadding() else Modifier).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (title) SkeletonLine(0.35f, 24)
+        if (title && !sky) SkeletonLine(0.35f, 24)
         cards.forEach { SkeletonCard(it) }
+    }
     }
 }

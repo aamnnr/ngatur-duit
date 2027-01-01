@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.screens.scan
 
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.navigationBarsPadding
 import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.TupiAct
@@ -36,7 +37,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -208,7 +208,7 @@ fun ScanReceiptScreen(
                     Icon(Icons.Outlined.PhotoCamera, null)
                     Text("  Kamera")
                 }
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     enabled = !vm.busy,
                     modifier = Modifier.weight(1f),

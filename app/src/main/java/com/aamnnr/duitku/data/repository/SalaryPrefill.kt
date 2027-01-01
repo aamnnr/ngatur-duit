@@ -37,6 +37,9 @@ private val bankAliases = mapOf(
     "BNI" to listOf("wondr", "bni"),
     "BRI" to listOf("brimo", "bri"),
     "BCA" to listOf("bca", "blu"),
+    "BSI" to listOf("byond", "bsi"),
+    "Permata" to listOf("permata"),
+    "Danamon" to listOf("d-bank", "danamon"),
 )
 
 /** Apakah dompet ini kemungkinan rekening dari bank [source] (cocok nama, institusi, atau alias produk). */

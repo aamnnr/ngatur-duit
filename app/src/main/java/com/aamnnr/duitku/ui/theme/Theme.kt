@@ -86,11 +86,11 @@ val OnHeaderMuted: Color
     @Composable @ReadOnlyComposable
     get() = if (HeaderIsLight) Color(0xFF2C4A66) else OnHeader.copy(alpha = 0.74f)
 
-private val PastelLight = listOf(0xFFDCE8FB, 0xFFFBE1DB, 0xFFDDF3E4, 0xFFFDEFCB, 0xFFE8DFF8, 0xFFD2EEF1).map(::Color)
-private val PastelDark = listOf(0xFF1C2F4A, 0xFF3D2A28, 0xFF1E3829, 0xFF3A321C, 0xFF2E2944, 0xFF1A373B).map(::Color)
+private val PastelLight = listOf(0xFFDCE8FB, 0xFFFBE1DB, 0xFFDDF3E4, 0xFFFDEFCB, 0xFFE8DFF8, 0xFFD2EEF1, 0xFFF0F5FA).map(::Color)
+private val PastelDark = listOf(0xFF1C2F4A, 0xFF3D2A28, 0xFF1E3829, 0xFF3A321C, 0xFF2E2944, 0xFF1A373B, 0xFF1A2735).map(::Color)
 
-/** Nada pastel kartu di Ceria. */
-enum class Tone { BLUE, PEACH, MINT, LEMON, LAVENDER, AQUA }
+/** Nada pastel kartu di Ceria. [SOFT] = kebiruan netral untuk kartu dan isian tanpa makna warna. */
+enum class Tone { BLUE, PEACH, MINT, LEMON, LAVENDER, AQUA, SOFT }
 
 /** Latar kartu bernada [tone]; di Tenang semua kartu kembali ke permukaan biasa. */
 @Composable @ReadOnlyComposable

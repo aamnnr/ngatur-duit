@@ -15,6 +15,11 @@
 
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <!-- Mengenali bank dan e-wallet dari nama aplikasinya, dan menampilkan daftar pilihannya di Pengaturan. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

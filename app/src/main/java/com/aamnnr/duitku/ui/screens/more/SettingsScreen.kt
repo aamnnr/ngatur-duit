@@ -1,5 +1,20 @@
 package com.aamnnr.duitku.ui.screens.more
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import com.aamnnr.duitku.ui.theme.OnHeroMuted
+import com.aamnnr.duitku.ui.theme.OnHero
+import com.aamnnr.duitku.ui.theme.Tone
+import com.aamnnr.duitku.ui.components.ToneBadge
+import com.aamnnr.duitku.ui.components.ChoiceRow
+import com.aamnnr.duitku.ui.components.LinkRow
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.SkyStatusBar
+import com.aamnnr.duitku.ui.components.SkyHeader
+import com.aamnnr.duitku.ui.components.SoftField
+import com.aamnnr.duitku.ui.components.ActionButton
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -11,12 +26,10 @@ import com.aamnnr.duitku.ui.components.systemReduceMotion
 import com.aamnnr.duitku.ui.components.sharedContainer
 import com.aamnnr.duitku.ui.components.AVATAR_KEY
 import com.aamnnr.duitku.data.repository.Flags
-import androidx.compose.material.icons.outlined.Animation
 import com.aamnnr.duitku.ui.components.MorphChip
 import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.domain.PayCycle
 import com.aamnnr.duitku.ui.screens.plan.PaydayFields
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
@@ -32,34 +45,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.Widgets
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,8 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,11 +80,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.VisibilityOff
-import com.aamnnr.duitku.ui.components.CircleButton
 import com.aamnnr.duitku.ui.components.cardSurface
 import com.aamnnr.duitku.ui.formatCompact
 import com.aamnnr.duitku.ui.screens.home.LimitDialog
@@ -172,32 +160,12 @@ fun SettingsScreen(
     }
 
     CompositionLocalProvider(LocalFocusGroup provides focusGroup) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
-            Spacer(Modifier.width(12.dp))
-            Text("Profil & pengaturan", style = MaterialTheme.typography.headlineSmall)
-        }
-        Spacer(Modifier.height(20.dp))
-
-        // Kartu pengguna: nama tampil untuk sapaan dan kartu dompet.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .cardSurface()
-                .clickable { nameDialog = true }
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // Nama dipakai untuk sapaan dan kartu dompet.
+        SkyHeader("Pengaturan", onBack = onBack, act = TupiAct.GREET) {
             Box(
-                Modifier.sharedContainer(AVATAR_KEY, CircleShape).size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                Modifier.sharedContainer(AVATAR_KEY, CircleShape).size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -205,44 +173,30 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium,
                 )
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(s.displayName.ifBlank { "Atur nama kamu" }, style = MaterialTheme.typography.titleMedium)
-                Text("Data tersimpan di HP ini", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { nameDialog = true }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(s.displayName.ifBlank { "Atur nama kamu" }, style = MaterialTheme.typography.titleLarge, color = OnHero, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Outlined.Edit, "Ubah nama", tint = OnHeroMuted, modifier = Modifier.size(20.dp))
             }
-            Icon(Icons.Outlined.Edit, "Ubah nama", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Data tersimpan di HP ini", style = MaterialTheme.typography.bodySmall, color = OnHeroMuted)
         }
-        Spacer(Modifier.height(12.dp))
-        // Profil keuangan aktif
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .cardSurface()
-                .clickable { profileDialog = true }
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.SwapHoriz, null, tint = MaterialTheme.colorScheme.secondary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Profil keuangan: ${s.active?.name.orEmpty()}", style = MaterialTheme.typography.titleSmall)
-                Text("${s.active?.type?.label().orEmpty()} · ketuk untuk ganti atau buat profil",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding()) {
+        LinkRow("groups", "Profil ${s.active?.name.orEmpty()}", "${s.active?.type?.label().orEmpty()}, ketuk untuk ganti atau buat profil", Tone.LAVENDER,
+            Modifier.padding(top = 8.dp)) { profileDialog = true }
 
         Group("Keuangan") {
-            SettingRow(Icons.Outlined.AccountBalanceWallet, "Dompet", onClick = onOpenWallets)
-            SettingRow(Icons.Outlined.Category, "Kategori", onClick = onOpenCategories)
+            SettingRow("wallet", "Dompet", onClick = onOpenWallets)
+            SettingRow("tag", "Kategori", onClick = onOpenCategories)
             SettingRow(
-                Icons.Outlined.Speed,
+                "gauge",
                 "Batas pengeluaran bulanan",
                 value = if (s.monthlyLimit > 0) formatCompact(s.monthlyLimit) else "Belum diatur",
                 onClick = { limitDialog = true },
             )
             SettingRow(
-                Icons.Outlined.CalendarMonth,
+                "calendar",
                 "Tanggal gajian",
                 value = when {
                     s.cycle.isCalendar -> "Tanggal 1"
@@ -254,10 +208,10 @@ fun SettingsScreen(
         }
         AutomationAndSecurity(onOpenInsight)
         Group("Tampilan") {
-            SettingRow(Icons.Outlined.EmojiEmotions, "Suasana aplikasi", value = s.mood.label, onClick = { moodDialog = true })
-            SettingRow(Icons.Outlined.DarkMode, "Tema", value = s.theme.label, onClick = { themeDialog = true })
+            SettingRow("spa", "Suasana aplikasi", value = s.mood.label, onClick = { moodDialog = true })
+            SettingRow("moon", "Tema", value = s.theme.label, onClick = { themeDialog = true })
             SettingRow(
-                Icons.Outlined.VisibilityOff,
+                "eye",
                 "Sembunyikan saldo",
                 value = if (s.hideBalance) "Aktif" else "Mati",
                 onClick = { vm.setHide(!s.hideBalance) },
@@ -265,7 +219,7 @@ fun SettingsScreen(
             // Pengaturan "Hapus animasi" di Android selalu dihormati, jadi sakelarnya ikut menyala dan terkunci.
             val systemReduced = systemReduceMotion()
             SettingRow(
-                Icons.Outlined.Animation,
+                "fitness",
                 "Kurangi animasi",
                 value = if (systemReduced) "Aktif mengikuti pengaturan aksesibilitas HP"
                 else "Gerak dan pantulan diganti pudar singkat",
@@ -274,9 +228,12 @@ fun SettingsScreen(
             )
         }
         Group("Tentang") {
-            SettingRow(Icons.Outlined.Info, "Duitku ${BuildConfig.VERSION_NAME}", value = "Data tersimpan di perangkat ini")
+            SettingRow("star", "Duitku ${BuildConfig.VERSION_NAME}", value = "Data tersimpan di perangkat ini")
         }
         Spacer(Modifier.height(16.dp))
+        }
+    }
+    SkyStatusBar()
     }
     }
 
@@ -284,26 +241,17 @@ fun SettingsScreen(
         AppDialog(
             onDismissRequest = { profileDialog = false },
             title = { Text("Profil keuangan") },
+            icon = "groups",
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     s.profiles.forEach { p ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { vm.switchTo(p.id); profileDialog = false },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = p.id == s.activeId, onClick = { vm.switchTo(p.id); profileDialog = false })
-                            Column {
-                                Text(p.name, style = MaterialTheme.typography.bodyLarge)
-                                Text(p.type.label(), style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                        ChoiceRow(p.id == s.activeId, p.name, { vm.switchTo(p.id); profileDialog = false }, p.type.label(), if (p.type == ProfileType.BUSINESS) "store" else "home")
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { profileDialog = false; creating = true }) { Text("Profil baru") } },
+            confirmButton = { ActionButton(onClick = { profileDialog = false; creating = true }) { Text("Profil baru") } },
             dismissButton = {
-                TextButton(onClick = { profileDialog = false; renaming = s.active }) { Text("Ganti nama") }
+                ActionButton(onClick = { profileDialog = false; renaming = s.active }) { Text("Ganti nama") }
             },
         )
     }
@@ -324,11 +272,12 @@ fun SettingsScreen(
         AppDialog(
             onDismissRequest = { nameDialog = false },
             title = { Text("Nama kamu") },
+            icon = "groups",
             text = {
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Tampil di Beranda dan kartu dompet") }, singleLine = true)
+                SoftField(name, { name = it.take(40) }, label = { Text("Tampil di Beranda dan kartu dompet") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             },
-            confirmButton = { TextButton(onClick = { vm.setName(name); nameDialog = false }) { Text("Simpan") } },
-            dismissButton = { TextButton(onClick = { nameDialog = false }) { Text("Batal") } },
+            confirmButton = { ActionButton(onClick = { vm.setName(name); nameDialog = false }) { Text("Simpan") } },
+            dismissButton = { ActionButton(onClick = { nameDialog = false }) { Text("Batal") } },
         )
     }
     if (paydayDialog) {
@@ -338,6 +287,7 @@ fun SettingsScreen(
         AppDialog(
             onDismissRequest = { paydayDialog = false },
             title = { Text("Tanggal gajian") },
+            icon = "calendar",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Periode bulanan (batas, anggaran, Insight, widget, rekap) dimulai dari tanggal ini.",
@@ -345,8 +295,8 @@ fun SettingsScreen(
                     PaydayFields(day, { day = it }, shift, { shift = it }, nextDay, { nextDay = it })
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.setCycle(PayCycle(day, shift, nextDay)); paydayDialog = false }) { Text("Simpan") } },
-            dismissButton = { TextButton(onClick = { paydayDialog = false }) { Text("Batal") } },
+            confirmButton = { ActionButton(onClick = { vm.setCycle(PayCycle(day, shift, nextDay)); paydayDialog = false }) { Text("Simpan") } },
+            dismissButton = { ActionButton(onClick = { paydayDialog = false }) { Text("Batal") } },
         )
     }
     if (limitDialog) {
@@ -359,44 +309,26 @@ fun SettingsScreen(
         AppDialog(
             onDismissRequest = { themeDialog = false },
             title = { Text("Tema") },
+            icon = "moon",
             text = {
-                Column {
-                    ThemeMode.entries.forEach { m ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { vm.setTheme(m); themeDialog = false },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = s.theme == m, onClick = { vm.setTheme(m); themeDialog = false })
-                            Text(m.label)
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeMode.entries.forEach { m -> ChoiceRow(s.theme == m, m.label, { vm.setTheme(m); themeDialog = false }) }
                 }
             },
-            confirmButton = { TextButton(onClick = { themeDialog = false }) { Text("Tutup") } },
         )
     }
     if (moodDialog) {
         AppDialog(
             onDismissRequest = { moodDialog = false },
             title = { Text("Suasana aplikasi") },
+            icon = "spa",
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppMood.entries.forEach { m ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { vm.setMood(m); moodDialog = false }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = s.mood == m, onClick = { vm.setMood(m); moodDialog = false })
-                            Column {
-                                Text(m.label, style = MaterialTheme.typography.bodyLarge)
-                                Text(m.description, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                        ChoiceRow(s.mood == m, m.label, { vm.setMood(m); moodDialog = false }, m.description, if (m == AppMood.CHEERFUL) "star" else "moon")
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { moodDialog = false }) { Text("Tutup") } },
         )
     }
 }
@@ -408,9 +340,8 @@ internal val LocalFocusGroup = staticCompositionLocalOf<String?> { null }
 internal fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
     Text(
         title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp),
     )
     val bring = remember { BringIntoViewRequester() }
     val focused = LocalFocusGroup.current == title
@@ -421,14 +352,14 @@ internal fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
         }
     }
     Column(
-        Modifier.fillMaxWidth().bringIntoViewRequester(bring).cardSurface(),
+        Modifier.fillMaxWidth().bringIntoViewRequester(bring).cardSurface(MaterialTheme.shapes.large, Tone.SOFT).padding(vertical = 4.dp),
         content = content,
     )
 }
 
 @Composable
 internal fun SettingRow(
-    icon: ImageVector,
+    icon: String,
     title: String,
     value: String? = null,
     soon: Boolean = false,
@@ -441,22 +372,23 @@ internal fun SettingRow(
             Modifier
                 .fillMaxWidth()
                 .clickable(enabled = onClick != null) { onClick?.invoke() }
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            ToneBadge(icon, 44.dp)
             // Baris bersakelar: keterangan turun ke bawah judul agar judul tidak terhimpit dan patah per huruf.
-            // Baris biasa: keterangan pendek di kanan, satu baris, dipotong "…" bila terlalu panjang.
+            // Baris biasa: keterangan pendek di kanan, yang panjang juga turun ke bawah judul.
+            val below = checked != null || (value?.length ?: 0) > 16
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyMedium)
-                if (checked != null && value != null) {
+                if (below && value != null) {
                     Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             when {
                 soon -> SoonBadge()
-                checked == null && value != null -> Text(
+                !below && value != null -> Text(
                     value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 150.dp),
@@ -468,7 +400,6 @@ internal fun SettingRow(
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        HorizontalDivider(Modifier.padding(start = 52.dp), color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -487,7 +418,7 @@ private fun ProfileDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nama profil") }, singleLine = true)
+                SoftField(name, { name = it }, label = { Text("Nama profil") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (showType) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProfileType.entries.forEach { t ->
@@ -500,8 +431,8 @@ private fun ProfileDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name.trim(), type) }, enabled = name.isNotBlank()) { Text("Simpan") }
+            ActionButton(onClick = { onSave(name.trim(), type) }, enabled = name.isNotBlank()) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
 }

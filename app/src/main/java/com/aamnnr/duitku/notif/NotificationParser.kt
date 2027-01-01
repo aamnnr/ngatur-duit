@@ -13,7 +13,7 @@ data class ParsedNotification(
 
 /**
  * Membaca notifikasi bank & e-wallet Indonesia menjadi draf transaksi. Kotlin murni (tanpa Android)
- * agar mudah diuji. Hanya aplikasi di [SOURCES] yang dibaca; notifikasi lain diabaikan demi privasi.
+ * agar mudah diuji. Yang dibaca hanya aplikasi keuangan yang dikenal [FinanceApps] atau dipilih pengguna.
  */
 object NotificationParser {
 
@@ -62,61 +62,93 @@ object NotificationParser {
     /** Tanda transaksi sudah terjadi (mengalahkan kata promosi di notifikasi yang sama). */
     private val doneWords = listOf(
         "berhasil", "sukses", "telah", "sudah", "dana masuk", "uang masuk", "diterima", "terkirim", "menerima", "dibayar",
+        "bertambah", "masuk ke", "sudah masuk",
     )
 
-    private val incomeWords = listOf(
-        "dana masuk", "uang masuk", "transfer masuk", "masuk ke rekening", "telah menerima", "kamu menerima",
-        "anda menerima", "menerima transfer", "diterima dari", "terima uang", "kredit", "top up berhasil",
-        "top-up berhasil", "isi saldo berhasil", "refund", "pengembalian dana", "cashback sebesar", "dari ",
+    /** Sumber yang saldonya bertambah saat "top up berhasil"; di aplikasi bank artinya uang keluar. */
+    private val eWallets = setOf("GoPay", "DANA", "ShopeePay", "OVO", "LinkAja", "AstraPay", "DOKU", "i.saku", "Sakuku", "Flip")
+
+    /** Satu petunjuk arah uang; makin besar [weight], makin pasti. */
+    private class Clue(val weight: Int, pattern: String) {
+        val regex = Regex("(?i)$pattern")
+    }
+
+    private const val ACCOUNT = "(?:rekening|rek|akun|saldo|tabungan|taplus|dompet|kartu)"
+    private const val MINE = "(?:anda|kamu|saya|milikmu)"
+
+    // Bobot 6: kalimatnya menyebut sisi rekening pengguna. Bobot 3: kata kerja transaksi. Bobot 1: petunjuk lemah.
+    private val incomeClues = listOf(
+        Clue(6, """\bmenerima\b|\bterima\s+(?:uang|dana|transfer|saldo|kiriman|rp|idr)"""),
+        Clue(6, """\bditerima\s+dari\b"""),
+        Clue(6, """\bke(?:pada)?\s+(?:$ACCOUNT\b(?:(?!\bdari\b)[^.]){0,40}\b)?$MINE\b|\bke\s+${ACCOUNT}mu\b"""),
+        Clue(6, """\bbertambah\b|\bdikreditkan\b|\bcredited\b|\breceived\b|\bincoming\b"""),
+        Clue(6, """(?:^|\s)\+\s?(?:rp|idr)"""),
+        Clue(6, """\b(?:transaksi|mutasi|dana|uang)\s+kredit\b|(?<!\bkartu\s)\bkredit\s+(?:rp|idr|sebesar|senilai)|\brefund\b|\bpengembalian dana\b"""),
+        Clue(3, """\b(?:uang|dana|transfer|saldo|gaji|pembayaran)\b[^.]{0,80}\bmasuk\b|\bmasuk ke\b"""),
+        Clue(3, """\bditerima\b(?!\s+(?:oleh\b|[a-z]+\b(?<!\bdi|\bke|\bpada|\bsebesar|\bsenilai|\bdengan|\brp|\bidr)))"""),
+        Clue(3, """\b(?:kiriman|dapat)\s+(?:uang|dana|transfer)\b|\bcashback\s+(?:sebesar|senilai|rp|idr)"""),
+        Clue(1, """\bdari\s+(?!$ACCOUNT\b)"""),
     )
 
-    private val expenseWords = listOf(
-        "pembayaran", "berhasil dibayar", "bayar", "pembelian", "transaksi di", "transfer ke", "kirim uang",
-        "terkirim", "transfer keluar", "dana keluar", "uang keluar", "debit", "tarik tunai", "qris",
-        "telah melakukan", "kamu bayar", "pembayaran berhasil", "ke ",
+    private val expenseClues = listOf(
+        Clue(6, """\bdari\s+(?:$ACCOUNT\b(?:(?!\bke\b)[^.]){0,40}\b$MINE\b|${ACCOUNT}mu\b)"""),
+        Clue(6, """\bberkurang\b|\bdidebit|\bdebited\b|\b(?:transaksi|mutasi)\s+debit\b|\bdebit\s+(?:rp|idr|sebesar|senilai)"""),
+        Clue(6, """(?:^|\s)-\s?(?:rp|idr)"""),
+        Clue(3, """\b(?:transfer|uang|dana)\s+keluar\b|\bterkirim\b|\bditerima\s+oleh\b"""),
+        Clue(3, """\b(?:transfer|kirim|mengirim|dikirim)\b[^.]{0,80}?\bke(?:pada)?\s+(?!${ACCOUNT}(?:mu)?\b|$MINE\b)"""),
+        Clue(3, """\b$MINE\s+(?:telah\s+|sudah\s+|berhasil\s+)?(?:bayar|membayar|mengirim|transfer|mentransfer|melakukan|membeli)\b|\btelah melakukan\b"""),
+        Clue(3, """\bpembayaran\b(?!\s+(?:diterima|masuk|dari)\b)|\bdibayar(?:kan)?\b|\bpembelian\b|\btarik tunai\b|\bpenarikan\b"""),
+        Clue(3, """\btransaksi\s+(?:di|pada|kartu|qris)\b|\bkartu kredit\b|\btop.?up\s+(?:pulsa|token|game|diamond|paket)"""),
+        Clue(1, """\bbayar\b|\bqris\b|\bke\s+(?!$ACCOUNT|$MINE\b)"""),
     )
+    private val topUp = Regex("""(?i)\btop.?up\b(?!\s+(?:pulsa|token|game|diamond|paket))|\bisi saldo\b""")
 
-    /** Kata yang menandakan notifikasi berisi transaksi (bukan sekadar info saldo). */
-    private val transactionWords = listOf(
-        "berhasil", "transfer", "pembayaran", "bayar", "masuk", "keluar", "menerima", "diterima", "terkirim",
-        "debit", "kredit", "top up", "top-up", "qris", "pembelian", "tarik tunai", "refund",
-    )
-
-    fun parse(packageName: String, title: String?, text: String?): ParsedNotification? {
-        val source = SOURCES[packageName] ?: return null
-        val full = listOfNotNull(title, text).joinToString(". ").replace('\n', ' ').trim()
+    /** [sourceName] diisi untuk aplikasi di luar [SOURCES] yang dikenali dari namanya atau dipilih pengguna. */
+    fun parse(packageName: String, title: String?, text: String?, sourceName: String? = SOURCES[packageName]): ParsedNotification? {
+        val source = sourceName ?: return null
+        // Spasi khusus (mis. "Rp\u00A050.000") disamakan agar nominalnya terbaca.
+        val full = listOfNotNull(title, text).joinToString(". ").replace(Regex("""[\s\u00A0\u202F\u2007]+"""), " ").trim()
         if (full.isEmpty()) return null
         val lower = full.lowercase()
 
         if (rejectWords.any { it in lower }) return null
-        if (promoWords.any { it in lower } && doneWords.none { it in lower }) return null
-        if (transactionWords.none { it in lower }) return null
+        val done = doneWords.any { it in lower }
+        if (!done && promoWords.any { it in lower }) return null
         val amount = parseAmount(full) ?: return null
         if (amount <= 0 || amount > 10_000_000_000) return null
 
-        val incomeScore = score(lower, incomeWords)
-        val expenseScore = score(lower, expenseWords)
-        val type = when {
-            incomeScore > expenseScore -> "INCOME"
-            expenseScore > incomeScore -> "EXPENSE"
-            else -> return null
-        }
+        var income = score(full, incomeClues)
+        var expense = score(full, expenseClues)
+        if (topUp.containsMatchIn(full)) if (source in eWallets) income += 3 else expense += 3
+        // Di aplikasi merchant, "pembayaran" adalah uang yang diterima toko.
+        if ("merchant" in packageName && "pembayaran" in lower) income += 6
+        // Arahnya tidak terbaca: tetap dibuat draf bila transaksinya jelas terjadi, tetapi ditandai perlu dicek.
+        val unsure = income == expense
+        if (unsure && income == 0 && !("berhasil" in lower || "sukses" in lower)) return null
+        val type = if (income > expense) "INCOME" else "EXPENSE"
+
         val counterpart = counterpart(full, type)
-        // Kata kunci kuat di kedua arah menurunkan keyakinan.
-        var confidence = if (incomeScore == 0 || expenseScore == 0) 0.9 else 0.65
+        // Petunjuk yang hampir sama kuat di kedua arah menurunkan keyakinan.
+        var confidence = when {
+            unsure -> 0.3
+            kotlin.math.abs(income - expense) >= 3 -> 0.9
+            minOf(income, expense) == 0 -> 0.8
+            else -> 0.5
+        }
         if (counterpart == null) confidence -= 0.1
         return ParsedNotification(source, type, amount, counterpart, confidence.coerceIn(0.0, 1.0))
     }
 
-    /** Skor = jumlah kata kunci yang cocok; frasa panjang (lebih spesifik) diberi bobot lebih. */
-    private fun score(lower: String, words: List<String>): Int =
-        words.fold(0) { acc, w -> acc + if (w in lower) (if (w.length > 4) 2 else 1) else 0 }
+    private fun score(text: String, clues: List<Clue>): Int = clues.sumOf { if (it.regex.containsMatchIn(text)) it.weight else 0 }
 
-    /** Nominal pertama yang diawali Rp/IDR. "Rp1.500.000,00" → 1500000, "IDR 50,000.00" → 50000. */
+    /** Angka yang didahului kata ini bukan nominal transaksi. */
+    private val notAmount = Regex("""(?i)\b(?:sisa|saldo|limit|biaya|admin|fee)\b(?:(?!\bbertambah\b|\bberkurang\b|\bmasuk\b)[^.,;]){0,30}$""")
+
+    /** Nominal transaksi yang diawali Rp/IDR, melewati sisa saldo dan biaya admin. "Rp1.500.000,00" → 1500000, "IDR 50,000.00" → 50000. */
     fun parseAmount(text: String): Long? {
-        val m = amountRegex.find(text) ?: return null
-        val whole = m.groupValues[1].replace(".", "").replace(",", "")
-        return whole.toLongOrNull()
+        val all = amountRegex.findAll(text).toList()
+        val m = all.firstOrNull { !notAmount.containsMatchIn(text.substring(0, it.range.first)) } ?: all.firstOrNull() ?: return null
+        return m.groupValues[1].replace(".", "").replace(",", "").toLongOrNull()
     }
 
     private val counterpartPatterns = mapOf(
@@ -125,14 +157,17 @@ object NotificationParser {
             Regex("""(?i)\bke\s+([A-Za-z0-9&'. -]{2,40}?)(?=\s+(?:berhasil|sebesar|senilai|pada|tgl|tanggal|rp|idr)|[.,!]|$)"""),
         ),
         "INCOME" to listOf(
-            Regex("""(?i)\bdari\s+([A-Za-z0-9&'. -]{2,40}?)(?=\s+(?:berhasil|sebesar|senilai|pada|tgl|tanggal|rp|idr|ke)|[.,!]|$)"""),
+            Regex("""(?i)\bdari\s+([A-Za-z0-9&'. -]{2,40}?)(?=\s+(?:berhasil|sebesar|senilai|pada|tgl|tanggal|rp|idr|ke|telah|sudah|masuk|diterima)|[.,!]|$)"""),
         ),
     )
+
+    private val datePrefix = Regex("""^\d{1,2}[ /-]""")
 
     private fun counterpart(text: String, type: String): String? =
         counterpartPatterns[type].orEmpty().firstNotNullOfOrNull { r ->
             r.find(text)?.groupValues?.get(1)?.trim()?.trimEnd('.', '-')?.takeIf { cp ->
-                cp.length >= 2 && !cp.lowercase().startsWith("rp") && cp.any { it.isLetter() }
+                cp.length >= 2 && !cp.lowercase().startsWith("rp") && cp.any { it.isLetter() } &&
+                    !datePrefix.containsMatchIn(cp)
             }
         }
 

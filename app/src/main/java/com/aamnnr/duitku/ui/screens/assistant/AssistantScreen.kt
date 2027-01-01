@@ -1,5 +1,14 @@
 package com.aamnnr.duitku.ui.screens.assistant
 
+import androidx.compose.foundation.layout.width
+import com.aamnnr.duitku.ui.theme.Tone
+import com.aamnnr.duitku.ui.components.cardClickable
+import com.aamnnr.duitku.ui.components.softFill
+import com.aamnnr.duitku.ui.components.ToneBadge
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.HeroScaffold
+import androidx.compose.material3.FilledTonalButton
+import com.aamnnr.duitku.ui.components.SoftField
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.rememberStagger
 import com.aamnnr.duitku.ui.components.popIn
@@ -8,7 +17,6 @@ import com.aamnnr.duitku.ui.components.SwapContent
 import com.aamnnr.duitku.ui.components.BouncingDots
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,21 +35,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +50,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -65,9 +63,7 @@ import com.aamnnr.duitku.data.remote.AiException
 import com.aamnnr.duitku.data.remote.DraftPayload
 import com.aamnnr.duitku.ui.appViewModel
 import com.aamnnr.duitku.ui.components.EmptyState
-import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.KopiCard
-import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.theme.IncomeGreen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -149,34 +145,27 @@ fun AssistantScreen(onBack: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
     val consent by vm.consent.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    StatusBarIcons(lightIcons = false)
 
     LaunchedEffect(vm.messages.size, vm.sending) {
         val count = vm.messages.size + (if (vm.sending) 1 else 0)
         if (count > 0) listState.animateScrollToItem(count - 1)
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("Asisten Duitku") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
+    HeroScaffold(
+        "Asisten Duitku", onBack, if (vm.sending) TupiAct.READ else TupiAct.LISTEN,
+        if (vm.sending) "Sebentar, aku baca dulu" else "Mau catat atau tanya apa?",
+        if (vm.messages.isEmpty()) "Tulis seperti chat biasa. Transaksi jadi draf yang bisa kamu tinjau." else null,
+        loop = true, size = if (vm.messages.isEmpty()) 116.dp else 84.dp,
         bottomBar = {
             if (vm.aiReady) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                         .navigationBarsPadding()
-                        .imePadding()
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
+                    SoftField(
                         value = vm.input,
                         onValueChange = { vm.input = it.take(1000) },
                         placeholder = { Text("Tulis transaksi atau pertanyaan") },
@@ -185,23 +174,22 @@ fun AssistantScreen(onBack: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.size(8.dp))
-                    FilledIconButton(onClick = { vm.send() }, enabled = vm.input.isNotBlank() && !vm.sending) {
+                    FilledIconButton(onClick = { vm.send() }, modifier = Modifier.size(52.dp), enabled = vm.input.isNotBlank() && !vm.sending) {
                         Icon(Icons.AutoMirrored.Filled.Send, "Kirim")
                     }
                 }
             }
         },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+    ) {
             if (!vm.aiReady) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     EmptyState("Asisten AI belum diatur", "Isi AI_BASE_URL dan AI_APP_TOKEN di local.properties lalu build ulang. Panduannya ada di worker/README.md.")
                 }
-                return@Box
+                return@HeroScaffold
             }
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -234,7 +222,6 @@ fun AssistantScreen(onBack: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
                     }
                 }
             }
-        }
     }
 
     if (vm.aiReady && consent == false) {
@@ -245,26 +232,18 @@ fun AssistantScreen(onBack: () -> Unit, onEditDraft: (DraftPayload) -> Unit) {
 @Composable
 private fun Intro(onPick: (String) -> Unit) {
     val stagger = rememberStagger()
-    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        IconBadge(Icons.Outlined.SmartToy, MaterialTheme.colorScheme.primary, 56.dp)
-        Spacer(Modifier.height(12.dp))
-        Text("Catat atau tanya apa saja soal keuanganmu", style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold)
-        Text("Tulis seperti chat biasa. Transaksi akan jadi draf yang bisa kamu tinjau.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(16.dp))
-        suggestions.forEach { s ->
-            Text(
-                s,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .staggerIn(stagger)
-                    .padding(vertical = 4.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .clickable { onPick(s) }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+    val icons = listOf("cafe", "pie", "savings", "chat")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Contoh yang bisa dicoba", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+        suggestions.forEachIndexed { i, s ->
+            Row(
+                Modifier.staggerIn(stagger).fillMaxWidth().cardClickable({ onPick(s) }, tone = Tone.SOFT).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ToneBadge(icons[i % icons.size], 44.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(s, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
         }
     }
 }
@@ -290,7 +269,7 @@ private fun Bubble(m: ChatMessage) {
                         bottomEnd = if (m.fromUser) 4.dp else 18.dp,
                     ),
                 )
-                .background(if (m.fromUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest)
+                .background(if (m.fromUser) MaterialTheme.colorScheme.primary else softFill())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
@@ -306,7 +285,7 @@ private fun DraftRow(
     onEdit: () -> Unit,
 ) {
     val income = d.type == "INCOME"
-    KopiCard(Modifier.fillMaxWidth().padding(end = 32.dp).popIn(TransformOrigin(0f, 0f))) {
+    KopiCard(Modifier.fillMaxWidth().padding(end = 32.dp).popIn(TransformOrigin(0f, 0f)), tone = if (income) Tone.MINT else Tone.PEACH) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(d.note ?: "Transaksi", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -322,7 +301,7 @@ private fun DraftRow(
                 Text("Tersimpan", color = IncomeGreen, style = MaterialTheme.typography.labelLarge)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Ubah") }
+                    FilledTonalButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Ubah") }
                     Button(onClick = onSave, enabled = complete, modifier = Modifier.weight(1f)) { Text("Simpan") }
                 }
             }

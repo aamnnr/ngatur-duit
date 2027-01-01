@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.screens.onboarding
 
+import com.aamnnr.duitku.ui.components.SoftField
+import com.aamnnr.duitku.ui.components.ActionButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
@@ -38,9 +40,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -117,7 +117,7 @@ fun OnboardingScreen(container: AppContainer, mood: AppMood) {
                     Box(Modifier.width(w).height(8.dp).clip(CircleShape).background(OnHero.copy(alpha = if (i <= step) 1f else 0.25f)))
                 }
             }
-            if (step < STEPS - 1) TextButton(finish, enabled = !busy) { Text("Lewati", color = OnHero) }
+            if (step < STEPS - 1) ActionButton(finish, enabled = !busy) { Text("Lewati", color = OnHero) }
         }
         Tupi(
             when (step) { 0 -> TupiAct.GREET; 1 -> TupiAct.HAPPY; 4 -> TupiAct.CHEER; else -> TupiAct.IDLE },
@@ -175,7 +175,7 @@ fun OnboardingScreen(container: AppContainer, mood: AppMood) {
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (step > 0) TextButton({ step-- }, enabled = !busy) { Text("Kembali") }
+            if (step > 0) ActionButton({ step-- }, enabled = !busy) { Text("Kembali") }
             Button({ if (step < STEPS - 1) step++ else finish() }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !busy, shape = RoundedCornerShape(14.dp)) {
                 Text(
                     when {
@@ -241,7 +241,7 @@ private fun WalletChoice(s: Starter, amount: String?, onChange: (String?) -> Uni
     Column(Modifier.choice(amount != null)) {
         Box(Modifier.toggleable(amount != null, role = Role.Checkbox) { onChange(if (it) "" else null) }) { ChoiceRow(s.name, null, s.icon, amount != null) }
         Reveal(amount != null) {
-            OutlinedTextField(
+            SoftField(
                 amount.orEmpty(), { v -> onChange(parseAmount(v).takeIf { it > 0 }?.let(::formatThousands).orEmpty()) },
                 label = { Text("Saldo sekarang") }, prefix = { Text("Rp ") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp),

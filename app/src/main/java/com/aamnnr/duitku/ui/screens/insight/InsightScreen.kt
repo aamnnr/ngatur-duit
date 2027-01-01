@@ -1,5 +1,17 @@
 package com.aamnnr.duitku.ui.screens.insight
 
+import androidx.compose.foundation.background
+import com.aamnnr.duitku.ui.theme.Tone
+import com.aamnnr.duitku.ui.theme.HeroBg
+import com.aamnnr.duitku.ui.theme.OnHeroMuted
+import com.aamnnr.duitku.ui.theme.OnHero
+import com.aamnnr.duitku.ui.components.cardSurface
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.LinkRow
+import com.aamnnr.duitku.ui.components.ToneBadge
+import com.aamnnr.duitku.ui.components.SkyTitle
+import com.aamnnr.duitku.ui.components.SkyHeader
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.staggerItem
 import com.aamnnr.duitku.ui.components.staggerIn
@@ -21,7 +33,6 @@ import androidx.compose.animation.core.tween
 import com.aamnnr.duitku.ui.bottomBarSpace
 import com.aamnnr.duitku.ui.components.ListSkeleton
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,21 +47,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,15 +68,12 @@ import com.aamnnr.duitku.domain.computeStats
 import com.aamnnr.duitku.domain.dailyExpenses
 import com.aamnnr.duitku.domain.isCashflow
 import com.aamnnr.duitku.domain.monthlyExpenses
-import com.aamnnr.duitku.ui.AppIcons
 import com.aamnnr.duitku.ui.LocaleID
 import com.aamnnr.duitku.ui.appViewModel
 import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import com.aamnnr.duitku.ui.components.EmptyState
-import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.KopiCard
 import com.aamnnr.duitku.ui.components.PeriodPill
-import com.aamnnr.duitku.ui.components.SoonBadge
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.TrendChart
 import com.aamnnr.duitku.ui.components.toColor
@@ -90,7 +89,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import com.aamnnr.duitku.domain.isRoutineIncome
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -265,27 +263,22 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
         ListSkeleton(listOf(56, 150, 220, 160))
         return@Crossfade
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
-            Text("Insight", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f))
-            Text("Pola belanja dan target", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        SlidingTabs(PeriodType.entries.map { it.label }, pager, Modifier.padding(horizontal = 16.dp))
+    Column(Modifier.fillMaxSize().background(HeroBg).statusBarsPadding()) {
+        SkyTitle("Insight")
+        SlidingTabs(PeriodType.entries.map { it.label }, pager, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top) { page ->
         // Halaman tetangga menampilkan kerangka sampai datanya dimuat setelah usapan berhenti.
         if (PeriodType.entries[page] != s.period.type) {
-            ListSkeleton(listOf(40, 190, 70, 220), title = false)
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { ListSkeleton(listOf(140, 190, 70, 220), title = false) }
             return@HorizontalPager
         }
     val stagger = rememberStagger()
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = bottomBarSpace()),
     ) {
-        staggerItem(stagger) {
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+        item(key = "sky") {
+            SkyHeader(null, act = if (s.stats.expense > 0) TupiAct.READ else TupiAct.IDLE) {
                 PeriodPill(
                     label = s.period.label,
                     onPrev = { vm.shift(-1) },
@@ -294,46 +287,47 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 )
+                Spacer(Modifier.height(12.dp))
+                Text("Pengeluaran", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
+                AnimatedRupiah(s.stats.expense, MaterialTheme.typography.headlineMedium, OnHero)
+                s.changePercent?.let { ChangeText(it, s.period) }
             }
         }
         staggerItem(stagger) {
-            KopiCard(Modifier.fillMaxWidth().padding(16.dp)) {
-                AnimatedRupiah(s.stats.expense, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pengeluaran ${s.period.label}", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    s.changePercent?.let { ChangeText(it, s.period) }
-                }
-                Spacer(Modifier.height(8.dp))
+            KopiCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), tone = Tone.BLUE) {
                 TrendChart(s.series, s.seriesLabels, MaterialTheme.colorScheme.primary, height = 160)
             }
         }
         staggerItem(stagger) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniStat("Masuk", s.stats.income, IncomeGreen, Modifier.weight(1f))
-                MiniStat("Keluar", s.stats.expense, ExpenseRed, Modifier.weight(1f))
+                MiniStat("Masuk", s.stats.income, IncomeGreen, Tone.MINT, Modifier.weight(1f))
+                MiniStat("Keluar", s.stats.expense, ExpenseRed, Tone.PEACH, Modifier.weight(1f))
                 val net = s.stats.income - s.stats.expense
-                MiniStat("Selisih", net, if (net >= 0) IncomeGreen else ExpenseRed, Modifier.weight(1f))
+                MiniStat("Selisih", net, if (net >= 0) IncomeGreen else ExpenseRed, Tone.LAVENDER, Modifier.weight(1f))
             }
         }
         if (s.period.type == PeriodType.MONTH && s.period.isCurrent && s.stats.expense > 0) {
             staggerItem(stagger) {
                 val proj = projectSpending(s.stats.expense)
-                KopiCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-                    Text("Proyeksi", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).cardSurface(tone = Tone.LEMON).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    KeyBadge("gauge", MaterialTheme.colorScheme.onSurface, 52.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                    Text("Kalau terus begini", style = MaterialTheme.typography.titleSmall)
                     Text(
                         "Dengan laju sekarang, pengeluaran bulan ini akan mencapai ${formatRupiah(proj.monthEnd)} " +
                             "dan sekitar ${formatCompact(proj.year)} dalam setahun.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    }
                 }
             }
         }
         staggerItem(stagger) {
             var showIncome by rememberSaveable { mutableStateOf(false) }
-            KopiCard(Modifier.fillMaxWidth().padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rincian kategori", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)) {
+                Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Rincian kategori", style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f))
                     MorphChip(selected = !showIncome, onClick = { showIncome = false }, label = { Text("Keluar") })
                     Spacer(Modifier.width(8.dp))
@@ -360,26 +354,23 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
         }
         if (s.notes.isNotEmpty()) {
             staggerItem(stagger) {
-                Text("Catatan untukmu", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 16.dp))
+                Text("Catatan untukmu", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, end = 16.dp, bottom = 8.dp))
             }
             items(s.notes, key = { "note-${it.text}" }) { n ->
-                KopiCard(motionItem().staggerIn(stagger).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        KeyBadge(if (n.icon == "tip") "bolt" else n.icon, MaterialTheme.colorScheme.secondary, 32.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text(n.text, style = MaterialTheme.typography.bodyMedium)
-                    }
+                Row(motionItem().staggerIn(stagger).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ToneBadge(n.icon, 48.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(n.text, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         staggerItem(stagger) {
             Column(Modifier.padding(16.dp)) {
-                ActionRow(Icons.AutoMirrored.Outlined.ReceiptLong, "Riwayat lengkap", "Cari dan filter semua transaksi") {
+                LinkRow("calendar", "Riwayat lengkap", "Cari dan filter semua transaksi", Tone.AQUA) {
                     onOpenHistory(month)
                 }
                 Spacer(Modifier.height(8.dp))
-                ActionRow(Icons.Outlined.FileDownload, "Ekspor PDF / Excel", "Laporan ${s.period.label} untuk dicetak atau dibagikan") {
+                LinkRow("file", "Ekspor PDF / Excel", "Laporan ${s.period.label} untuk dicetak atau dibagikan", Tone.PEACH) {
                     exportDialog = true
                 }
             }
@@ -392,9 +383,10 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
         AppDialog(
             onDismissRequest = { exportDialog = false },
             title = { Text("Ekspor ${s.period.label}") },
+            icon = "file",
             text = { Text("${s.items.size} transaksi akan diekspor. CSV bisa dibuka di Excel atau Google Sheets; PDF siap dicetak.") },
             confirmButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     exportDialog = false
                     val label = s.period.label.lowercase().replace(" ", "-")
                     scope.launch {
@@ -405,7 +397,7 @@ fun InsightScreen(onOpenCategory: (String?, YearMonth) -> Unit, onOpenHistory: (
                 }) { Text("PDF") }
             },
             dismissButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     exportDialog = false
                     val label = s.period.label.lowercase().replace(" ", "-")
                     scope.launch {
@@ -431,13 +423,13 @@ private fun ChangeText(percent: Int, period: Period) {
         "${if (percent > 0) "+" else ""}$percent% vs $reference",
         style = MaterialTheme.typography.bodySmall,
         fontWeight = FontWeight.Medium,
-        color = if (percent > 0) ExpenseRed else if (percent < 0) IncomeGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (percent > 0) ExpenseRed else if (percent < 0) IncomeGreen else OnHeroMuted,
     )
 }
 
 @Composable
-private fun MiniStat(label: String, value: Long, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    KopiCard(modifier) {
+private fun MiniStat(label: String, value: Long, color: androidx.compose.ui.graphics.Color, tone: Tone, modifier: Modifier) {
+    KopiCard(modifier, tone = tone) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         RollingNumber(formatCompact(value), value, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = color)
     }
@@ -450,27 +442,14 @@ private fun BreakdownRow(c: CategoryTotal, max: Long, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KeyBadge(c.icon, color, 28.dp)
+        ToneBadge(c.icon, 48.dp)
         Spacer(Modifier.width(12.dp))
-        Text(c.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.width(88.dp))
-        ProgressTrack(c.total.toFloat() / max, color, Modifier.weight(1f), height = 6.dp, track = color.copy(alpha = 0.12f))
-        Spacer(Modifier.width(12.dp))
-        Text(formatCompact(c.total), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun ActionRow(icon: ImageVector, title: String, subtitle: String, soon: Boolean = false, onClick: () -> Unit) {
-    KopiCard(Modifier.fillMaxWidth(), onClick = onClick.takeIf { !soon }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon, MaterialTheme.colorScheme.primary, 36.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row {
+                Text(c.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(formatCompact(c.total), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             }
-            if (soon) SoonBadge() else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+            ProgressTrack(c.total.toFloat() / max, color, height = 8.dp, track = color.copy(alpha = 0.12f))
         }
     }
 }

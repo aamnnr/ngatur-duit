@@ -1,5 +1,19 @@
 package com.aamnnr.duitku.ui
 
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PieChart
@@ -94,7 +108,11 @@ object AppIcons {
     )
 
     /** Hanya untuk menu, tidak ditawarkan di pemilih ikon. */
-    private val menu = mapOf("mic" to Icons.Filled.Mic, "menu" to Icons.Filled.Apps, "pie" to Icons.Filled.PieChart, "lock" to Icons.Filled.Lock)
+    private val menu = mapOf("mic" to Icons.Filled.Mic, "menu" to Icons.Filled.Apps, "pie" to Icons.Filled.PieChart, "lock" to Icons.Filled.Lock,
+        "bell" to Icons.Filled.Notifications, "clock" to Icons.Filled.Alarm, "calendar" to Icons.Filled.CalendarMonth, "moon" to Icons.Filled.DarkMode,
+        "eye" to Icons.Filled.Visibility, "calculator" to Icons.Filled.Calculate, "transfer" to Icons.AutoMirrored.Filled.CompareArrows,
+        "chat" to Icons.AutoMirrored.Filled.Chat, "tag" to Icons.Filled.Sell, "cloud" to Icons.Filled.CloudUpload, "shield" to Icons.Filled.Shield,
+        "gauge" to Icons.Filled.Speed, "file" to Icons.Filled.Description, "toggle" to Icons.Filled.Tune)
 
     val categoryKeys: List<String> = all.keys.filterNot { it in setOf("wallet", "card", "phone", "qr") }
     val walletKeys: List<String> = listOf("wallet", "bank", "card", "phone", "qr", "payments", "savings", "store")

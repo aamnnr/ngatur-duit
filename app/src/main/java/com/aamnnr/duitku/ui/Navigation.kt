@@ -1,5 +1,15 @@
 package com.aamnnr.duitku.ui
 
+import com.aamnnr.duitku.ui.theme.OnHero
+import com.aamnnr.duitku.ui.theme.HeroBg
+import com.aamnnr.duitku.ui.theme.LocalCheerful
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.Snackbar
 import com.aamnnr.duitku.ui.screens.voice.VoiceScreen
 import com.aamnnr.duitku.ui.screens.menu.MenuItem
 import com.aamnnr.duitku.ui.screens.menu.AllMenuScreen
@@ -22,7 +32,6 @@ import com.aamnnr.duitku.ui.components.LocalScreenRoute
 import com.aamnnr.duitku.ui.components.LocalReduceMotion
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavGraphBuilder
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.scaleOut
@@ -34,7 +43,6 @@ import com.aamnnr.duitku.notif.Notifications
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,11 +114,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.navigation.NavBackStackEntry
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -311,17 +314,16 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
         }
     }
 
-    val hazeState = remember { HazeState() }
     val reduceMotion = LocalReduceMotion.current
     val showBar = current in tabRoutes
 
     val celebration = remember { CelebrationController() }
 
     CompositionLocalProvider(LocalUndo provides undo, LocalHideBalance provides hideBalance, LocalCelebration provides celebration) {
-        // Konten mengalir di belakang bilah navigasi kaca; tiap layar tab memberi ruang lewat bottomBarSpace().
+        // Konten mengalir di belakang bilah navigasi; tiap layar tab memberi ruang lewat bottomBarSpace().
         AppBackground {
             // Elemen yang sama di dua layar (baris transaksi → form, kartu dompet) bergerak di lapisan bersama ini.
-            SharedTransitionLayout(Modifier.fillMaxSize().hazeSource(hazeState)) {
+            SharedTransitionLayout(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalSharedScope provides this) {
             NavHost(
                 nav,
@@ -465,7 +467,6 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
             ) {
                 BottomBar(
                     current = current,
-                    hazeState = hazeState,
                     addOpen = showAdd,
                     onTab = { nav.switchTab(it) },
                     onAdd = { showAdd = true },
@@ -474,8 +475,14 @@ fun DuitkuNavHost(openTarget: String? = null, onTargetHandled: () -> Unit = {}) 
             }
             SnackbarHost(
                 snackbar,
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showBar) 92.dp else 8.dp),
-            )
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (showBar) 100.dp else 8.dp),
+            ) { data ->
+                Snackbar(
+                    data, shape = RoundedCornerShape(16.dp),
+                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
             CelebrationOverlay(celebration, Modifier.align(Alignment.TopCenter))
         }
 
@@ -622,133 +629,132 @@ private fun NavGraphBuilder.screen(
     CompositionLocalProvider(LocalScreenScope provides this, LocalScreenRoute provides route) { content(entry) }
 }
 
-/** Ruang bawah untuk layar tab agar konten terakhir tidak tertutup bilah navigasi kaca. */
+/** Ruang bawah untuk layar tab agar konten terakhir tidak tertutup bilah navigasi. */
 @Composable
 fun bottomBarSpace(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp
 
 private val navSlots = leftTabs.size + 1 + rightTabs.size
+private val BarHeight = 72.dp
 
+/** Ruang di atas bilah untuk gelembung tab aktif. */
+private val BubbleRoom = 24.dp
+
+/** Jarak ikon tab aktif naik dari tempatnya (Ceria). */
+private val BubbleRise = 15.dp
+
+/**
+ * Bilah bawah yang menempel ke tepi layar. Ceria: tab aktif naik ke gelembung langit yang meluncur dari tab ke tab.
+ * Tenang: penandanya kapsul abu di dalam bilah.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BottomBar(
     current: String?,
-    hazeState: HazeState,
     addOpen: Boolean,
     onTab: (String) -> Unit,
     onAdd: () -> Unit,
     onQuickExpense: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    val dark = LocalDarkTheme.current
-    val pill = RoundedCornerShape(50)
+    val cheerful = LocalCheerful.current
+    val bar = MaterialTheme.colorScheme.surfaceContainerLowest
+    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     val selectedSlot = (leftTabs.indexOfFirst { it.route == current }.takeIf { it >= 0 }
         ?: rightTabs.indexOfFirst { it.route == current }.takeIf { it >= 0 }?.plus(leftTabs.size + 1)) ?: 0
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp, top = 8.dp),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        // Pill kaca buram (blur sungguhan di Android 12+, kaca pekat di versi lama).
-        BoxWithConstraints(
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+        // pointerInput kosong menahan ketukan agar tidak tembus ke konten di belakang bilah.
+        Box(
             Modifier
                 .fillMaxWidth()
-                .shadow(8.dp, pill, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.10f))
-                .clip(pill)
-                .hazeEffect(
-                    hazeState,
-                    HazeStyle(
-                        backgroundColor = MaterialTheme.colorScheme.background,
-                        tint = HazeTint(if (dark) MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.55f)),
-                        blurRadius = 24.dp,
-                        noiseFactor = 0f,
-                        fallbackTint = HazeTint(if (dark) MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)),
-                    ),
-                )
-                .border(1.dp, Hairline, pill)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .shadow(12.dp, shape, ambientColor = CardShadow.copy(alpha = 0.10f), spotColor = CardShadow.copy(alpha = 0.14f))
+                .background(bar, shape)
+                .border(1.dp, Hairline, shape)
+                .pointerInput(Unit) {}
+                .navigationBarsPadding()
+                .height(BarHeight),
+        )
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp).height(BarHeight + BubbleRoom),
         ) {
-            // Kapsul penanda yang meluncur ke tab aktif. Sisi depan bergerak lebih cepat dari sisi
-            // belakang, jadi kapsul memanjang di perjalanan lalu kembali ke bentuknya (morph).
             val slot = maxWidth / navSlots
-            val previous = remember { intArrayOf(selectedSlot, selectedSlot) } // [asal, tujuan]
-            if (previous[1] != selectedSlot) { previous[0] = previous[1]; previous[1] = selectedSlot }
-            val toRight = previous[1] >= previous[0]
-            val fast: FiniteAnimationSpec<Dp> = softSpring(stiffness = 700f)
-            val slow: FiniteAnimationSpec<Dp> = softSpring(stiffness = 220f)
-            val left by animateDpAsState(slot * selectedSlot, if (toRight) slow else fast, label = "indicatorStart")
-            val right by animateDpAsState(slot * (selectedSlot + 1), if (toRight) fast else slow, label = "indicatorEnd")
+            val at by animateDpAsState(slot * selectedSlot, softSpring(stiffness = 380f), label = "bubble")
+            val mark = if (cheerful) DpSize(58.dp, 58.dp) else DpSize(56.dp, 32.dp)
+            // Pusat ikon di dalam tab: 12 dp jarak atas + setengah ikon 26 dp.
+            val centerY = BubbleRoom + 25.dp - if (cheerful) BubbleRise else 0.dp
             Box(
                 Modifier
-                    .offset(x = left)
-                    .width((right - left).coerceAtLeast(24.dp))
-                    .height(52.dp)
-                    .clip(pill)
-                    .background(if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)),
+                    .offset(x = at + (slot - mark.width) / 2, y = centerY - mark.height / 2)
+                    .size(mark)
+                    .background(if (cheerful) bar else MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                    .padding(5.dp)
+                    .background(if (cheerful) HeroBg else Color.Transparent, CircleShape),
             )
-            Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = BubbleRoom).height(BarHeight), verticalAlignment = Alignment.CenterVertically) {
                 leftTabs.forEach { TabItem(it, current == it.route, Modifier.weight(1f)) { onTab(it.route) } }
                 Spacer(Modifier.weight(1f))
                 rightTabs.forEach { TabItem(it, current == it.route, Modifier.weight(1f)) { onTab(it.route) } }
             }
-        }
-        val source = remember { MutableInteractionSource() }
-        // Tombol + berubah dari lingkaran menjadi kotak lembut dan ikonnya menjadi × selama lembar terbuka.
-        val rotation by animateFloatAsState(if (addOpen) 135f else 0f, softSpring(), label = "plus")
-        val corner by animateFloatAsState(if (addOpen) 32f else 50f, softSpring(), label = "addCorner")
-        val addShape = RoundedCornerShape(corner.coerceIn(0f, 50f).toInt())
-        Box(
-            Modifier
-                .padding(bottom = 24.dp)
-                .size(60.dp)
-                .pressScale(source, 0.96f)
-                .shadow(8.dp, addShape, ambientColor = CardShadow.copy(alpha = 0.10f), spotColor = CardShadow.copy(alpha = 0.18f))
-                .clip(addShape)
-                .background(AddButtonBg)
-                .combinedClickable(
-                    interactionSource = source,
-                    indication = LocalIndication.current,
-                    onClickLabel = "Catat transaksi",
-                    onLongClickLabel = "Catat pengeluaran",
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onQuickExpense()
-                    },
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onAdd()
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Filled.Add, "Catat transaksi", tint = OnAddButton,
-                modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rotation },
-            )
+            val source = remember { MutableInteractionSource() }
+            // Tombol + berubah dari lingkaran menjadi kotak lembut dan ikonnya menjadi × selama lembar terbuka.
+            val rotation by animateFloatAsState(if (addOpen) 135f else 0f, softSpring(), label = "plus")
+            val corner by animateFloatAsState(if (addOpen) 32f else 50f, softSpring(), label = "addCorner")
+            val addShape = RoundedCornerShape(corner.coerceIn(0f, 50f).toInt())
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+                    .size(56.dp)
+                    .pressScale(source, 0.96f)
+                    .clip(addShape)
+                    .background(AddButtonBg)
+                    .combinedClickable(
+                        interactionSource = source,
+                        indication = LocalIndication.current,
+                        onClickLabel = "Catat transaksi",
+                        onLongClickLabel = "Catat pengeluaran",
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onQuickExpense()
+                        },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAdd()
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Add, "Catat transaksi", tint = OnAddButton,
+                    modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = rotation },
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val color by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        tween(220), label = "tabColor",
-    )
+    val cheerful = LocalCheerful.current
+    val dark = LocalDarkTheme.current
+    val on by animateFloatAsState(if (selected) 1f else 0f, if (cheerful) softSpring(damping = 0.55f) else softSpring(), label = "tab")
+    val idle = MaterialTheme.colorScheme.onSurfaceVariant
+    val label by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else idle, tween(220), label = "tabLabel")
+    val icon by animateColorAsState(if (!selected) idle else if (cheerful) OnHero else MaterialTheme.colorScheme.primary, tween(220), label = "tabIcon")
+    val fill = if (cheerful) Color.White.copy(alpha = if (dark) 0.24f else 1f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
     val haptic = LocalHapticFeedback.current
     Column(
         modifier
-            .clip(RoundedCornerShape(50))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            .fillMaxHeight()
+            .selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.Tab) {
                 if (!selected) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(vertical = 4.dp),
+            .padding(top = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        NavIcon(tab.glyph, selected, color, MaterialTheme.colorScheme.surfaceContainerLowest)
-        Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color,
+        NavIcon(tab.glyph, icon, fill, on, Modifier.graphicsLayer { if (cheerful) translationY = -on * BubbleRise.toPx() })
+        Spacer(Modifier.height(6.dp))
+        Text(tab.label, style = MaterialTheme.typography.labelSmall, color = label, maxLines = 1,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }

@@ -1,10 +1,12 @@
 package com.aamnnr.duitku.ui.screens.more
 
+import com.aamnnr.duitku.notif.FinanceApps
+import com.aamnnr.duitku.ui.components.ChoiceRow
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.components.Reveal
 import com.aamnnr.duitku.ui.components.AppDialog
 import com.aamnnr.duitku.data.backup.AutoBackup
 import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.BatteryChargingFull
 import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -15,20 +17,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.TrackChanges
-import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,11 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -96,6 +82,8 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
     }
 
     var pinSetup by remember { mutableStateOf(false) }
+    var appsDialog by remember { mutableStateOf(false) }
+    val importApps by settings.observeText(Flags.IMPORT_APPS).collectAsStateWithLifecycle(null)
     var timeDialog by remember { mutableStateOf(false) }
     var backupDialog by remember { mutableStateOf(false) }
 
@@ -136,7 +124,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
 
     Group("Otomatis") {
         SettingRow(
-            Icons.Outlined.NotificationsActive,
+            "bank",
             "Auto-import notifikasi bank",
             value = when {
                 !autoImport -> null
@@ -156,8 +144,11 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
                 }
             },
         )
+        Reveal(autoImport && listenerGranted) {
+            SettingRow("phone", "Aplikasi yang dibaca", value = "Tambah bank atau e-wallet lain", onClick = { appsDialog = true })
+        }
         SettingRow(
-            Icons.Outlined.Alarm,
+            "clock",
             "Pengingat malam",
             value = if (reminder) "Jam $shownTime, bila belum mencatat" else null,
             checked = reminder,
@@ -167,10 +158,10 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             },
         )
         Reveal(reminder) {
-            SettingRow(Icons.Outlined.Alarm, "Ubah jam pengingat", value = shownTime, onClick = { timeDialog = true })
+            SettingRow("clock", "Ubah jam pengingat", value = shownTime, onClick = { timeDialog = true })
         }
         SettingRow(
-            Icons.Outlined.Insights,
+            "pie",
             "Ringkasan & tagihan",
             value = if (smart) "Rekap mingguan, tagihan, streak" else null,
             checked = smart,
@@ -180,7 +171,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             },
         )
         SettingRow(
-            Icons.Outlined.TrackChanges,
+            "gauge",
             "Peringatan anggaran",
             value = if (alerts) "Saat 90% & terlampaui" else null,
             checked = alerts,
@@ -191,7 +182,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         )
         // Keandalan: tiga hal yang paling sering membuat notifikasi & deteksi pembayaran "kadang muncul kadang tidak".
         SettingRow(
-            Icons.Outlined.NotificationsActive,
+            "bell",
             "Izin notifikasi",
             value = if (canNotify) "Diizinkan" else "Belum diizinkan · ketuk",
             onClick = {
@@ -207,7 +198,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SettingRow(
-                Icons.Outlined.Alarm,
+                "clock",
                 "Alarm tepat waktu",
                 value = if (exactAlarms) "Aktif" else "Mati · pengingat bisa meleset · ketuk",
                 onClick = {
@@ -219,7 +210,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             )
         }
         SettingRow(
-            Icons.Outlined.BatteryChargingFull,
+            "bolt",
             "Bebas optimasi baterai",
             value = if (batteryFree) "Aktif" else "Mati · deteksi bank bisa terhenti · ketuk",
             onClick = {
@@ -232,7 +223,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             },
         )
         SettingRow(
-            Icons.Outlined.NotificationsActive,
+            "bell",
             "Kirim notifikasi uji",
             onClick = {
                 val sent = Notifications.test(context)
@@ -249,12 +240,12 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             }
         }
         SettingRow(
-            Icons.Outlined.Widgets,
+            "menu",
             "Widget saldo & catat cepat",
             onClick = { pinWidget(DuitkuWidgetReceiver::class.java) },
         )
         SettingRow(
-            Icons.Outlined.Widgets,
+            "menu",
             "Widget pengeluaran",
             value = "Hari · Minggu · Bulan",
             onClick = { pinWidget(SpendingWidgetReceiver::class.java) },
@@ -263,7 +254,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
 
     Group("Keamanan dan data") {
         SettingRow(
-            Icons.Outlined.Lock,
+            "lock",
             "Kunci dengan PIN",
             value = if (lock) "Aktif" else null,
             checked = lock,
@@ -282,7 +273,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         Reveal(lock && activity != null) {
             val available = activity != null && biometricAvailable(activity)
             SettingRow(
-                Icons.Outlined.Fingerprint, "Buka dengan sidik jari / wajah",
+                "shield", "Buka dengan sidik jari / wajah",
                 value = if (available) null else "Belum tersedia. Daftarkan sidik jari atau wajah di Pengaturan HP",
                 checked = bio && available,
                 onClick = { if (available) scope.launch { settings.setFlag(Flags.BIOMETRIC, !bio) } },
@@ -290,7 +281,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         }
         val autoOn = !autoFolder.isNullOrBlank()
         SettingRow(
-            Icons.Outlined.Backup,
+            "cloud",
             "Backup otomatis harian",
             value = when {
                 !autoOn -> "Pilih folder (di HP atau Google Drive)"
@@ -303,12 +294,12 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
             },
         )
         Reveal(autoOn) {
-            SettingRow(Icons.Outlined.CloudUpload, "Backup sekarang", onClick = {
+            SettingRow("inventory", "Backup sekarang", onClick = {
                 undo.run("Backup selesai") { withContext(Dispatchers.IO) { AutoBackup.runNow(context) } }
             })
         }
-        SettingRow(Icons.Outlined.CloudUpload, "Backup manual dan restore", value = "File JSON", onClick = { backupDialog = true })
-        SettingRow(Icons.Outlined.FileDownload, "Ekspor PDF / Excel", value = "Lewat Insight", onClick = onOpenInsight)
+        SettingRow("inventory", "Backup manual dan restore", value = "File JSON", onClick = { backupDialog = true })
+        SettingRow("file", "Ekspor PDF / Excel", value = "Lewat Insight", onClick = onOpenInsight)
     }
 
     if (pinSetup) {
@@ -327,33 +318,35 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         }
     }
 
+    if (appsDialog) {
+        ImportAppsSheet(
+            choices = FinanceApps.decode(importApps),
+            onChange = { scope.launch { settings.setText(Flags.IMPORT_APPS, FinanceApps.encode(it)) } },
+            onDismiss = { appsDialog = false },
+        )
+    }
+
     if (timeDialog) {
         val options = listOf("19:00", "19:30", "20:00", "21:00", "22:00")
         AppDialog(
             onDismissRequest = { timeDialog = false },
             title = { Text("Jam pengingat") },
+            icon = "clock",
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     options.forEach { t ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
-                                scope.launch {
-                                    settings.setText(Flags.REMINDER_TIME, t)
-                                    Scheduler.apply(context)
-                                }
-                                timeDialog = false
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = shownTime == t, onClick = null)
-                            Text(t)
-                        }
+                        ChoiceRow(shownTime == t, t, {
+                            scope.launch {
+                                settings.setText(Flags.REMINDER_TIME, t)
+                                Scheduler.apply(context)
+                            }
+                            timeDialog = false
+                        })
                     }
                     Text("Muncul hanya bila hari itu belum ada pemasukan/pengeluaran, atau ada draf menunggu di Inbox.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            confirmButton = { TextButton(onClick = { timeDialog = false }) { Text("Tutup") } },
         )
     }
 
@@ -361,6 +354,7 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
         AppDialog(
             onDismissRequest = { backupDialog = false },
             title = { Text("Backup dan restore") },
+            icon = "cloud",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Backup menyimpan semua profil, dompet, kategori, transaksi, anggaran, tabungan, utang, piutang, dan titipan ke satu file JSON. Simpan di Drive atau tempat aman.")
@@ -369,13 +363,13 @@ internal fun AutomationAndSecurity(onOpenInsight: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     backupDialog = false
                     exportLauncher.launch("duitku-backup-${LocalDate.now()}.json")
                 }) { Text("Buat backup") }
             },
             dismissButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     backupDialog = false
                     restoreLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
                 }) { Text("Restore") }

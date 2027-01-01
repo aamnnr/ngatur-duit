@@ -57,10 +57,10 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     }
 }
 
-/** Permukaan kartu: pejal dengan garis tepi tipis. [tone] = nada pastel di Ceria (tanpa garis tepi). */
+/** Permukaan kartu. Ceria: [tone] pastel, atau putih tanpa garis bila kosong. Tenang: putih dengan garis tepi tipis. */
 @Composable
 fun Modifier.cardSurface(shape: Shape = MaterialTheme.shapes.medium, tone: Tone? = null): Modifier =
-    if (tone != null && LocalCheerful.current) clip(shape).background(pastel(tone))
+    if (LocalCheerful.current) clip(shape).background(if (tone != null) pastel(tone) else MaterialTheme.colorScheme.surfaceContainerLowest)
     else clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
         .border(1.dp, Hairline, shape)

@@ -78,7 +78,6 @@ dependencies {
     implementation(libs.mlkit.text.recognition)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.glance)
-    implementation(libs.haze)
     implementation(libs.androidx.glance.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilterChipDefaults
 import kotlin.math.sin
 import kotlin.math.PI
 import androidx.compose.ui.geometry.Offset
@@ -53,7 +55,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -174,39 +175,15 @@ fun MorphChip(
     modifier: Modifier = Modifier,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    val corner by animateDpAsState(if (selected) 16.dp else 8.dp, softSpring(), label = "chip")
+    val corner by animateDpAsState(if (selected) 20.dp else 12.dp, softSpring(), label = "chip")
+    val scheme = MaterialTheme.colorScheme
     FilterChip(
-        selected, onClick, label, modifier.smoothSize(),
-        trailingIcon = trailingIcon, shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
-    )
-}
-
-/** Dialog yang memudar dan membesar tipis saat muncul. Parameternya sama dengan AlertDialog Material. */
-@Composable
-fun AppDialog(
-    onDismissRequest: () -> Unit,
-    confirmButton: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    dismissButton: (@Composable () -> Unit)? = null,
-    title: (@Composable () -> Unit)? = null,
-    text: (@Composable () -> Unit)? = null,
-) {
-    val reduce = LocalReduceMotion.current
-    val shown = remember { Animatable(if (reduce) 1f else 0f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, spring(1f, Spring.StiffnessMedium)) }
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
-        dismissButton = dismissButton,
-        title = title,
-        text = text,
-        modifier = modifier.graphicsLayer {
-            val p = shown.value
-            alpha = (p * 1.6f).coerceIn(0f, 1f)
-            scaleX = 0.96f + 0.04f * p
-            scaleY = scaleX
-            compositingStrategy = CompositingStrategy.ModulateAlpha
-        },
+        selected, onClick, label, modifier.smoothSize().heightIn(min = 38.dp),
+        trailingIcon = trailingIcon, shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)), border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = scheme.primary.copy(alpha = 0.08f), labelColor = scheme.onSurface,
+            selectedContainerColor = scheme.primary, selectedLabelColor = scheme.onPrimary, selectedTrailingIconColor = scheme.onPrimary,
+        ),
     )
 }
 

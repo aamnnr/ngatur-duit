@@ -1,12 +1,23 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.Box
+import com.aamnnr.duitku.ui.theme.OnHeroMuted
+import com.aamnnr.duitku.ui.theme.OnHero
+import com.aamnnr.duitku.ui.theme.Tone
+import com.aamnnr.duitku.ui.components.ExpandArrow
+import com.aamnnr.duitku.ui.components.KeyBadge
+import com.aamnnr.duitku.ui.components.SkyStatusBar
+import com.aamnnr.duitku.ui.components.SkyHeader
+import com.aamnnr.duitku.ui.components.SoftField
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.revealExit
 import com.aamnnr.duitku.ui.components.revealEnter
 import com.aamnnr.duitku.ui.components.rememberStagger
 import com.aamnnr.duitku.ui.components.popIn
 import com.aamnnr.duitku.ui.components.StaggerState
-import com.aamnnr.duitku.ui.components.EmphasizedEasing
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.outlined.Close
 import android.content.Intent
@@ -19,27 +30,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Cake
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.SmokingRooms
-import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,22 +50,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.aamnnr.duitku.ui.components.IconBadge
-import com.aamnnr.duitku.ui.components.CircleButton
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.cardSurface
 import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.formatThousands
 import com.aamnnr.duitku.ui.parseAmount
-import com.aamnnr.duitku.ui.theme.ExpenseRed
-import com.aamnnr.duitku.ui.theme.IncomeGreen
-import com.aamnnr.duitku.ui.theme.TransferBlue
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -74,25 +68,21 @@ fun RealityScreen(onBack: () -> Unit) {
     StatusBarIcons(lightIcons = false)
     var open by rememberSaveable { mutableStateOf("salary") }
     val stagger = rememberStagger()
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onBack)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("Kalkulator realita", style = MaterialTheme.typography.headlineSmall)
-                Text("Hitung, renungkan, bagikan ke teman", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
+            SkyHeader("Kalkulator realita", onBack = onBack, hold = "calculator") {
+                Text("Hitung, lalu renungkan", style = MaterialTheme.typography.titleMedium, color = OnHero)
+                Text("Hasilnya bisa dibagikan ke teman.", style = MaterialTheme.typography.bodySmall, color = OnHeroMuted)
+            }
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tool(stagger, "salary", open, { open = it }, "payments", "Realita gaji", "Berapa nilai satu detikmu?", Tone.MINT) { SalaryTool() }
+                Tool(stagger, "age", open, { open = it }, "calendar", "Realita umur", "Berapa persen hidup sudah terpakai?", Tone.PEACH) { AgeTool() }
+                Tool(stagger, "sleep", open, { open = it }, "moon", "Hutang tidur", "Kurang tidur juga ada bunganya", Tone.LAVENDER) { SleepTool() }
+                Tool(stagger, "smoke", open, { open = it }, "health", "Biaya rokok", "Yang terbakar bukan cuma tembakau", Tone.LEMON) { SmokeTool() }
+                Tool(stagger, "subs", open, { open = it }, "phone", "Jebakan langganan", "Kecil per bulan, besar per tahun", Tone.AQUA) { SubsTool() }
             }
         }
-        Tool(stagger, "salary", open, { open = it }, Icons.Outlined.Payments, "Realita gaji", "Berapa nilai satu detikmu?", MaterialTheme.colorScheme.onSurface) { SalaryTool() }
-        Tool(stagger, "age", open, { open = it }, Icons.Outlined.Cake, "Realita umur", "Berapa persen hidup sudah terpakai?", MaterialTheme.colorScheme.onSurface) { AgeTool() }
-        Tool(stagger, "sleep", open, { open = it }, Icons.Outlined.Bedtime, "Hutang tidur", "Kurang tidur juga ada bunganya", MaterialTheme.colorScheme.onSurface) { SleepTool() }
-        Tool(stagger, "smoke", open, { open = it }, Icons.Outlined.SmokingRooms, "Biaya rokok", "Yang terbakar bukan cuma tembakau", MaterialTheme.colorScheme.onSurface) { SmokeTool() }
-        Tool(stagger, "subs", open, { open = it }, Icons.Outlined.Subscriptions, "Jebakan langganan", "Kecil per bulan, besar per tahun", MaterialTheme.colorScheme.onSurface) { SubsTool() }
+        SkyStatusBar()
     }
 }
 
@@ -102,20 +92,21 @@ private fun Tool(
     id: String,
     open: String,
     onOpen: (String) -> Unit,
-    icon: ImageVector,
+    icon: String,
     title: String,
     subtitle: String,
-    color: Color,
+    tone: Tone,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().staggerIn(stagger).cardSurface()) {
+    Column(Modifier.fillMaxWidth().staggerIn(stagger).cardSurface(tone = tone)) {
         Row(Modifier.fillMaxWidth().clickable { onOpen(if (open == id) "" else id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon, color, 44.dp)
+            KeyBadge(icon, MaterialTheme.colorScheme.onSurface, 48.dp, open == id)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            ExpandArrow(open == id, title.lowercase())
         }
         AnimatedVisibility(open == id, enter = revealEnter(), exit = revealExit()) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
@@ -125,7 +116,7 @@ private fun Tool(
 
 @Composable
 private fun NumberField(label: String, value: String, onChange: (String) -> Unit, money: Boolean = false, modifier: Modifier = Modifier) {
-    OutlinedTextField(
+    SoftField(
         value = value,
         onValueChange = { raw ->
             val digits = raw.filter(Char::isDigit).take(13)
@@ -136,6 +127,7 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier.fillMaxWidth(),
+        fill = MaterialTheme.colorScheme.surfaceContainerLowest,
     )
 }
 
@@ -144,14 +136,14 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
 private fun Result(lines: List<String>, shareText: String) {
     val context = LocalContext.current
     Column(
-        Modifier.popIn().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
+        Modifier.popIn().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         lines.forEachIndexed { i, l ->
             Text(l, style = if (i == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
                 fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal)
         }
-        TextButton(onClick = {
+        ActionButton(onClick = {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, "$shareText\n\nDihitung pakai Duitku.")
@@ -275,10 +267,10 @@ private fun SubsTool() {
     val subs = remember { mutableStateOf(listOf("" to "")) }
     subs.value.forEachIndexed { i, (name, price) ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(name, { v -> subs.value = subs.value.toMutableList().also { it[i] = v to price } },
+            SoftField(name, { v -> subs.value = subs.value.toMutableList().also { it[i] = v to price } },
                 label = { Text("Langganan") }, placeholder = { Text(if (i == 0) "mis. Streaming film" else "Nama langganan") },
-                singleLine = true, modifier = Modifier.weight(1.2f))
-            OutlinedTextField(
+                singleLine = true, modifier = Modifier.weight(1.2f), fill = MaterialTheme.colorScheme.surfaceContainerLowest)
+            SoftField(
                 value = price,
                 onValueChange = { raw ->
                     val digits = raw.filter(Char::isDigit).take(13)
@@ -291,6 +283,7 @@ private fun SubsTool() {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f),
+                fill = MaterialTheme.colorScheme.surfaceContainerLowest,
             )
             if (subs.value.size > 1) {
                 IconButton(onClick = { subs.value = subs.value.toMutableList().also { it.removeAt(i) } }) {
@@ -299,7 +292,7 @@ private fun SubsTool() {
             }
         }
     }
-    TextButton(onClick = { subs.value = subs.value + ("" to "") }) { Text("+ Tambah langganan") }
+    ActionButton(onClick = { subs.value = subs.value + ("" to "") }) { Text("Tambah langganan") }
     val monthly = subs.value.sumOf { num(it.second) }
     if (monthly > 0) {
         Result(

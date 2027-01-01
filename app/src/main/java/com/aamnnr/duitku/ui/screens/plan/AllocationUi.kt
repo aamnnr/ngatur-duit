@@ -1,5 +1,9 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import androidx.compose.material3.Button
+import com.aamnnr.duitku.ui.components.KeyBadge
+import com.aamnnr.duitku.ui.components.SoftField
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.theme.Tone
 import com.aamnnr.duitku.ui.components.softSpring
 import com.aamnnr.duitku.ui.components.revealExit
@@ -38,10 +42,8 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,9 +69,6 @@ import com.aamnnr.duitku.domain.PayCycle
 import com.aamnnr.duitku.domain.WalletWithBalance
 import com.aamnnr.duitku.domain.allocationPresets
 import com.aamnnr.duitku.domain.emergencyTarget
-import com.aamnnr.duitku.ui.components.EmphasizedEasing
-import com.aamnnr.duitku.ui.components.TupiCard
-import com.aamnnr.duitku.ui.components.Mood
 import com.aamnnr.duitku.ui.components.WarnAmber
 import com.aamnnr.duitku.ui.components.cardSurface
 import com.aamnnr.duitku.ui.formatCompact
@@ -94,17 +93,16 @@ data class AllocationState(
 /** Kartu ajakan saat alokasi belum diatur. */
 @Composable
 internal fun AllocationSetupCard(onSetup: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TupiCard(Mood.CALM, "Bagi gaji jadi tiga: kebutuhan, keinginan, dan dana darurat & tabungan. Aku bantu pantau.")
-        Column(Modifier.fillMaxWidth().cardSurface(tone = Tone.BLUE).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Alokasi gaji", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Setiap gajian, catat gaji bersih yang masuk. Duitku membaginya (misalnya 50/30/20) dan memantau " +
-                    "pengeluaran tiap kelompok sampai gajian berikutnya.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = onSetup, modifier = Modifier.align(Alignment.End)) { Text("Atur alokasi") }
+    Column(Modifier.fillMaxWidth().cardSurface(tone = Tone.BLUE).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KeyBadge("work", MaterialTheme.colorScheme.primary, 56.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Alokasi gaji", style = MaterialTheme.typography.titleMedium)
+                Text("Gaji dibagi, misalnya 50/30/20, lalu tiap kelompok dipantau sampai gajian berikutnya.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+        Button(onSetup, Modifier.fillMaxWidth().height(48.dp), shape = MaterialTheme.shapes.medium) { Text("Atur alokasi") }
     }
 }
 
@@ -143,7 +141,7 @@ internal fun SalaryCard(a: AllocationState, onEdit: () -> Unit, onRecordSalary: 
             val walletName = a.wallets.firstOrNull { it.id == a.salaryWallet }?.name
             Text("Catat gaji bersih yang masuk${walletName?.let { " ke $it" }.orEmpty()} agar jatah tiap kelompok bisa dihitung.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onRecordSalary, modifier = Modifier.align(Alignment.End)) { Text("Catat gaji") }
+            ActionButton(onClick = onRecordSalary, modifier = Modifier.align(Alignment.End)) { Text("Catat gaji") }
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))) {
@@ -213,6 +211,12 @@ private fun bucketTone(b: Bucket): Tone = when (b) {
     Bucket.SAVINGS -> Tone.MINT
 }
 
+private fun bucketIcon(b: Bucket) = when (b) {
+    Bucket.NEEDS -> "grocery"
+    Bucket.WANTS -> "gift"
+    Bucket.SAVINGS -> "savings"
+}
+
 @Composable
 private fun bucketColor(b: Bucket): Color = when (b) {
     Bucket.NEEDS -> MaterialTheme.colorScheme.onSurface
@@ -257,6 +261,8 @@ internal fun GroupCard(
     Column(Modifier.fillMaxWidth().cardSurface(tone = bucketTone(progress.bucket))) {
         Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                KeyBadge(bucketIcon(b.bucket), MaterialTheme.colorScheme.onSurface, 44.dp)
+                Spacer(Modifier.width(12.dp))
                 Text(b.bucket.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 RollingNumber(
                     if (salaryRecorded) "${formatCompact(b.used)} / ${formatCompact(b.allocated)}" else formatCompact(b.used),
@@ -310,7 +316,7 @@ internal fun EmergencyLine(plan: AllocationPlan, salary: Long, goal: GoalWithSav
     val (mMin, mIdeal) = com.aamnnr.duitku.domain.emergencyMultipliers(salary, sideIncome)
     val irregular = mMin > 3
     val hasIncome = salary > 0 || sideIncome > 0
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest)
         .clickable(onClick = onSetup).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Dana darurat dulu, baru investasi", style = MaterialTheme.typography.labelLarge)
         if (goal == null) {
@@ -366,6 +372,7 @@ internal fun AllocationDialog(
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Alokasi gaji") },
+        icon = "work",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Pembagian gaji bersih", style = MaterialTheme.typography.labelLarge)
@@ -420,21 +427,21 @@ internal fun AllocationDialog(
                         }
                     }
                 }
-                onDisable?.let { TextButton(onClick = it) { Text("Matikan alokasi", color = MaterialTheme.colorScheme.error) } }
+                onDisable?.let { ActionButton(onClick = it) { Text("Matikan alokasi", color = MaterialTheme.colorScheme.error) } }
             }
         },
         confirmButton = {
-            TextButton(enabled = total == 100, onClick = {
+            ActionButton(enabled = total == 100, onClick = {
                 onSave(AllocationPlan(needs, wants, savings, goalId), PayCycle(day, shift, nextDay), wallets, salaryWallet)
             }) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
 }
 
 @Composable
 private fun PercentField(label: String, value: Int, onChange: (Int) -> Unit, modifier: Modifier) {
-    OutlinedTextField(
+    SoftField(
         value = value.toString(),
         onValueChange = { raw -> onChange(raw.filter(Char::isDigit).take(3).toIntOrNull()?.coerceIn(0, 100) ?: 0) },
         label = { Text(label) },
@@ -498,7 +505,7 @@ fun PaydayFields(
 internal fun SavingsReality(result: com.aamnnr.duitku.domain.AllocationResult) {
     val saved = result.buckets.first { it.bucket == Bucket.SAVINGS }.used
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row {

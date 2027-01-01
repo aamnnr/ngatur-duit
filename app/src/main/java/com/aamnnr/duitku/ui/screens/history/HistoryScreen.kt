@@ -1,10 +1,22 @@
 package com.aamnnr.duitku.ui.screens.history
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
+import com.aamnnr.duitku.ui.components.money
+import com.aamnnr.duitku.ui.components.softFill
+import com.aamnnr.duitku.ui.components.PickOption
+import com.aamnnr.duitku.ui.components.PickSheet
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.HeroScaffold
+import com.aamnnr.duitku.ui.components.SoftField
 import com.aamnnr.duitku.ui.components.staggerItem
 import com.aamnnr.duitku.ui.components.staggerIn
 import com.aamnnr.duitku.ui.components.rememberStagger
 import com.aamnnr.duitku.ui.components.motionItem
-import com.aamnnr.duitku.ui.components.RollingNumber
 import com.aamnnr.duitku.ui.components.MorphChip
 import com.aamnnr.duitku.domain.mergeTransfers
 import com.aamnnr.duitku.ui.components.SkeletonTransactionRow
@@ -12,28 +24,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -58,7 +59,6 @@ import com.aamnnr.duitku.ui.appContainer
 import com.aamnnr.duitku.ui.appViewModel
 import com.aamnnr.duitku.ui.components.EmptyState
 import com.aamnnr.duitku.ui.components.PeriodPill
-import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.SwipeTransactionRow
 import com.aamnnr.duitku.ui.dayHeader
 import com.aamnnr.duitku.ui.formatRupiah
@@ -153,7 +153,6 @@ class HistoryViewModel(c: AppContainer, initial: HistoryFilter) : ViewModel() {
     fun setQuery(q: String) = filter.update { it.copy(query = q) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     initialWalletId: String?,
@@ -172,20 +171,21 @@ fun HistoryScreen(
     val undo = LocalUndo.current
     val container = appContainer()
     var walletMenu by remember { mutableStateOf(false) }
-    StatusBarIcons(lightIcons = false)
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text("Riwayat transaksi") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+    HeroScaffold(
+        "Riwayat", onBack, if (s.filter.query.isNotBlank()) TupiAct.READ else TupiAct.IDLE,
+        "Keluar ${formatRupiah(s.totalExpense)}", "Masuk ${formatRupiah(s.totalIncome)}", size = 92.dp, hold = "calendar", loop = true,
+        controls = {
+            SoftField(
+                value = s.filter.query, onValueChange = vm::setQuery, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Cari catatan, kategori, nominal") },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                trailingIcon = if (s.filter.query.isEmpty()) null else ({ IconButton({ vm.setQuery("") }) { Icon(Icons.Filled.Close, "Hapus pencarian") } }),
+                singleLine = true, shape = RoundedCornerShape(16.dp), fill = MaterialTheme.colorScheme.surfaceContainerLowest,
             )
         },
-    ) { padding ->
+    ) {
         val stagger = rememberStagger()
-        LazyColumn(Modifier.padding(padding)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
             staggerItem(stagger) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     PeriodPill(
@@ -194,27 +194,13 @@ fun HistoryScreen(
                         onNext = { vm.shiftMonth(1) },
                         canNext = s.filter.month < YearMonth.now(),
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = softFill(),
                     )
                 }
             }
             staggerItem(stagger) {
-                OutlinedTextField(
-                    value = s.filter.query,
-                    onValueChange = vm::setQuery,
-                    placeholder = { Text("Cari catatan, kategori, nominal") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                    trailingIcon = {
-                        if (s.filter.query.isNotEmpty()) IconButton(onClick = { vm.setQuery("") }) { Icon(Icons.Filled.Close, "Hapus") }
-                    },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            staggerItem(stagger) {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val categoryName = s.categories.firstOrNull { it.id == s.filter.categoryId }?.name
@@ -229,34 +215,18 @@ fun HistoryScreen(
                     TypeFilter.entries.forEach { t ->
                         MorphChip(selected = s.filter.type == t, onClick = { vm.setType(t) }, label = { Text(t.label) })
                     }
-                    Box {
-                        val walletName = s.wallets.firstOrNull { it.id == s.filter.walletId }?.name
-                        MorphChip(selected = walletName != null, onClick = { walletMenu = true },
-                            label = { Text(walletName ?: "Semua dompet") })
-                        DropdownMenu(expanded = walletMenu, onDismissRequest = { walletMenu = false }) {
-                            DropdownMenuItem(text = { Text("Semua dompet") }, onClick = { vm.setWallet(null); walletMenu = false })
-                            s.wallets.forEach { w ->
-                                DropdownMenuItem(text = { Text(w.name) }, onClick = { vm.setWallet(w.id); walletMenu = false })
-                            }
-                        }
-                    }
-                }
-            }
-            staggerItem(stagger) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    RollingNumber("Masuk ${formatRupiah(s.totalIncome)}", s.totalIncome, MaterialTheme.typography.bodyMedium, color = IncomeGreen)
-                    Spacer(Modifier.weight(1f))
-                    RollingNumber("Keluar ${formatRupiah(s.totalExpense)}", s.totalExpense, MaterialTheme.typography.bodyMedium, color = ExpenseRed)
+                    val walletName = s.wallets.firstOrNull { it.id == s.filter.walletId }?.name
+                    MorphChip(selected = walletName != null, onClick = { walletMenu = true }, label = { Text(walletName ?: "Semua dompet") })
                 }
             }
             if (s.loading) {
                 items(5) { SkeletonTransactionRow() }
             } else if (s.days.isEmpty()) {
-                staggerItem(stagger) { EmptyState("Tidak ada transaksi", "Coba pilih bulan lain atau ubah filter.") }
+                staggerItem(stagger) { EmptyState("Tidak ada transaksi", "Coba pilih bulan lain atau ubah filter.", act = TupiAct.READ) }
             } else {
                 staggerItem(stagger) {
-                    Text("Geser ke kiri untuk hapus, ke kanan untuk ubah", style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+                    Text("Geser ke kiri untuk hapus, ke kanan untuk ubah", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
             s.days.forEach { day ->
@@ -289,7 +259,11 @@ fun HistoryScreen(
                     )
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
+    if (walletMenu) PickSheet(
+        "Tampilkan dompet",
+        listOf(PickOption(null, "Semua dompet", icon = "wallet")) + s.wallets.map { PickOption(it.id, it.name, money(it.balance, hideable = true), it.icon) },
+        s.filter.walletId, { walletMenu = false }, vm::setWallet,
+    )
 }

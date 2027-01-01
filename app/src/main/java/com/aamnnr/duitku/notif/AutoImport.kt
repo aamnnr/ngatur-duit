@@ -36,8 +36,8 @@ object AutoImport {
      * Ubah satu notifikasi menjadi draf di Inbox. Mengembalikan draf bila baru (bukan duplikat).
      * Dompet dicocokkan dari nama sumber (mis. "GoPay"), kategori dari kata kunci merchant.
      */
-    suspend fun handle(c: AppContainer, pkg: String, title: String?, text: String?, postedAt: Long): NotificationDraftEntity? {
-        val parsed = NotificationParser.parse(pkg, title, text) ?: return null
+    suspend fun handle(c: AppContainer, pkg: String, source: String, title: String?, text: String?, postedAt: Long): NotificationDraftEntity? {
+        val parsed = NotificationParser.parse(pkg, title, text, source) ?: return null
         val raw = listOfNotNull(title, text).joinToString(" — ").take(500)
         val pid = c.profiles.activeProfileId.first()
         val wallets = c.wallets.observeWithBalance(pid).first()
@@ -74,7 +74,7 @@ object AutoImport {
 }
 
 /**
- * Membaca notifikasi dari aplikasi bank & e-wallet yang dikenal (lihat [NotificationParser.SOURCES]).
+ * Membaca notifikasi dari aplikasi bank & e-wallet yang dikenal atau dipilih pengguna (lihat [FinanceApps]).
  *
  * Agar konsisten:
  * - kerja dijalankan di scope aplikasi, bukan scope service, supaya tidak ikut batal saat service dihentikan;
@@ -97,24 +97,46 @@ class DuitkuNotificationListener : NotificationListenerService() {
     }
 
     private fun process(sbn: StatusBarNotification) {
-        if (sbn.packageName !in NotificationParser.SOURCES) return
+        if (sbn.packageName == packageName) return
         val n = sbn.notification
-        // Ringkasan grup hanya mengulang isi notifikasi anaknya.
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        val extras = n.extras
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
-        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.map { it.toString() }.orEmpty()
+        // Ringkasan grup hanya mengulang isi anaknya. Sebagian bank mengirim ringkasan tanpa anak; yang itu tetap dibaca.
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) {
+            val siblings = runCatching { activeNotifications }.getOrNull().orEmpty()
+            if (siblings.any { it.key != sbn.key && it.groupKey == sbn.groupKey }) return
+        }
         val app = application as DuitkuApp
         app.appScope.launch {
-            if (!app.container.settings.flagNow(Flags.AUTO_IMPORT)) return@launch
+            val settings = app.container.settings
+            if (!settings.flagNow(Flags.AUTO_IMPORT)) return@launch
+            val source = FinanceApps.sourceFor(
+                sbn.packageName, appLabel(sbn.packageName), FinanceApps.decode(settings.text(Flags.IMPORT_APPS)),
+            ) ?: return@launch
+            val extras = n.extras
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.map { it.toString() }.orEmpty()
             // Tiap baris daftar diperlakukan sebagai notifikasi sendiri; bila tidak ada, pakai teks utamanya.
-            val texts = if (lines.isNotEmpty()) lines else listOf(text)
+            val texts = if (lines.isNotEmpty()) lines else listOf(mainText(n))
             texts.forEachIndexed { i, t ->
                 runCatching {
-                    AutoImport.handle(app.container, sbn.packageName, title, t, sbn.postTime + i)
+                    AutoImport.handle(app.container, sbn.packageName, source, title, t, sbn.postTime + i)
                 }.getOrNull()?.let { draft -> Notifications.draftReady(app, draft) }
             }
         }
     }
+
+    /** Teks panjang dan pendek digabung bila isinya berbeda; notifikasi bergaya pesan dibaca dari pesan terakhirnya. */
+    private fun mainText(n: Notification): String? {
+        val short = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val long = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        @Suppress("DEPRECATION")
+        val message = (n.extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.lastOrNull() as? android.os.Bundle)
+            ?.getCharSequence("text")?.toString().orEmpty()
+        val parts = mutableListOf<String>()
+        listOf(long, short, message).forEach { t -> if (t.isNotBlank() && parts.none { t in it }) parts += t }
+        return parts.joinToString(". ").ifEmpty { n.tickerText?.toString() }
+    }
+
+    private fun appLabel(pkg: String): String? = runCatching {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrNull()
 }

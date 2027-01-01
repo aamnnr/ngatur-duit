@@ -17,16 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PeopleOutline
-import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +39,6 @@ import com.aamnnr.duitku.domain.TransactionType
 import com.aamnnr.duitku.domain.TransferType
 import com.aamnnr.duitku.ui.AppIcons
 import com.aamnnr.duitku.ui.PaletteColors
-import com.aamnnr.duitku.ui.formatRupiah
 import com.aamnnr.duitku.ui.formatThousands
 import com.aamnnr.duitku.ui.parseAmount
 import com.aamnnr.duitku.ui.theme.ExpenseRed
@@ -72,7 +65,7 @@ fun IconBadge(icon: ImageVector, color: Color, size: Dp = 40.dp) {
 private val timeFormat = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
 /**
- * Satu transaksi sebagai kartu: ikon kategori, judul (catatan atau kategori), "Kategori • 13:00",
+ * Satu transaksi: ikon kategori, judul (catatan atau kategori), "Kategori • 13:00",
  * dan nominal berwarna. [inset] = beri jarak kartu dari tepi layar.
  */
 @Composable
@@ -86,16 +79,15 @@ fun TransactionRow(
     /** True = baris gabungan "Asal → Tujuan" (Beranda/Riwayat); false = sudut pandang satu dompet. */
     merged: Boolean = false,
 ) {
-    val (icon, color, kind) = when {
-        item.isTransfer -> Triple(Icons.AutoMirrored.Filled.CompareArrows, TransferBlue,
-            when {
-                merged && peer != null -> "Transfer"
-                item.transferType == TransferType.OUT -> "Transfer keluar"
-                else -> "Transfer masuk"
-            })
-        item.claimId != null -> Triple(Icons.Outlined.PeopleOutline, MaterialTheme.colorScheme.onSurfaceVariant, "Piutang/titipan")
-        item.isAdjustment -> Triple(Icons.Filled.Tune, MaterialTheme.colorScheme.onSurfaceVariant, "Penyesuaian saldo")
-        else -> Triple(AppIcons.get(item.categoryIcon), MaterialTheme.colorScheme.onSurface, item.categoryName ?: "Tanpa kategori")
+    val (icon, kind) = when {
+        item.isTransfer -> "transfer" to when {
+            merged && peer != null -> "Transfer"
+            item.transferType == TransferType.OUT -> "Transfer keluar"
+            else -> "Transfer masuk"
+        }
+        item.claimId != null -> "handshake" to "Piutang/titipan"
+        item.isAdjustment -> "toggle" to "Penyesuaian saldo"
+        else -> (item.categoryIcon ?: "more") to (item.categoryName ?: "Tanpa kategori")
     }
     val amountColor = when {
         item.isAdjustment -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -118,11 +110,14 @@ fun TransactionRow(
             .fillMaxWidth()
             // Kartu membesar menjadi form saat dibuka, dan kembali ke barisnya saat ditutup.
             .sharedContainer(transactionKey(LocalScreenRoute.current, item.id))
-            .cardClickable(onClick, RoundedCornerShape(16.dp), pressedScale = 0.98f)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .then(
+                // Ceria: baris langsung di atas lembar, tanpa kotak. Tenang: tetap berupa kartu.
+                if (LocalCheerful.current) Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp)
+                else Modifier.cardClickable(onClick, RoundedCornerShape(16.dp), pressedScale = 0.98f).padding(12.dp),
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (item.isTransfer || item.isAdjustment) IconBadge(icon, color, 44.dp) else KeyBadge(item.categoryIcon, color, 44.dp)
+        ToneBadge(icon, 48.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
@@ -137,19 +132,23 @@ fun TransactionRow(
     }
 }
 
-/** Status kosong dengan ilustrasi garis dan petunjuk langkah berikutnya. */
+/** Status kosong: Tupi, sebabnya, dan langkah berikutnya. [action] = tombol yang langsung melakukannya. */
 @Composable
-fun EmptyState(title: String, message: String, modifier: Modifier = Modifier) {
+fun EmptyState(title: String, message: String, modifier: Modifier = Modifier, act: TupiAct = TupiAct.IDLE, action: (@Composable () -> Unit)? = null) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp).popIn(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Tupi(Mood.CALM, size = 84.dp)
+        Tupi(act, size = 120.dp)
         Spacer(Modifier.size(8.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.size(4.dp))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        action?.let {
+            Spacer(Modifier.size(16.dp))
+            it()
+        }
     }
 }
 
@@ -162,7 +161,7 @@ fun AmountField(
     modifier: Modifier = Modifier,
     allowNegative: Boolean = false,
 ) {
-    OutlinedTextField(
+    SoftField(
         value = value,
         onValueChange = { new ->
             val negative = allowNegative && new.text.trimStart().startsWith("-")
@@ -195,7 +194,7 @@ fun ColorPicker(selected: Long?, onSelect: (Long) -> Unit) {
         PaletteColors.forEach { c ->
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(Color(c))
                     .clickable { onSelect(c) },
@@ -214,17 +213,17 @@ fun IconPicker(keys: List<String>, selected: String, color: Color, onSelect: (St
             val isSelected = key == selected
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) color.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainer)
-                    .border(if (isSelected) 2.dp else 0.dp, if (isSelected) color else Color.Transparent, CircleShape)
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else softFill())
+                    .border(2.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(16.dp))
                     .clickable { onSelect(key) },
                 contentAlignment = Alignment.Center,
             ) {
-                if (LocalCheerful.current) KeyBadge(key, color, 32.dp, if (isSelected) Mood.WOW else Mood.HAPPY)
+                if (LocalCheerful.current) KeyBadge(key, color, 38.dp, isSelected)
                 else Icon(AppIcons.get(key), null,
                     tint = if (isSelected) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp))
+                    modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -242,13 +241,10 @@ fun ConfirmDialog(
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
+        danger = destructive,
         text = { Text(message) },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(); onDismiss() }) {
-                Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        confirmButton = { ActionButton(onClick = { onConfirm(); onDismiss() }) { Text(confirmLabel) } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
 }
 

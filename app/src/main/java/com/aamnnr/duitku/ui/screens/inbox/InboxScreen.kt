@@ -1,5 +1,7 @@
 package com.aamnnr.duitku.ui.screens.inbox
 
+import androidx.compose.material3.FilledTonalButton
+import com.aamnnr.duitku.ui.components.ActionButton
 import androidx.compose.ui.text.style.TextAlign
 import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.TupiAct
@@ -32,9 +34,7 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -220,8 +220,8 @@ private fun DraftCard(
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onDiscard, modifier = Modifier.weight(1f)) { Text("Buang") }
-            OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Ubah") }
+            ActionButton(onClick = onDiscard, modifier = Modifier.weight(1f)) { Text("Buang") }
+            FilledTonalButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Ubah") }
             Button(onClick = onSave, enabled = complete, modifier = Modifier.weight(1f)) { Text("Simpan") }
         }
     }

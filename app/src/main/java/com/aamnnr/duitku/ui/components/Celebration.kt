@@ -154,7 +154,7 @@ private fun BigMomentScreen(controller: CelebrationController) {
                         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(20.dp)).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        KeyBadge(m.icon, MaterialTheme.colorScheme.primary, 56.dp, Mood.WOW)
+                        KeyBadge(m.icon, MaterialTheme.colorScheme.primary, 56.dp)
                         Spacer(Modifier.width(16.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             m.rows.forEach { (label, value) ->
@@ -185,7 +185,7 @@ private fun CoinRain() {
             val p = ((t.value - wait) / 0.6f).coerceIn(0f, 1f)
             if (p <= 0f || p >= 1f) return@forEach
             translate(x * size.width - side / 2, -side + (size.height + side * 2) * p * p) {
-                rotate(spin * p, androidx.compose.ui.geometry.Offset(side / 2, side / 2)) { drawKey("more", side, Mood.HAPPY) }
+                rotate(spin * p, androidx.compose.ui.geometry.Offset(side / 2, side / 2)) { drawKey("more", side) }
             }
         }
     }

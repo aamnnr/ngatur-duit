@@ -153,7 +153,7 @@ internal class TupiPainter {
     }
 
     private fun DrawScope.item(key: String, cx: Float, cy: Float, side: Float) =
-        translate(cx - side / 2, cy - side / 2) { drawKey(key, side, Mood.WOW) }
+        translate(cx - side / 2, cy - side / 2) { drawKey(key, side) }
 
     private fun DrawScope.coin(s: FloatArray) = item("more", s[CX], s[CY], 27f * max(0f, s[COIN]))
 

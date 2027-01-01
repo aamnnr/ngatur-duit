@@ -1,5 +1,6 @@
 package com.aamnnr.duitku.ui.components
 
+import com.aamnnr.duitku.ui.theme.Tone
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.ColorMatrix
@@ -53,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.aamnnr.duitku.ui.theme.LocalCheerful
 import com.aamnnr.duitku.ui.theme.LocalDarkTheme
 
-/** Suasana hati Tupi dan seluruh karakter kategori. */
+/** Suasana hati Tupi. */
 enum class Mood {
     HAPPY, CALM, WORRIED, SAD, SLEEPY,
     /** Tertawa: baru dipilih, tersimpan, atau target tercapai. */
@@ -171,13 +172,16 @@ fun Modifier.trackGaze(gaze: MutableState<Offset?>): Modifier {
  * tiap ketukan memutar tips berikutnya dengan animasi.
  */
 @Composable
-fun TupiGreeting(mood: Mood, message: String, modifier: Modifier = Modifier, size: Dp = 128.dp, hold: String? = null) {
+fun TupiGreeting(mood: Mood, message: String, modifier: Modifier = Modifier, size: Dp = 136.dp, hold: String? = null,
+    /** Kendali di bawah gelembung, misalnya penanda halaman. */
+    below: @Composable () -> Unit = {}) {
     var index by rememberSaveable(message) { mutableIntStateOf(0) }
     val lines = remember(message) { listOf(message) + TupiTips }
     val reduce = LocalReduceMotion.current
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f).padding(bottom = 20.dp)) {
         Column(
-            Modifier.weight(1f).cardSurface(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp))
+            Modifier.fillMaxWidth().cardSurface(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             AnimatedContent(
@@ -190,6 +194,8 @@ fun TupiGreeting(mood: Mood, message: String, modifier: Modifier = Modifier, siz
                 label = "tip",
             ) { text -> Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
         }
+        below()
+        }
         Spacer(Modifier.width(8.dp))
         Tupi(if (index == 0 || mood == Mood.HIDDEN) mood else Mood.HAPPY, size = size, hold = hold, onTap = { index = (index + 1) % lines.size })
     }
@@ -199,7 +205,7 @@ fun TupiGreeting(mood: Mood, message: String, modifier: Modifier = Modifier, siz
 @Composable
 fun TupiCard(mood: Mood, message: String, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().cardSurface(RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().cardSurface(RoundedCornerShape(16.dp), Tone.SOFT).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Tupi(mood, size = 60.dp)

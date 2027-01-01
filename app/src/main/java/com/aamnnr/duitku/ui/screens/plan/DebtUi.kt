@@ -1,31 +1,31 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import com.aamnnr.duitku.ui.components.KeyBadge
+import com.aamnnr.duitku.ui.components.SoftField
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.theme.Tone
 import com.aamnnr.duitku.ui.components.SlideToConfirm
 import com.aamnnr.duitku.ui.components.ProgressTrack
 import com.aamnnr.duitku.ui.components.AnimatedRupiah
 import com.aamnnr.duitku.ui.components.MorphChip
 import com.aamnnr.duitku.ui.components.AppDialog
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,9 +74,11 @@ data class DebtForm(
 internal fun DebtCard(summary: DebtSummary, onAdd: () -> Unit, onOpen: (DebtProgress) -> Unit) {
     KopiCard(Modifier.fillMaxWidth(), tone = Tone.PEACH) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            KeyBadge("card", MaterialTheme.colorScheme.onSurface, 44.dp)
+            Spacer(Modifier.width(12.dp))
             Text("Utang & cicilan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f))
-            TextButton(onClick = onAdd) { Text("+ Utang") }
+            ActionButton(onClick = onAdd) { Text("Catat") }
         }
         if (summary.active.isEmpty() && summary.items.isEmpty()) {
             Text(
@@ -163,9 +165,10 @@ internal fun DebtDialog(
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (d == null) "Utang baru" else "Ubah utang") },
+        icon = "card",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nama (mis. Cicilan motor)") }, singleLine = true,
+                SoftField(name, { name = it.take(40) }, label = { Text("Nama (mis. Cicilan motor)") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DebtKind.entries.forEach { k -> MorphChip(kind == k, { kind = k }, label = { Text(k.label) }) }
@@ -174,9 +177,9 @@ internal fun DebtDialog(
                 AmountField(paidBefore, { paidBefore = it }, label = "Sudah dibayar sebelum dicatat")
                 AmountField(monthly, { monthly = it }, label = "Cicilan per bulan (kosongkan bila tidak tetap)")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(dueDay, { v -> dueDay = v.filter(Char::isDigit).take(2) }, label = { Text("Tgl jatuh tempo") },
+                    SoftField(dueDay, { v -> dueDay = v.filter(Char::isDigit).take(2) }, label = { Text("Tgl jatuh tempo") },
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                    OutlinedTextField(rate, { v -> rate = v.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
+                    SoftField(rate, { v -> rate = v.filter { it.isDigit() || it == ',' || it == '.' }.take(6) },
                         label = { Text("Bunga %/thn") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
                 }
@@ -186,14 +189,14 @@ internal fun DebtDialog(
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (onDelete != null) {
-                    TextButton(onClick = { confirmDelete = true }) { Text("Hapus utang", color = ExpenseRed) }
+                    ActionButton(onClick = { confirmDelete = true }) { Text("Hapus utang", color = ExpenseRed) }
                 }
             }
         },
         confirmButton = {
             val t = total.signedAmount()
             val day = dueDay.toIntOrNull()?.takeIf { it in 1..31 } ?: 0
-            TextButton(
+            ActionButton(
                 onClick = {
                     onSave(DebtForm(name.trim().ifEmpty { kind.label }, kind, t, paidBefore.signedAmount().coerceIn(0, t),
                         monthly.signedAmount().coerceAtLeast(0), day, parseRateBp(rate)))
@@ -201,15 +204,16 @@ internal fun DebtDialog(
                 enabled = t > 0,
             ) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
     if (confirmDelete && onDelete != null) {
         AppDialog(
             onDismissRequest = { confirmDelete = false },
+            danger = true,
             title = { Text("Hapus utang ini?") },
             text = { Text("Transaksi pembayarannya tetap ada di riwayat, hanya tautannya yang hilang.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Hapus", color = ExpenseRed) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } },
+            confirmButton = { ActionButton(onClick = { confirmDelete = false; onDelete() }) { Text("Hapus") } },
+            dismissButton = { ActionButton(onClick = { confirmDelete = false }) { Text("Batal") } },
         )
     }
 }
@@ -237,6 +241,7 @@ internal fun DebtDetailDialog(
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(d.debt.name) },
+        icon = "card",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (mode) {
@@ -286,14 +291,14 @@ internal fun DebtDetailDialog(
                                     Text(Instant.ofEpochMilli(t.date).atZone(ZoneId.systemDefault()).toLocalDate().format(dueFmt),
                                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                                     Text(formatRupiah(t.amount), style = MaterialTheme.typography.bodySmall)
-                                    TextButton(onClick = { onUnlink(t.id) }) { Text("Lepas") }
+                                    ActionButton(onClick = { onUnlink(t.id) }) { Text("Lepas") }
                                 }
                             }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            if (!d.settled) TextButton(onClick = { mode = 1 }) { Text("Bayar cicilan") }
-                            TextButton(onClick = { mode = 2 }) { Text("Tautkan pembayaran lama") }
-                            TextButton(onClick = onEdit) { Text("Ubah") }
+                            if (!d.settled) ActionButton(onClick = { mode = 1 }) { Text("Bayar cicilan") }
+                            ActionButton(onClick = { mode = 2 }) { Text("Tautkan pembayaran lama") }
+                            ActionButton(onClick = onEdit) { Text("Ubah") }
                         }
                     }
                 }
@@ -301,13 +306,13 @@ internal fun DebtDetailDialog(
         },
         confirmButton = {
             when (mode) {
-                1 -> if (!paysOff) TextButton(onClick = { wallet?.let { onPay(it, amount.signedAmount()) } },
+                1 -> if (!paysOff) ActionButton(onClick = { wallet?.let { onPay(it, amount.signedAmount()) } },
                     enabled = wallet != null && amount.signedAmount() > 0) { Text("Catat pembayaran") }
-                2 -> TextButton(onClick = { onLink(picked) }, enabled = picked.isNotEmpty()) { Text("Tautkan ${picked.size}") }
-                else -> TextButton(onClick = onDismiss) { Text("Tutup") }
+                2 -> ActionButton(onClick = { onLink(picked) }, enabled = picked.isNotEmpty()) { Text("Tautkan ${picked.size}") }
+                else -> ActionButton(onClick = onDismiss) { Text("Tutup") }
             }
         },
-        dismissButton = if (mode != 0) ({ TextButton(onClick = { mode = 0 }) { Text("Kembali") } }) else null,
+        dismissButton = if (mode != 0) ({ ActionButton(onClick = { mode = 0 }, stay = true) { Text("Kembali") } }) else null,
     )
 }
 

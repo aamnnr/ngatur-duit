@@ -1,19 +1,24 @@
 package com.aamnnr.duitku.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import com.aamnnr.duitku.ui.theme.LocalDarkTheme
+import com.aamnnr.duitku.ui.theme.pastel
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.aamnnr.duitku.ui.theme.Tone
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.lerp
-import com.aamnnr.duitku.ui.theme.Dongker
 import com.aamnnr.duitku.ui.theme.LocalCheerful
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,22 +35,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -106,98 +102,81 @@ fun CircleButton(
 /** Status penyimpanan di Beranda: backup otomatis berjalan, gagal, atau data hanya di HP. */
 enum class BackupStatus { SAVED, FAILED, LOCAL }
 
-/** Kartu dompet: grafit pejal dengan koin Koko timbul di sisi kanan, seperti cetakan pada buku tabungan. */
+/**
+ * Kartu dompet: warna muda dari warna dompet, dengan ikonnya besar di kanan.
+ * Tenang: kartu putih dengan ikon garis.
+ */
 @Composable
-fun WalletHeroCard(
-    wallet: WalletWithBalance,
-    ownerName: String,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-) {
-    val ink = Color(0xFFF5F5F7)
-    val muted = ink.copy(alpha = 0.68f)
-    val shape = RoundedCornerShape(20.dp)
-    val source = remember { MutableInteractionSource() }
-    val info = listOfNotNull(wallet.institution?.takeIf { it.isNotBlank() }, if (wallet.isDefault) "Utama" else null)
-        .joinToString(" · ").ifBlank { "Dompet" }
-    Column(
-        modifier
-            .fillMaxWidth()
-            .height(200.dp)
-            .then(if (onClick != null) Modifier.pressScale(source) else Modifier)
-            .clip(shape)
-            .background(Brush.verticalGradient(walletGradient(wallet.color)))
-            .drawBehind { embossedCoin() }
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
-            .then(if (onClick != null) Modifier.clickable(source, LocalIndication.current, onClick = onClick) else Modifier)
-            .padding(20.dp),
+fun WalletHeroCard(wallet: WalletWithBalance, ownerName: String, modifier: Modifier = Modifier) {
+    val cheerful = LocalCheerful.current
+    val ink = MaterialTheme.colorScheme.onSurface
+    val muted = if (cheerful) ink.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val shape = MaterialTheme.shapes.extraLarge
+    val tint = walletTint(wallet)
+    val info = listOfNotNull(
+        wallet.institution?.takeIf { it.isNotBlank() },
+        if (wallet.isDefault) "Utama" else null,
+        wallet.accountSuffix?.let { "akhiran $it" },
+    ).joinToString(", ").ifBlank { ownerName.ifBlank { "Dompet" } }
+    Box(
+        modifier.fillMaxWidth().height(176.dp)
+            .then(if (cheerful) Modifier.clip(shape).background(tint) else Modifier.cardSurface(shape))
+            .drawBehind {
+                // Bukit tempat karakternya berdiri.
+                if (cheerful) drawOval(
+                    Color.White.copy(alpha = if (tint.luminance() > 0.4f) 0.45f else 0.08f),
+                    Offset(size.width * 0.52f, size.height * 0.70f), Size(size.width * 0.62f, size.height * 0.75f),
+                )
+            },
     ) {
-        Text(wallet.name, color = ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(info, color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.weight(1f))
-        Text("Saldo tersedia", color = muted, style = MaterialTheme.typography.bodySmall)
-        AnimatedRupiah(wallet.balance, MaterialTheme.typography.headlineMedium, ink, hideable = true)
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(ownerName.ifBlank { "Pemilik" }, color = muted, style = MaterialTheme.typography.bodySmall,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            wallet.accountSuffix?.let {
-                Spacer(Modifier.width(12.dp))
-                Text("•••• $it", color = muted, style = MaterialTheme.typography.bodySmall)
-            }
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = if (cheerful) 24.dp else 20.dp)) {
+            KeyBadge(wallet.icon, ink, if (cheerful) 116.dp else 56.dp)
+        }
+        Column(Modifier.padding(20.dp).fillMaxHeight()) {
+            Text(wallet.name, color = ink, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(info, color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            Text("Saldo", color = muted, style = MaterialTheme.typography.bodySmall)
+            AnimatedRupiah(wallet.balance, if (wallet.balance < 1_000_000_000) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, ink, hideable = true)
         }
     }
 }
 
 private val LEGACY_DEFAULTS = setOf(0xFF2A2421L, 0xFF3B2F2AL)
 
-/** Tenang: grafit untuk semua dompet. Ceria: warna dompet, digelapkan sampai teks putihnya terbaca jelas. */
+/** Warna dompet yang dimudakan (digelapkan di mode gelap) supaya teksnya selalu terbaca. */
 @Composable
-private fun walletGradient(argb: Long?): List<Color> {
+private fun walletTint(wallet: WalletWithBalance): Color {
+    val argb = wallet.color
     // Cokelat tua = warna bawaan versi lama, artinya pengguna belum memilih warna sendiri.
-    if (!LocalCheerful.current || argb == null || argb in LEGACY_DEFAULTS) {
-        return if (LocalCheerful.current) listOf(Color(0xFF1C4570), Dongker) else listOf(Color(0xFF2E2E31), Color(0xFF1C1C1E))
-    }
-    return remember(argb) {
-        var top = Color(argb).copy(alpha = 1f)
-        while (1.05f / (top.luminance() + 0.05f) < 6.5f) top = lerp(top, Color.Black, 0.06f)
-        listOf(top, lerp(top, Color.Black, 0.22f))
-    }
+    if (argb == null || argb in LEGACY_DEFAULTS) return pastel(Tone.BLUE)
+    // Hanya rona yang dipakai; kepekatannya tetap, jadi kartunya cerah walau warna pilihannya gelap atau kusam.
+    val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(argb.toInt(), it) }
+    val dark = LocalDarkTheme.current
+    return if (hsv[1] < 0.08f) pastel(Tone.SOFT) else Color.hsv(hsv[0], if (dark) 0.55f else 0.26f, if (dark) 0.32f else 0.97f)
 }
 
-/** Koin Koko yang ditekan ke permukaan kartu: gerigi tepi, cincin dalam, mata dan senyum. Terang dari kiri atas. */
-private fun DrawScope.embossedCoin() {
-    val r = size.height * 0.54f
-    val c = Offset(size.width - r * 0.60f, size.height * 0.34f)
-    val light = Color.White
-    val box = Offset(c.x - r, c.y - r)
-    val relief = Brush.linearGradient(
-        listOf(light.copy(alpha = 0.13f), light.copy(alpha = 0.02f)), box, Offset(c.x + r, c.y + r),
-    )
-    drawCircle(relief, r, c)
-    // Gerigi tepi koin.
-    val teeth = 96
-    repeat(teeth) { i ->
-        val a = (2 * PI * i / teeth).toFloat()
-        val dir = Offset(cos(a), sin(a))
-        // Sisi yang menghadap cahaya lebih terang.
-        val lit = ((-dir.x - dir.y) / 2f + 0.7f).coerceIn(0.2f, 1f)
-        drawLine(light.copy(alpha = 0.20f * lit), c + dir * (r * 0.94f), c + dir * (r * 0.99f), 1.2.dp.toPx())
-    }
-    val ring = Brush.linearGradient(listOf(light.copy(alpha = 0.30f), light.copy(alpha = 0.05f)), box, Offset(c.x + r, c.y + r))
-    drawCircle(ring, r, c, style = Stroke(1.dp.toPx()))
-    drawCircle(ring, r * 0.86f, c, style = Stroke(1.5.dp.toPx()))
-    // Wajah: bayangan digeser sedikit agar tampak menjorok ke dalam.
-    fun face(shift: Offset, color: Color) {
-        val o = c + shift
-        listOf(-1f, 1f).forEach { s ->
-            drawOval(color, Offset(o.x + s * r * 0.30f - r * 0.055f, o.y - r * 0.16f), Size(r * 0.11f, r * 0.18f))
+/** Pemilih dompet: karakter dan nama, yang aktif terisi. */
+@Composable
+fun WalletPicker(wallets: List<WalletWithBalance>, selected: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val scroll = rememberLazyListState()
+    LaunchedEffect(selected) { scroll.animateScrollToItem((selected - 1).coerceAtLeast(0)) }
+    LazyRow(modifier, scroll, PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(wallets, key = { _, w -> w.id }) { i, w ->
+            val on = i == selected
+            val fill by animateColorAsState(if (on) MaterialTheme.colorScheme.primary else softFill(), label = "wallet")
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(fill).selectable(on, role = Role.Tab) { onPick(i) }
+                    .heightIn(min = 48.dp).padding(start = 8.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KeyBadge(w.icon, if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, 32.dp, selected = on)
+                Spacer(Modifier.width(8.dp))
+                Text(w.name, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+            }
         }
-        drawArc(color, 25f, 130f, false, Offset(o.x - r * 0.26f, o.y - r * 0.16f), Size(r * 0.52f, r * 0.48f),
-            style = Stroke(r * 0.05f, cap = StrokeCap.Round))
     }
-    face(Offset(1.dp.toPx(), 1.dp.toPx()), light.copy(alpha = 0.16f))
-    face(Offset.Zero, Color.Black.copy(alpha = 0.72f))
 }
 
 /** Kartu progres pengeluaran terhadap batas bulanan. */
@@ -237,41 +216,5 @@ fun MonthlyProgressCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-    }
-}
-
-/** Ilustrasi garis sederhana (struk + koin) untuk status kosong. */
-@Composable
-fun LineArtReceipt(modifier: Modifier = Modifier, size: Dp = 88.dp) {
-    val line = MaterialTheme.colorScheme.outline
-    val accent = MaterialTheme.colorScheme.secondary
-    Canvas(modifier.size(size)) {
-        val w = this.size.width
-        val stroke = Stroke(width = w * 0.025f, cap = StrokeCap.Round)
-        // Struk dengan tepi bawah bergerigi.
-        val left = w * 0.18f
-        val right = w * 0.62f
-        val topY = w * 0.12f
-        val bottomY = w * 0.82f
-        drawRoundRect(line, Offset(left, topY), Size(right - left, bottomY - topY), CornerRadius(w * 0.04f), style = stroke)
-        listOf(0.28f, 0.38f, 0.48f).forEach { y ->
-            drawLine(line, Offset(left + w * 0.08f, w * y), Offset(right - w * 0.08f, w * y), stroke.width, StrokeCap.Round)
-        }
-        drawLine(line, Offset(left + w * 0.08f, w * 0.62f), Offset(left + w * 0.22f, w * 0.62f), stroke.width, StrokeCap.Round)
-        // Koin.
-        drawCircle(accent, radius = w * 0.17f, center = Offset(w * 0.7f, w * 0.68f), style = stroke)
-        drawLine(accent, Offset(w * 0.7f, w * 0.6f), Offset(w * 0.7f, w * 0.76f), stroke.width, StrokeCap.Round)
-    }
-}
-
-/** Pintasan bulat di Beranda: karakter dan satu kata. */
-@Composable
-fun Shortcut(icon: String, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        KeyBadge(icon, MaterialTheme.colorScheme.onSurface, 48.dp)
-        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }

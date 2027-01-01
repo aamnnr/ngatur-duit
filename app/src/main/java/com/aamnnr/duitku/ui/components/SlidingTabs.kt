@@ -42,12 +42,12 @@ fun SlidingTabs(labels: List<String>, pager: PagerState, modifier: Modifier = Mo
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val reduce = LocalReduceMotion.current
-    val outer = RoundedCornerShape(12.dp)
-    val inner = RoundedCornerShape(8.dp)
+    val outer = RoundedCornerShape(50)
+    val inner = RoundedCornerShape(50)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(48.dp)
             .cardSurface(outer)
             .padding(4.dp),
     ) {

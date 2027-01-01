@@ -159,7 +159,7 @@ fun SlideToConfirm(label: String, onConfirm: () -> Unit, modifier: Modifier = Mo
             contentAlignment = Alignment.Center,
         ) {
             // Koin Koko menggelinding mengikuti jari.
-            if (cheerful) KeyBadge("more", primary, KNOB, Mood.HAPPY, Modifier.graphicsLayer { if (!reduce) rotationZ = x / (KNOB.toPx() / 2) * 57.3f })
+            if (cheerful) KeyBadge("more", primary, KNOB, modifier = Modifier.graphicsLayer { if (!reduce) rotationZ = x / (KNOB.toPx() / 2) * 57.3f })
             else Box(Modifier.size(KNOB).clip(CircleShape).background(MaterialTheme.colorScheme.onPrimary), contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = primary)
             }

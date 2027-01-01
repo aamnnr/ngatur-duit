@@ -1,5 +1,10 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import com.aamnnr.duitku.ui.components.KeyBadge
+import com.aamnnr.duitku.ui.components.SoftField
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.theme.Tone
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +21,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,8 +61,10 @@ data class ClaimForm(val kind: ClaimKind, val person: String, val note: String, 
 internal fun ClaimCard(s: ClaimSummary, onAdd: () -> Unit, onOpen: (ClaimProgress) -> Unit) {
     KopiCard(Modifier.fillMaxWidth(), tone = Tone.AQUA) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            KeyBadge("handshake", MaterialTheme.colorScheme.onSurface, 44.dp)
+            Spacer(Modifier.width(12.dp))
             Text("Piutang & titipan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onAdd) { Text("+ Catat") }
+            ActionButton(onClick = onAdd) { Text("Catat") }
         }
         if (s.items.isEmpty()) {
             Text("Uang yang dipinjam teman, atau uang orang lain yang kamu pegang. Keduanya tidak dihitung sebagai pemasukan maupun pengeluaran.",
@@ -116,6 +121,7 @@ internal fun ClaimDialog(claim: ClaimProgress?, wallets: List<WalletWithBalance>
     var confirmDelete by remember { mutableStateOf(false) }
     AppDialog(
         onDismissRequest = onDismiss,
+        icon = "handshake",
         title = { Text(if (old == null) "Catat piutang atau titipan" else "Ubah ${old.kind.label.lowercase()}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -125,8 +131,8 @@ internal fun ClaimDialog(claim: ClaimProgress?, wallets: List<WalletWithBalance>
                         MorphChip(kind == ClaimKind.HELD, { kind = ClaimKind.HELD }, label = { Text("Titipan orang") })
                     }
                 }
-                OutlinedTextField(person, { person = it.take(40) }, label = { Text("Nama orang") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it.take(60) }, label = { Text("Keterangan (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                SoftField(person, { person = it.take(40) }, label = { Text("Nama orang") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                SoftField(note, { note = it.take(60) }, label = { Text("Keterangan (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (old == null) {
                     AmountField(amount, { amount = it }, label = "Nominal")
                     Text(if (kind == ClaimKind.RECEIVABLE) "Uang keluar dari" else "Uang masuk ke", style = MaterialTheme.typography.labelLarge)
@@ -134,40 +140,41 @@ internal fun ClaimDialog(claim: ClaimProgress?, wallets: List<WalletWithBalance>
                     MorphChip(already, { already = !already }, label = { Text("Sudah terjadi, jangan ubah saldo") })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { pickDate = true }) { Text(due?.let { "Tempo ${it.shortLabel()}" } ?: "Atur tanggal tempo") }
-                    if (due != null) TextButton(onClick = { due = null }) { Text("Hapus tempo") }
+                    ActionButton(onClick = { pickDate = true }) { Text(due?.let { "Tempo ${it.shortLabel()}" } ?: "Atur tanggal tempo") }
+                    if (due != null) ActionButton(onClick = { due = null }) { Text("Hapus tempo") }
                 }
-                if (old != null) TextButton(onClick = { confirmDelete = true }) { Text("Hapus catatan", color = ExpenseRed) }
+                if (old != null) ActionButton(onClick = { confirmDelete = true }) { Text("Hapus catatan", color = ExpenseRed) }
             }
         },
         confirmButton = {
-            TextButton(
+            ActionButton(
                 onClick = { onSave(ClaimForm(kind, person.trim(), note, due, amount.signedAmount(), wallet.takeIf { !already })) },
                 enabled = person.isNotBlank() && (old != null || amount.signedAmount() > 0 && (already || wallet != null)),
             ) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = (due ?: LocalDate.now()).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
         DatePickerDialog(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     state.selectedDateMillis?.let { due = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                     pickDate = false
                 }) { Text("Pilih") }
             },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Batal") } },
+            dismissButton = { ActionButton(onClick = { pickDate = false }) { Text("Batal") } },
         ) { DatePicker(state) }
     }
     if (confirmDelete) {
         AppDialog(
             onDismissRequest = { confirmDelete = false },
+            danger = true,
             title = { Text("Hapus catatan ini?") },
             text = { Text("Saldo dompet tidak berubah dan transaksinya tetap ada di riwayat. Bila uangnya memang tidak pernah berpindah, hapus transaksinya dari riwayat.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Hapus", color = ExpenseRed) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Batal") } },
+            confirmButton = { ActionButton(onClick = { confirmDelete = false; onDelete() }) { Text("Hapus") } },
+            dismissButton = { ActionButton(onClick = { confirmDelete = false }) { Text("Batal") } },
         )
     }
 }
@@ -185,6 +192,7 @@ internal fun ClaimDetailDialog(c: ClaimProgress, wallets: List<WalletWithBalance
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(c.claim.person) },
+        icon = "handshake",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val mode = adds
@@ -198,9 +206,9 @@ internal fun ClaimDetailDialog(c: ClaimProgress, wallets: List<WalletWithBalance
                             (if (m.type == c.claim.kind.adds) "+" else "-") + formatRupiah(m.amount))
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!c.settled) TextButton(onClick = { adds = false; amount = amountFieldValue(c.remaining) }) { Text(if (lent) "Catat dibayar" else "Kembalikan") }
-                        TextButton(onClick = { adds = true; amount = amountFieldValue(0) }) { Text(if (lent) "Pinjam lagi" else "Tambah titipan") }
-                        TextButton(onClick = onEdit) { Text("Ubah") }
+                        if (!c.settled) ActionButton(onClick = { adds = false; amount = amountFieldValue(c.remaining) }) { Text(if (lent) "Catat dibayar" else "Kembalikan") }
+                        ActionButton(onClick = { adds = true; amount = amountFieldValue(0) }) { Text(if (lent) "Pinjam lagi" else "Tambah titipan") }
+                        ActionButton(onClick = onEdit) { Text("Ubah") }
                     }
                 } else {
                     AmountField(amount, { amount = it }, label = "Nominal")
@@ -212,10 +220,10 @@ internal fun ClaimDetailDialog(c: ClaimProgress, wallets: List<WalletWithBalance
         },
         confirmButton = {
             val mode = adds
-            if (mode == null) TextButton(onClick = onDismiss) { Text("Tutup") }
-            else TextButton(onClick = { wallet?.let { onMove(it, value, mode) } }, enabled = wallet != null && value > 0 && !tooMuch) { Text("Catat") }
+            if (mode == null) ActionButton(onClick = onDismiss) { Text("Tutup") }
+            else ActionButton(onClick = { wallet?.let { onMove(it, value, mode) } }, enabled = wallet != null && value > 0 && !tooMuch) { Text("Catat") }
         },
-        dismissButton = if (adds != null) ({ TextButton(onClick = { adds = null }) { Text("Kembali") } }) else null,
+        dismissButton = if (adds != null) ({ ActionButton(onClick = { adds = null }, stay = true) { Text("Kembali") } }) else null,
     )
 }
 

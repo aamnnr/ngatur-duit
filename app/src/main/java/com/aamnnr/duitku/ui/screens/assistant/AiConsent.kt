@@ -1,10 +1,10 @@
 package com.aamnnr.duitku.ui.screens.assistant
 
+import com.aamnnr.duitku.ui.components.ActionButton
 import com.aamnnr.duitku.ui.components.AppDialog
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
@@ -14,6 +14,7 @@ fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit, cancelLabel: Stri
     AppDialog(
         onDismissRequest = onCancel,
         title = { Text("Sebelum memakai AI") },
+        icon = "shield",
         text = {
             Text(
                 "Yang dikirim ke Google Gemini melalui server AI Duitku (Cloudflare):\n" +
@@ -30,7 +31,7 @@ fun AiConsentDialog(onAgree: () -> Unit, onCancel: () -> Unit, cancelLabel: Stri
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             )
         },
-        confirmButton = { TextButton(onClick = onAgree) { Text("Setuju") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(cancelLabel) } },
+        confirmButton = { ActionButton(onClick = onAgree) { Text("Setuju") } },
+        dismissButton = { ActionButton(onClick = onCancel) { Text(cancelLabel) } },
     )
 }

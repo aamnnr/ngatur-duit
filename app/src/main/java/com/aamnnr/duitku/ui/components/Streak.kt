@@ -62,7 +62,7 @@ fun StreakCard(s: StreakStatus, modifier: Modifier = Modifier) {
                 ) {
                     when {
                         !done -> Box(Modifier.size(36.dp).padding(2.dp).border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape))
-                        cheerful -> KeyBadge("more", MaterialTheme.colorScheme.primary, 36.dp, if (i == s.week.lastIndex) Mood.WOW else Mood.HAPPY)
+                        cheerful -> KeyBadge("more", MaterialTheme.colorScheme.primary, 36.dp)
                         else -> Box(
                             Modifier.size(36.dp).padding(2.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary),
                             contentAlignment = Alignment.Center,

@@ -126,8 +126,8 @@ fun KopiCard(
     modifier: Modifier = Modifier,
     /** Bila diisi, kartu bisa diketuk dan mengecil tipis saat ditekan. */
     onClick: (() -> Unit)? = null,
-    /** Nada pastel di Ceria. */
-    tone: Tone? = null,
+    /** Nada di Ceria; null = putih, untuk kartu di dalam kelompok berwarna. */
+    tone: Tone? = Tone.SOFT,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(

@@ -1,5 +1,12 @@
 package com.aamnnr.duitku.ui.screens.transaction
 
+import com.aamnnr.duitku.ui.theme.ExpenseRed
+import com.aamnnr.duitku.ui.components.CircleButton
+import com.aamnnr.duitku.ui.components.money
+import com.aamnnr.duitku.ui.components.softFill
+import com.aamnnr.duitku.ui.components.PickOption
+import com.aamnnr.duitku.ui.components.PickSheet
+import com.aamnnr.duitku.ui.components.ActionButton
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
@@ -35,7 +42,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import com.aamnnr.duitku.domain.BucketMap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,20 +70,14 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -357,11 +357,11 @@ fun TransactionFormScreen(
                     .fillMaxWidth()
                     .background(HeaderBg)
                     .statusBarsPadding()
-                    .padding(start = 8.dp, end = 8.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = OnHeader) }
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", onDone)
                     Text(
                         when {
                             vm.isClaim -> "Piutang/titipan"
@@ -373,9 +373,9 @@ fun TransactionFormScreen(
                         modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
                     )
                     if (vm.isEditing) {
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Hapus", tint = OnHeader) }
+                        CircleButton(Icons.Outlined.Delete, "Hapus", { confirmDelete = true }, tint = ExpenseRed)
                     } else {
-                        Spacer(Modifier.width(48.dp))
+                        Spacer(Modifier.width(44.dp))
                     }
                 }
                 if (!vm.isAdjustment) {
@@ -490,12 +490,12 @@ fun TransactionFormScreen(
         DatePickerDialog(
             onDismissRequest = { showDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     state.selectedDateMillis?.let { vm.date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                     showDate = false
                 }) { Text("Pilih") }
             },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Batal") } },
+            dismissButton = { ActionButton(onClick = { showDate = false }) { Text("Batal") } },
         ) { DatePicker(state = state) }
     }
 
@@ -568,8 +568,8 @@ private fun FieldBox(label: String, value: String, icon: ImageVector, modifier: 
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .background(fieldFill())
+                .clip(MaterialTheme.shapes.medium)
+                .background(softFill())
                 .clickable(onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -593,22 +593,11 @@ private fun WalletField(
     Box(modifier) {
         FieldBox(label, wallets.firstOrNull { it.id == selectedId }?.name ?: "Pilih", Icons.Outlined.AccountBalanceWallet,
             Modifier.fillMaxWidth()) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            wallets.forEach { w ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(w.name)
-                            Text(formatRupiah(w.balance), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    },
-                    leadingIcon = { KeyBadge(w.icon, w.color.toColor(MaterialTheme.colorScheme.primary), 28.dp) },
-                    onClick = { onSelect(w.id); open = false },
-                )
-            }
-        }
     }
+    if (open) PickSheet(
+        if (label == "Dompet") "Pilih dompet" else "$label dompet mana?",
+        wallets.map { PickOption(it.id, it.name, money(it.balance, hideable = true), it.icon) }, selectedId, { open = false },
+    ) { id -> id?.let(onSelect) }
 }
 
 @Composable
@@ -619,8 +608,8 @@ private fun NoteField(value: String, onChange: (String) -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .background(fieldFill())
+                .clip(MaterialTheme.shapes.medium)
+                .background(softFill())
                 .padding(horizontal = 12.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -662,7 +651,7 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selectedId: String?, 
         items(categories, key = { it.id }) { cat ->
             val sel = cat.id == selectedId
             val fill by animateColorAsState(
-                if (sel) MaterialTheme.colorScheme.primaryContainer else fieldFill(), tween(200), label = "categoryFill",
+                if (sel) MaterialTheme.colorScheme.primaryContainer else softFill(), tween(200), label = "categoryFill",
             )
             val shape = RoundedCornerShape(14.dp)
             Column(
@@ -672,7 +661,7 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selectedId: String?, 
                     .padding(horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                KeyBadge(cat.icon, cat.color.toColor(MaterialTheme.colorScheme.primary), if (LocalCheerful.current) 44.dp else 34.dp, if (sel) Mood.WOW else Mood.HAPPY)
+                KeyBadge(cat.icon, cat.color.toColor(MaterialTheme.colorScheme.primary), if (LocalCheerful.current) 44.dp else 34.dp, sel)
                 Spacer(Modifier.height(4.dp))
                 Text(cat.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
@@ -681,10 +670,6 @@ private fun CategoryGrid(categories: List<CategoryEntity>, selectedId: String?, 
         }
     }
 }
-
-/** Isian di atas latar putih Ceria butuh abu tipis supaya batasnya terlihat. */
-@Composable
-private fun fieldFill() = if (LocalCheerful.current) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
 
 /** Lampiran foto struk: ambil dari kamera/galeri, lihat, atau hapus. Foto disimpan di penyimpanan internal. */
 @Composable
@@ -716,8 +701,8 @@ private fun ReceiptAttachment(path: String?, onChange: (String?) -> Unit) {
         path?.let { runCatching { android.graphics.BitmapFactory.decodeFile(it, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }) }.getOrNull() }
     }
 
-    OutlinedCard(shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(softFill())) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (thumb != null) {
                 androidx.compose.foundation.Image(
                     thumb.asImageBitmap(), "Foto struk",
@@ -735,12 +720,12 @@ private fun ReceiptAttachment(path: String?, onChange: (String?) -> Unit) {
                     Text("Foto struk terlampir", style = MaterialTheme.typography.bodyMedium)
                     Text("Ketuk foto untuk melihat", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onChange(null) }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
+                ActionButton(onClick = { onChange(null) }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
             } else {
-                Icon(Icons.AutoMirrored.Outlined.ReceiptLong, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if (busy) "  Menyimpan foto…" else "  Lampirkan struk", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { camera.launch(tempUri) }, enabled = !busy) { Text("Kamera") }
-                TextButton(
+                KeyBadge("receipt", MaterialTheme.colorScheme.onSurface, 36.dp)
+                Text(if (busy) "Menyimpan foto…" else "Lampirkan struk", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                ActionButton(onClick = { camera.launch(tempUri) }, enabled = !busy) { Text("Kamera") }
+                ActionButton(
                     onClick = {
                         gallery.launch(
                             androidx.activity.result.PickVisualMediaRequest(

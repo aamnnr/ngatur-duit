@@ -1,5 +1,13 @@
 package com.aamnnr.duitku.security
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalConfiguration
+import com.aamnnr.duitku.ui.theme.ExpenseRed
+import com.aamnnr.duitku.ui.theme.OnHeroMuted
+import com.aamnnr.duitku.ui.theme.OnHero
+import com.aamnnr.duitku.ui.theme.HeroBg
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.Tupi
 import com.aamnnr.duitku.ui.components.softSpring
 import com.aamnnr.duitku.ui.components.LocalReduceMotion
 import androidx.compose.ui.graphics.graphicsLayer
@@ -16,7 +24,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.cardSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -112,16 +117,18 @@ fun PinPad(
             }
         }
     }
+    val roomy = LocalConfiguration.current.screenHeightDp >= 720
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding().padding(24.dp),
+        Modifier.fillMaxSize().background(HeroBg).systemBarsPadding().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        IconBadge(Icons.Outlined.Lock, MaterialTheme.colorScheme.primary, 56.dp)
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        // Tupi menutup mata selama PIN diketik.
+        Tupi(if (wrong || error != null) TupiAct.WORRY else if (pin.isNotEmpty()) TupiAct.HIDE else TupiAct.IDLE, size = if (roomy) 136.dp else 88.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, color = OnHero)
         Text(error ?: subtitle, style = MaterialTheme.typography.bodyMedium,
-            color = if (error != null || wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            color = if (error != null || wrong) ExpenseRed else OnHeroMuted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
         Row(
             Modifier.graphicsLayer { translationX = shake.value.dp.toPx() },
@@ -135,20 +142,20 @@ fun PinPad(
                         when {
                             wrong -> MaterialTheme.colorScheme.error
                             i < pin.length -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                            else -> OnHero.copy(alpha = 0.18f)
                         },
                     ),
                 )
             }
         }
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(if (roomy) 32.dp else 20.dp))
         val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "bio", "0", "del")
         keys.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(vertical = 8.dp)) {
                 row.forEach { k ->
                     Box(
                         Modifier
-                            .size(72.dp)
+                            .size(if (roomy) 72.dp else 60.dp)
                             .then(if (k == "bio" && biometric == null) Modifier else Modifier.cardSurface(CircleShape))
                             .clickable(enabled = !(k == "bio" && biometric == null)) {
                                 when (k) {

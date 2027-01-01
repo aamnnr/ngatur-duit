@@ -1,5 +1,18 @@
 package com.aamnnr.duitku.ui.screens.plan
 
+import com.aamnnr.duitku.ui.theme.OnHeroMuted
+import com.aamnnr.duitku.ui.theme.OnHero
+import com.aamnnr.duitku.ui.components.keyTone
+import com.aamnnr.duitku.ui.components.ToneBadge
+import com.aamnnr.duitku.ui.components.TupiAct
+import com.aamnnr.duitku.ui.components.GroupTitle
+import com.aamnnr.duitku.ui.components.LinkRow
+import com.aamnnr.duitku.ui.components.bleed
+import com.aamnnr.duitku.ui.components.SkyStatusBar
+import com.aamnnr.duitku.ui.components.SkyHeader
+import androidx.compose.material3.FilledTonalButton
+import com.aamnnr.duitku.ui.components.SoftField
+import com.aamnnr.duitku.ui.components.ActionButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.aamnnr.duitku.ui.appContainer
@@ -10,8 +23,6 @@ import com.aamnnr.duitku.ui.LocalUndo
 import com.aamnnr.duitku.ui.components.LocalCelebration
 import com.aamnnr.duitku.ui.components.BigMoment
 import com.aamnnr.duitku.ui.components.SlideToConfirm
-import com.aamnnr.duitku.ui.components.goalMood
-import com.aamnnr.duitku.ui.components.Mood
 import com.aamnnr.duitku.ui.components.KeyBadge
 import com.aamnnr.duitku.ui.components.staggerItem
 import com.aamnnr.duitku.ui.components.staggerIn
@@ -32,19 +43,11 @@ import com.aamnnr.duitku.domain.computeAllocation
 import com.aamnnr.duitku.domain.savingsTransfers
 import com.aamnnr.duitku.ui.startMillis
 import com.aamnnr.duitku.ui.endMillis
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import com.aamnnr.duitku.ui.bottomBarSpace
 import com.aamnnr.duitku.ui.components.ListSkeleton
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,19 +61,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.EventRepeat
-import androidx.compose.material.icons.outlined.Savings
-import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -78,24 +74,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -112,17 +103,13 @@ import com.aamnnr.duitku.domain.budgetProgress
 import com.aamnnr.duitku.domain.computeStats
 import com.aamnnr.duitku.domain.isCashflow
 import com.aamnnr.duitku.domain.detectRecurring
-import com.aamnnr.duitku.ui.AppIcons
 import com.aamnnr.duitku.ui.LocaleID
 import com.aamnnr.duitku.ui.appViewModel
 import com.aamnnr.duitku.ui.components.AmountField
 import com.aamnnr.duitku.ui.components.ColorPicker
-import com.aamnnr.duitku.ui.components.EmptyState
-import com.aamnnr.duitku.ui.components.IconBadge
 import com.aamnnr.duitku.ui.components.IconPicker
 import com.aamnnr.duitku.ui.components.KopiCard
 import com.aamnnr.duitku.ui.components.MonthlyProgressCard
-import com.aamnnr.duitku.ui.components.CircleButton
 import com.aamnnr.duitku.ui.components.StatusBarIcons
 import com.aamnnr.duitku.ui.components.amountFieldValue
 import com.aamnnr.duitku.ui.components.money
@@ -336,19 +323,30 @@ fun PlanScreen(
     val a = s.allocation
     val plan = a.plan
     val result = a.result
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding(),
+        Modifier.fillMaxSize(),
         listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottomBarSpace()),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomBarSpace()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        staggerItem(stagger) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("Rencana", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                if (!a.cycle.isCalendar) {
-                    Text("Periode ${a.cycle.label(a.cycle.monthOf(LocalDate.now()))}", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        item(key = "sky") {
+            val over = result?.takeIf { it.hasBase }?.buckets.orEmpty().filter { it.bucket != Bucket.SAVINGS && it.used > it.allocated }
+            val today = LocalDate.now()
+            val left = a.cycle.periodOf(today).endInclusive.toEpochDay() - today.toEpochDay() + 1
+            SkyHeader("Rencana", Modifier.bleed(16.dp), act = if (over.isEmpty()) TupiAct.IDLE else TupiAct.WORRY, hold = "star".takeIf { over.isEmpty() }) {
+                Text("Periode ${a.cycle.label(a.cycle.monthOf(today))}", style = MaterialTheme.typography.bodyMedium, color = OnHeroMuted)
+                Text(
+                    when {
+                        plan == null || result == null -> "Yuk bagi gajimu"
+                        !result.hasBase -> "Catat gaji dulu"
+                        over.isEmpty() -> "Jatah masih aman"
+                        over.size == 1 -> "${over[0].bucket.short} lewat jatah"
+                        else -> "Dua jatah terlewati"
+                    },
+                    style = MaterialTheme.typography.headlineMedium, color = OnHero,
+                )
+                Text("Tinggal $left hari di periode ini", style = MaterialTheme.typography.bodySmall, color = OnHeroMuted)
             }
         }
         if (plan == null || result == null) {
@@ -391,7 +389,7 @@ fun PlanScreen(
                 ) {
                     if (s.bills.isNotEmpty()) {
                         Text("Tagihan mendatang", style = MaterialTheme.typography.labelLarge)
-                        s.bills.forEach { bill -> BillCard(bill) { onRecordBill(bill) } }
+                        s.bills.forEach { bill -> BillCard(bill, null) { onRecordBill(bill) } }
                     } else if (focus == MenuItem.BILLS) PlanHint(NO_BILLS)
                     GroupBudgets(needsBudgets, s.expenseCategories, onOpen = { budgetDialog = it }, onAdd = { newBudget = true })
                     SinkingFunds(s.goals.filter { it.goal.isSinkingFund }, onOpen = { openGoal = it }, onAdd = { newSinking = true })
@@ -421,36 +419,22 @@ fun PlanScreen(
                 ) {
                     if (result.hasBase) SavingsReality(result)
                     EmergencyLine(plan, result.salary, s.goals.firstOrNull { it.goal.id == plan.emergencyGoalId }, result.extraIncome) { allocDialog = true }
-                    s.goals.filter { it.goal.id != plan.emergencyGoalId && !it.goal.isSinkingFund }.forEach { g -> GoalCard(g) { openGoal = g.goal.id } }
-                    TextButton(onClick = { newGoal = true }) { Text("+ Target tabungan") }
+                    s.goals.filter { it.goal.id != plan.emergencyGoalId && !it.goal.isSinkingFund }.forEach { g -> GoalCard(g, null) { openGoal = g.goal.id } }
+                    ActionButton(onClick = { newGoal = true }) { Text("Tambah target tabungan") }
                 }
             }
             staggerItem(stagger) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenCategories).padding(vertical = 8.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Kelompok tiap kategori diatur di layar Kategori", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text("Kategori ›", style = MaterialTheme.typography.labelLarge)
-                }
+                LinkRow("tag", "Kelompok kategori", "Atur kategori mana yang termasuk kebutuhan atau keinginan", Tone.SOFT, onClick = onOpenCategories)
             }
         }
         staggerItem(stagger) { DebtCard(s.debts, onAdd = { newDebt = true }, onOpen = { openDebt = it.debt.id }) }
         staggerItem(stagger) { ClaimCard(s.claims, onAdd = { newClaim = true }, onOpen = { openClaim = it.claim.id }) }
         staggerItem(stagger) {
-            KopiCard(Modifier.fillMaxWidth().sharedContainer(REALITY_KEY), onClick = onOpenCalculator, tone = Tone.LEMON) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Outlined.Calculate, MaterialTheme.colorScheme.onSurface, 44.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Kalkulator realita", style = MaterialTheme.typography.titleSmall)
-                        Text("Gaji per detik, umur, hutang tidur, rokok, langganan",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
+            LinkRow("calculator", "Kalkulator realita", "Gaji per detik, umur, hutang tidur, rokok, langganan", Tone.LEMON,
+                Modifier.sharedContainer(REALITY_KEY), onOpenCalculator)
         }
+    }
+    SkyStatusBar()
     }
     }
 
@@ -566,12 +550,8 @@ fun PlanScreen(
 }
 
 @Composable
-private fun PlanSection(title: String, action: String? = null, onAction: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        action?.let { TextButton(onClick = onAction) { Text("+ $it") } }
-    }
-}
+private fun PlanSection(title: String, action: String? = null, onAction: () -> Unit = {}) =
+    GroupTitle(title, Modifier.padding(start = 4.dp, top = 8.dp), action, onAction)
 
 @Composable
 private fun PlanHint(text: String) {
@@ -589,9 +569,9 @@ private fun GroupBudgets(
 ) {
     if (budgets.isNotEmpty()) {
         Text("Batas per kategori", style = MaterialTheme.typography.labelLarge)
-        budgets.forEach { b -> BudgetCard(b, categories) { onOpen(b.budget) } }
+        budgets.forEach { b -> BudgetCard(b, categories, null) { onOpen(b.budget) } }
     }
-    TextButton(onClick = onAdd) { Text("+ Batas kategori") }
+    ActionButton(onClick = onAdd) { Text("Tambah batas kategori") }
 }
 
 @Composable
@@ -600,7 +580,7 @@ private fun ProgressLine(ratio: Float, color: Color) {
 }
 
 @Composable
-private fun BudgetCard(b: BudgetProgress, categories: List<CategoryEntity>, onClick: () -> Unit) {
+private fun BudgetCard(b: BudgetProgress, categories: List<CategoryEntity>, tone: Tone? = Tone.SOFT, onClick: () -> Unit) {
     val color = when {
         b.ratio >= 1f -> ExpenseRed
         b.ratio >= 0.9f -> MaterialTheme.colorScheme.secondary
@@ -608,7 +588,7 @@ private fun BudgetCard(b: BudgetProgress, categories: List<CategoryEntity>, onCl
     }
     val names = b.budget.categoryIdList.mapNotNull { id -> categories.firstOrNull { it.id == id }?.name }
     val firstCat = categories.firstOrNull { it.id == b.budget.categoryIdList.firstOrNull() }
-    KopiCard(Modifier.fillMaxWidth(), onClick = onClick) {
+    KopiCard(Modifier.fillMaxWidth(), onClick = onClick, tone = tone) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             KeyBadge(firstCat?.icon ?: "more", firstCat?.color.toColor(MaterialTheme.colorScheme.primary), 40.dp)
             Spacer(Modifier.width(12.dp))
@@ -644,12 +624,12 @@ private fun BudgetCard(b: BudgetProgress, categories: List<CategoryEntity>, onCl
 }
 
 @Composable
-private fun GoalCard(g: GoalWithSaved, onClick: () -> Unit) {
+private fun GoalCard(g: GoalWithSaved, tone: Tone? = keyTone(g.goal.icon), onClick: () -> Unit) {
     val color = g.goal.color.toColor(MaterialTheme.colorScheme.primary)
     val ratio = if (g.goal.targetAmount > 0) g.saved.toFloat() / g.goal.targetAmount else 0f
-    KopiCard(Modifier.fillMaxWidth(), onClick = onClick) {
+    KopiCard(Modifier.fillMaxWidth(), onClick = onClick, tone = tone) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            KeyBadge(g.goal.icon, color, 56.dp, if (g.goal.status == "DONE") Mood.WOW else goalMood(ratio))
+            KeyBadge(g.goal.icon, color, 56.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(g.goal.name, style = MaterialTheme.typography.titleSmall)
@@ -683,10 +663,10 @@ private fun goalSubtitle(g: GoalWithSaved): String {
 }
 
 @Composable
-private fun BillCard(bill: RecurringBill, onRecord: () -> Unit) {
+private fun BillCard(bill: RecurringBill, tone: Tone? = Tone.SOFT, onRecord: () -> Unit) {
     val daysLeft = ChronoUnit.DAYS.between(LocalDate.now(), bill.nextDue)
     val color = if (daysLeft <= 3) ExpenseRed else MaterialTheme.colorScheme.onSurfaceVariant
-    KopiCard(Modifier.fillMaxWidth()) {
+    KopiCard(Modifier.fillMaxWidth(), tone = tone) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             KeyBadge(bill.categoryIcon ?: "receipt", MaterialTheme.colorScheme.secondary, 44.dp)
             Spacer(Modifier.width(12.dp))
@@ -699,7 +679,7 @@ private fun BillCard(bill: RecurringBill, onRecord: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall, color = color,
                 )
             }
-            OutlinedButton(onClick = onRecord) { Text("Catat") }
+            ActionButton(onClick = onRecord) { Text("Catat") }
         }
         Row(Modifier.padding(top = 4.dp)) {
             Text("Terdeteksi dari ${bill.months} bulan · ${bill.categoryName ?: "tanpa kategori"}",
@@ -723,10 +703,11 @@ private fun BudgetDialog(
     var cats by remember { mutableStateOf(budget?.categoryIdList?.toSet() ?: emptySet()) }
     AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (budget == null) "Anggaran baru" else "Ubah anggaran") },
+        title = { Text(if (budget == null) "Batas kategori baru" else "Ubah batas kategori") },
+        icon = "gauge",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Nama (mis. Makan & jajan)") }, singleLine = true,
+                SoftField(name, { name = it.take(40) }, label = { Text("Nama (mis. Makan & jajan)") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth())
                 AmountField(amount, { amount = it }, label = "Batas")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -744,18 +725,18 @@ private fun BudgetDialog(
                     }
                 }
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("Hapus anggaran", color = MaterialTheme.colorScheme.error) }
+                    ActionButton(onClick = onDelete) { Text("Hapus anggaran", color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         confirmButton = {
             val value = amount.signedAmount()
-            TextButton(
+            ActionButton(
                 onClick = { onSave(name.trim().ifEmpty { "Anggaran" }, cats.toList(), value, period) },
                 enabled = value > 0,
             ) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
 }
 
@@ -777,6 +758,7 @@ private fun GoalDialog(
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (goal == null) (if (sinking) "Dana cadangan baru" else "Target tabungan baru") else "Ubah target") },
+        icon = icon,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -794,10 +776,10 @@ private fun GoalDialog(
                         }
                     }
                 }
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text(if (sinking) "Nama (mis. Pajak motor)" else "Nama (mis. Dana darurat)") },
+                SoftField(name, { name = it.take(40) }, label = { Text(if (sinking) "Nama (mis. Pajak motor)" else "Nama (mis. Dana darurat)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 AmountField(target, { target = it }, label = if (sinking) "Perkiraan biaya per tahun" else "Target")
-                OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) {
+                FilledTonalButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(date?.let { (if (sinking) "Jatuh tempo: " else "Tenggat: ") + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFmt) }
                         ?: if (sinking) "Pilih tanggal jatuh tempo" else "Pilih tenggat (opsional)")
                 }
@@ -809,7 +791,7 @@ private fun GoalDialog(
         },
         confirmButton = {
             val value = target.signedAmount()
-            TextButton(
+            ActionButton(
                 onClick = {
                     onSave(name.trim().ifEmpty { if (sinking) "Dana cadangan" else "Tabungan" }, value, date, icon, color,
                         if (sinking) com.aamnnr.duitku.domain.SinkingFund.YEARLY else null)
@@ -817,26 +799,26 @@ private fun GoalDialog(
                 enabled = value > 0 && (!sinking || date != null),
             ) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { ActionButton(onClick = onDismiss) { Text("Batal") } },
     )
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = date)
         DatePickerDialog(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     date = state.selectedDateMillis?.let {
                         Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     }
                     pickDate = false
                 }) { Text("Pilih") }
             },
-            dismissButton = { TextButton(onClick = { date = null; pickDate = false }) { Text("Tanpa tenggat") } },
+            dismissButton = { ActionButton(onClick = { date = null; pickDate = false }) { Text("Tanpa tenggat") } },
         ) { DatePicker(state = state) }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit, onEdit: () -> Unit, onReached: (saved: Long) -> Unit,
     onUsed: (Long) -> Unit = {}) {
@@ -859,9 +841,15 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
-            Text(g.goal.name, style = MaterialTheme.typography.titleLarge)
-            RollingNumber("${money(g.saved)} dari ${formatCompact(g.goal.targetAmount)}", g.saved, MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ToneBadge(g.goal.icon, 72.dp)
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(g.goal.name, style = MaterialTheme.typography.titleLarge)
+                    RollingNumber("${money(g.saved)} dari ${formatCompact(g.goal.targetAmount)}", g.saved, MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Spacer(Modifier.height(12.dp))
             ProgressLine(if (g.goal.targetAmount > 0) g.saved.toFloat() / g.goal.targetAmount else 0f,
                 if (g.goal.status == "DONE") IncomeGreen else g.goal.color.toColor(MaterialTheme.colorScheme.primary))
@@ -869,9 +857,9 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { amountDialog = true }, modifier = Modifier.weight(1f)) { Text("Setor") }
                 if (g.goal.isSinkingFund) {
-                    OutlinedButton(onClick = { useDialog = true }, modifier = Modifier.weight(1f), enabled = g.saved > 0) { Text("Pakai dana") }
+                    FilledTonalButton(onClick = { useDialog = true }, modifier = Modifier.weight(1f), enabled = g.saved > 0) { Text("Pakai dana") }
                 } else {
-                    OutlinedButton(onClick = { amountDialog = false }, modifier = Modifier.weight(1f)) { Text("Tarik") }
+                    FilledTonalButton(onClick = { amountDialog = false }, modifier = Modifier.weight(1f)) { Text("Tarik") }
                 }
             }
             if (g.goal.isSinkingFund) {
@@ -882,16 +870,16 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            Row {
-                TextButton(onClick = { leave(onEdit) }) { Text("Ubah") }
-                TextButton(onClick = {
+            FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionButton(onClick = { leave(onEdit) }) { Text("Ubah") }
+                ActionButton(onClick = {
                     val reached = g.goal.status != "DONE"
                     vm.setGoalStatus(g.goal.id, if (reached) "DONE" else "ACTIVE")
                     if (reached) onReached(g.saved)
                 }) {
                     Text(if (g.goal.status == "DONE") "Tandai belum tercapai" else "Tandai tercapai")
                 }
-                TextButton(onClick = { leave { vm.deleteGoal(g.goal.id); onDismiss() } }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
+                ActionButton(onClick = { leave { vm.deleteGoal(g.goal.id); onDismiss() } }) { Text("Hapus", color = MaterialTheme.colorScheme.error) }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("Riwayat mutasi", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 8.dp))
@@ -919,6 +907,7 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
         AppDialog(
             onDismissRequest = { useDialog = false },
             title = { Text("Pakai ${g.goal.name}") },
+            icon = g.goal.icon,
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AmountField(value, { value = it }, label = "Biaya yang dibayar")
@@ -932,8 +921,7 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
                     }, enabled = v > 0)
                 }
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { useDialog = false }) { Text("Batal") } },
+            dismissButton = { ActionButton(onClick = { useDialog = false }) { Text("Batal") } },
         )
     }
     amountDialog?.let { deposit ->
@@ -942,22 +930,23 @@ private fun GoalSheet(g: GoalWithSaved, vm: PlanViewModel, onDismiss: () -> Unit
         AppDialog(
             onDismissRequest = { amountDialog = null },
             title = { Text(if (deposit) "Setor tabungan" else "Tarik tabungan") },
+            icon = "savings",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AmountField(value, { value = it }, label = "Nominal")
-                    OutlinedTextField(note, { note = it.take(60) }, label = { Text("Catatan (opsional)") }, singleLine = true)
+                    SoftField(note, { note = it.take(60) }, Modifier.fillMaxWidth(), label = { Text("Catatan (opsional)") }, singleLine = true)
                 }
             },
             confirmButton = {
                 val v = value.signedAmount()
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     vm.addLog(g, if (deposit) v else -v, note.trim().ifEmpty { null })
                     amountDialog = null
                     // Dirayakan sekali, tepat saat setoran ini melewati target.
                     if (deposit && g.goal.targetAmount > 0 && g.saved < g.goal.targetAmount && g.saved + v >= g.goal.targetAmount) onReached(g.saved + v)
                 }, enabled = v > 0) { Text("Simpan") }
             },
-            dismissButton = { TextButton(onClick = { amountDialog = null }) { Text("Batal") } },
+            dismissButton = { ActionButton(onClick = { amountDialog = null }) { Text("Batal") } },
         )
     }
 }
@@ -985,8 +974,8 @@ private fun SinkingFunds(funds: List<GoalWithSaved>, onOpen: (String) -> Unit, o
         Text("Pajak kendaraan, premi asuransi, atau Lebaran dicicil tiap bulan supaya tidak menjebol satu periode.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    funds.forEach { g -> GoalCard(g) { onOpen(g.goal.id) } }
-    TextButton(onClick = onAdd) { Text("+ Dana cadangan") }
+    funds.forEach { g -> GoalCard(g, null) { onOpen(g.goal.id) } }
+    ActionButton(onClick = onAdd) { Text("Tambah dana cadangan") }
 }
 
 private const val NO_BILLS = "Tagihan yang rutin kamu catat setiap bulan akan muncul di sini dengan perkiraan tanggalnya."

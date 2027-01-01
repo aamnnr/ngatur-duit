@@ -96,4 +96,71 @@ class NotificationParserTest {
     fun purePromoWithoutTransactionIsIgnored() {
         assertNull(NotificationParser.parse("id.dana", "Promo DANA", "Dapatkan cashback hingga Rp50.000 untuk pembayaran QRIS hari ini!"))
     }
+
+    /** Arah uang untuk [text] dari sebuah aplikasi bank. */
+    private fun typeOf(text: String, pkg: String = "id.bni.wondr", title: String? = null) = NotificationParser.parse(pkg, title, text)?.type
+
+    @Test
+    fun moneyArrivingInMyAccountIsIncome() {
+        listOf(
+            "Uang senilai Rp500.000 telah masuk ke Taplus kamu",
+            "Rp500.000 berhasil ditransfer ke rekening BNI kamu",
+            "Transfer Rp500.000 dari BUDI SANTOSO ke rekening Anda berhasil",
+            "Transfer ke rekening Anda sebesar Rp500.000 telah diterima dari BUDI",
+            "Kamu menerima transfer Rp500.000 dari BUDI SANTOSO",
+            "Dana dari rekening BCA BUDI sebesar Rp500.000 sudah masuk ke rekening BNI Anda",
+            "BUDI mengirim uang Rp500.000 ke kamu",
+            "Transaksi kredit Rp500.000 pada rekening 123xxx berhasil",
+            "Pembayaran Rp500.000 diterima dari BUDI",
+            "+Rp500.000 BUDI SANTOSO",
+        ).forEach { assertEquals(it, "INCOME", typeOf(it)) }
+    }
+
+    @Test
+    fun moneyLeavingMyAccountIsExpense() {
+        listOf(
+            "Transfer Rp500.000 ke BUDI dari rekening Anda berhasil",
+            "Transfer ke rekening BCA 123 a.n. BUDI sebesar Rp500.000 dari rekening Anda berhasil",
+            "Anda telah melakukan transfer Rp500.000 ke BUDI",
+            "Transaksi kartu kredit Rp500.000 di TOKOPEDIA berhasil",
+            "Transaksi debit Rp500.000 pada rekening 123xxx berhasil",
+            "Top up GoPay Rp500.000 berhasil",
+            "Pembayaran Rp500.000 telah diterima oleh PLN",
+            "QRIS Rp500.000 di Warung Bu Tini berhasil",
+            "Uangmu Rp500.000 sudah diterima BUDI. Transfer terkirim",
+        ).forEach { assertEquals(it, "EXPENSE", typeOf(it)) }
+    }
+
+    @Test
+    fun topUpDirectionDependsOnTheApp() {
+        assertEquals("INCOME", typeOf("Top up Rp100.000 berhasil", "com.gojek.gopay"))
+        assertEquals("EXPENSE", typeOf("Top up Rp100.000 berhasil", "com.bca"))
+    }
+
+    @Test
+    fun unclearDirectionStillBecomesALowConfidenceDraft() {
+        val r = NotificationParser.parse("id.bni.wondr", null, "Transaksi Rp75.000 berhasil")
+        assertNotNull(r)
+        assertTrue(r!!.confidence < 0.6)
+    }
+
+    @Test
+    fun balanceAndFeesAreNotTheAmount() {
+        assertEquals(50_000L, NotificationParser.parseAmount("Saldo Anda Rp2.000.000. Dana masuk Rp50.000"))
+        assertEquals(50_000L, NotificationParser.parseAmount("Biaya admin Rp2.500, transfer Rp50.000"))
+        assertEquals(100_000L, NotificationParser.parseAmount("Saldo OVO Cash bertambah Rp100.000"))
+        assertEquals(50_000L, NotificationParser.parse("id.bni.wondr", null, "Dana masuk Rp\u00A050.000 dari BUDI")!!.amount)
+    }
+
+    @Test
+    fun appsAreRecognisedByNameOrUserChoice() {
+        assertEquals("BNI", FinanceApps.sourceFor("paket.baru.bni", "wondr by BNI", emptyMap()))
+        assertEquals("SeaBank", FinanceApps.sourceFor("x.y", "SeaBank", emptyMap()))
+        assertEquals("blu", FinanceApps.sourceFor("x.y", "blu by BCA Digital", emptyMap()))
+        listOf("WhatsApp", "Jagoan Kuis", "Dana Pensiun", "Flip Master").forEach { assertNull(it, FinanceApps.sourceFor("x.y", it, emptyMap())) }
+        assertEquals("Bank Desa", FinanceApps.sourceFor("x.y", "Bank Desa", mapOf("x.y" to true)))
+        assertNull(FinanceApps.sourceFor("com.bca", "BCA mobile", mapOf("com.bca" to false)))
+        val choices = mapOf("a.b" to true, "c.d" to false)
+        assertEquals(choices, FinanceApps.decode(FinanceApps.encode(choices)))
+    }
 }
